@@ -65,7 +65,7 @@ for (const width of [1280, 390]) {
     test("驗收 Linden 的 k13 → 打開原文：這條知識經過的把關的兩行與「看這次驗收」", async ({ page }) => {
       const panel = await openWork(page, "k13");
       await panel.getByRole("button", { name: ct.review.accept, exact: true }).click();
-      await panel.getByRole("button", { name: ct.review.knowledgeOpen, exact: true }).click();
+      await panel.getByRole("button", { name: ct.review.knowledgeFlowed, exact: true }).click();
 
       const origin = page.getByRole("region", { name: ct.knowledge.originTitle, exact: true });
       await expect(origin).toBeVisible();

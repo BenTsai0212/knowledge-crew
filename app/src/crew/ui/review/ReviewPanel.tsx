@@ -1,5 +1,7 @@
 // 驗收面板的少字版（#195，設計規格 v5；畫面以 docs/crew/design/v5/screens/13a～13c 為準）：
 // 標題列（標題＋審查方式徽章＋「?」）→ 一行說明（員工・工作類型・相對期限＋「詳細」）→ 結論 → 請你確認＋系統檢查 → 交件 → 前幾輪 → 決定列。
+// 已驗收的工作（#197，13d、13e）：標題列是「已通過」徽章，一行說明寫「{日期} 通過・當時 {審查方式}」，不顯示目前的審查方式、結論與決定列；
+// 請你確認與系統檢查是當時的內容；補記錯誤後改為「經過」（Correction.tsx）。
 // 說明只放在「?」裡；四項必要功能的入口見 ADR 0009「不能動的規則」。驗收時可以逐條回饋（#168，crew ADR 0008 第 12～14 點）。
 // 資料只來自 readReviewPanel()；文字在 client/i18n/crew/review.<語言>.json。寫入行為與 v2 相同（createReview() 後重新讀取）。
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
@@ -19,7 +21,7 @@ import { formatInZone, shortDate, shortDateTime } from "../../time";
 import { assignmentRef, workRef } from "../refs";
 import { BodyView, PointList, type ActivePoint } from "./BodyView";
 import { decisionQuestion, deliverableName, verdictOf, type Audience } from "./conclusion";
-import { CorrectionDone, CorrectionForm, type Correct } from "./Correction";
+import { CorrectionButton, History, THEN_TEXT, type Correct } from "./Correction";
 import { FeedbackTag, FeedbackToggle } from "./FeedbackMarks";
 import { feedbackInput, GUIDELINE_RESULTS, NO_MARKS, POINT_RESULTS, storedMarks, toggled, type Marks } from "./feedback";
 import type { FollowedGuideline } from "./followed";
@@ -94,11 +96,19 @@ export function ReviewPanel({ anchor, panel, language, saving, saveFailed, decid
     if (next !== null) revealPoint(bodyRef.current, next);
   };
   const audience: Audience = panel.canDecide ? "decide" : item.verdict !== null ? "decided" : "view";
+  const decided = panel.decided;
+  // 補記錯誤（#197）：送出後、讀回補記時把焦點移到經過的新一列（換一筆工作時 key 改變，不會帶過去）
+  const correctionRow = useRef<HTMLLIElement>(null);
+  const correcting = useRef(false);
+  useEffect(() => {
+    if (!correcting.current || panel.correction === null) return;
+    correcting.current = false;
+    correctionRow.current?.focus();
+  }, [panel.correction]);
   const verdict = verdictOf(focus.checks, { deliverable, body, audience, language });
   const name = deliverableName(deliverable, language);
   const employee = item.employee.displayName;
   const workType = workTypeLabel(item.workTypeId, language);
-  const guidelineLabel = withEmployee(t.saveAsGuideline, { workType }, employee, language);
   const canMarkEach = panel.canDecide && (focus.points.length > 0 || panel.guidelines.length > 0);
   // 「這次全部看」（#166）只在變更收成一行（只看標記處）時有作用
   const way =
@@ -112,7 +122,11 @@ export function ReviewPanel({ anchor, panel, language, saving, saveFailed, decid
           <h2 id="crew-review-title" tabIndex={-1}>
             {item.title}
           </h2>
-          {focus.spotCheck ? (
+          {decided ? (
+            <span className={`ui-badge ui-badge--${item.verdict === "accepted" ? "ok" : "bad"}`} data-verdict={item.verdict ?? undefined}>
+              {item.verdict === "accepted" ? t.verdictAccepted : t.verdictReturned}
+            </span>
+          ) : focus.spotCheck ? (
             <SpotBadge spot={focus.spotCheck} employee={employee} language={language} t={t} />
           ) : way ? (
             <LightWay
@@ -139,47 +153,68 @@ export function ReviewPanel({ anchor, panel, language, saving, saveFailed, decid
           <EmployeeName name={employee} language={language} />
           {t.lineSeparator}
           {workType}
-          {item.due.kind !== "none" && (
+          {decided ? (
             <>
               {t.lineSeparator}
-              <DueTag due={item.due} language={language} />
+              {fill(item.verdict === "accepted" ? t.decidedAccepted : t.decidedReturned, { date: shortDate(decided.at, language) })}
+              {t.lineSeparator}
+              {t[THEN_TEXT[decided.way]]}
+              <KnowledgeLink passage={panel.knowledgePassage} onOpenSource={onOpenSource} separator={t.lineSeparator} t={t} />
             </>
-          )}{" "}
-          <DetailsTip items={detailItems(item, current, t, language)} language={language} />
+          ) : (
+            <>
+              {item.due.kind !== "none" && (
+                <>
+                  {t.lineSeparator}
+                  <DueTag due={item.due} language={language} />
+                </>
+              )}{" "}
+              <DetailsTip items={detailItems(item, current, t, language)} language={language} />
+            </>
+          )}
         </p>
-        {item.verdict !== null && (
+        {panel.returned && (
           <p>
-            <span className="badge" data-verdict={item.verdict}>
-              {item.verdict === "accepted" ? t.verdictAccepted : t.verdictReturned}
-            </span>
-            {panel.returned && <ReturnedReason reason={panel.returned.reason} notInPoints={panel.returned.notInPoints} t={t} />}
+            <ReturnedReason reason={panel.returned.reason} notInPoints={panel.returned.notInPoints} t={t} />
           </p>
         )}
-        {/* 事後更正（#164）：在「已通過」下方；已有更正時只顯示紀錄 */}
-        {panel.correction !== null ? (
-          <CorrectionDone correctedAt={panel.correction.correctedAt} note={panel.correction.note} language={language} t={t} />
-        ) : (
-          panel.canCorrect && panel.reviewId !== null && correct && (
-            <CorrectionForm
-              reviewId={panel.reviewId}
-              guidelineLabel={guidelineLabel}
-              consequence={focus.level === "light" ? fill(t.correctionConsequenceLight, { workType }) : t.correctionConsequenceItem}
-              saving={saving}
-              correct={correct}
-              t={t}
-            />
-          )
+        {/* 「通過後發現錯誤？」（#197）：能驗收的身分、這一輪是通過、還沒補記過 */}
+        {panel.correction === null && panel.canCorrect && panel.reviewId !== null && correct && (
+          <CorrectionButton
+            reviewId={panel.reviewId}
+            saving={saving}
+            saveFailed={saveFailed}
+            correct={correct}
+            onSubmit={() => (correcting.current = true)}
+            t={t}
+          />
         )}
         {savedGuideline && (
           <p className="crew-review__notice" role="status">
             {t.guidelineSaved}
           </p>
         )}
-        <KnowledgeStatus passage={panel.knowledgePassage} noUpload={noUpload} onOpenSource={onOpenSource} t={t} />
-        {verdict && <VerdictLine tone={verdict.tone} text={verdict.text} />}
+        {noUpload && (
+          <p className="crew-review__notice" role="note">
+            {t.knowledgeNoUpload}
+          </p>
+        )}
+        {!decided && verdict && <VerdictLine tone={verdict.tone} text={verdict.text} />}
       </header>
 
-      <section className="crew-review__pane" aria-label={t.paneLabel}>
+      {decided && panel.correction !== null ? (
+        <History
+          ref={correctionRow}
+          earlier={earlier}
+          round={current.round}
+          decided={decided}
+          correction={panel.correction}
+          reasonText={(r) => t[REASON_TEXT[r]]}
+          language={language}
+          t={t}
+        />
+      ) : (
+      <section className="crew-review__pane" aria-label={decided ? t.paneThenLabel : t.paneLabel}>
         <div className="crew-review__confirm">
           <div className="crew-review__confirm-head">
             <h3 id="crew-review-points-title">{withEmployee(t.pointsBy, { count: focus.points.length }, employee, language)}</h3>
@@ -221,10 +256,12 @@ export function ReviewPanel({ anchor, panel, language, saving, saveFailed, decid
           )}
         </div>
       </section>
+      )}
 
       <div ref={bodyRef}>
         <BodyView
           name={name}
+          heading={panel.correction !== null ? fill(t.passedVersion, { name }) : undefined}
           body={body}
           raw={focus.body.text}
           changes={changes}
@@ -236,7 +273,7 @@ export function ReviewPanel({ anchor, panel, language, saving, saveFailed, decid
         />
       </div>
 
-      {earlier.length > 0 && (
+      {earlier.length > 0 && panel.correction === null && (
         <section className="card crew-review__section">
           <h3>{t.earlier}</h3>
           {earlier.map((w) => (
@@ -439,27 +476,20 @@ function ReturnedReason({ reason, notInPoints, t }: { reason: ReturnReason; notI
   );
 }
 
-/** 回流知識庫的狀態（#92）：已收進知識庫（可打開原文），或剛才的通過因為沒有上傳權限而沒有收進；其他情況不顯示 */
-function KnowledgeStatus({ passage, noUpload, onOpenSource, t }: { passage: string | null; noUpload: boolean; onOpenSource?: (passageId: string) => void; t: Texts }) {
-  if (passage !== null) {
-    return (
-      <p className="crew-review__knowledge">
-        <span className="badge" data-knowledge="flowed">
-          {t.knowledgeFlowed}
-        </span>{" "}
-        {onOpenSource && (
-          <button type="button" className="chip" onClick={() => onOpenSource(passage)}>
-            {t.knowledgeOpen}
-          </button>
-        )}
-      </p>
-    );
-  }
-  if (!noUpload) return null;
+/** 已收進知識庫（#92）：一行說明的最後一項（#197，13d）；能打開原文時是連結。沒有回流時不顯示 */
+function KnowledgeLink({ passage, onOpenSource, separator, t }: { passage: string | null; onOpenSource?: (passageId: string) => void; separator: string; t: Texts }) {
+  if (passage === null) return null;
   return (
-    <p className="crew-review__notice" role="note">
-      {t.knowledgeNoUpload}
-    </p>
+    <>
+      {separator}
+      {onOpenSource ? (
+        <button type="button" className="link crew-review__knowledge" onClick={() => onOpenSource(passage)}>
+          {t.knowledgeFlowed}
+        </button>
+      ) : (
+        <span className="crew-review__knowledge">{t.knowledgeFlowed}</span>
+      )}
+    </>
   );
 }
 

@@ -4,7 +4,7 @@
 import type { LanguageCode } from "../../client/types";
 import type { Database } from "../../db/database";
 import {
-  getAssignmentWorks, getReviewDetails, getTrustSummary, listAssignments, listEmployees, listGuidelines, listWorkGuidelines, type AssignmentSummary, type GuidelineResult, type PointResult, type Priority, type SourceKind, type StoredFeedback, type StoredWork,
+  getAssignmentWorks, getReviewDetails, getTrustSummary, listAssignments, listEmployees, listGuidelines, listWorkGuidelines, type AssignmentSummary, type GuidelineResult, type PointResult, type Priority, type SourceKind, type StoredFeedback, type StoredWork, type TrustInputs,
 } from "../db/store";
 import { DEMO } from "../demo/load";
 import { demoText } from "../demo/texts";
@@ -17,7 +17,7 @@ import { followedGuidelines, pendingGuidelineCount, type FollowedGuideline } fro
 import { lightReason, type LightReason } from "./review/light";
 import { DEMO_PARAMS } from "../trust/demo-params";
 import { reviewFocus, reviewLevel } from "../trust/rules";
-import type { ReturnReason, ReviewFocus, Verdict, WorkChange } from "../trust/types";
+import type { ReturnReason, ReviewFocus, ReviewLevel, Verdict, WorkChange } from "../trust/types";
 
 /** 「最近驗收過」最多幾筆（#39 的 `## 決定` 2） */
 export const RECENT_LIMIT = 10;
@@ -100,10 +100,28 @@ export interface ReviewPanel {
   feedback: StoredFeedback | null;
   /** 最新一輪的驗收 id；待驗收時是 null */
   reviewId: string | null;
+  /** 最新一輪已驗收時的驗收時間與當時的審查方式（#197：已驗收的工作不顯示目前的審查方式）；待驗收時是 null */
+  decided: { at: string; way: DecidedWay } | null;
   /** 最新一輪（通過）的事後更正（#164）；沒有時是 null */
-  correction: { correctedAt: string; note: string | null } | null;
+  correction: { correctedAt: string; note: string | null; notInPoints: boolean } | null;
   /** 能驗收的身分、最新一輪是通過、還沒有更正：可以記下事後更正 */
   canCorrect: boolean;
+}
+
+/** 驗收當時的審查方式：全部看、只看標記處、抽查（#197） */
+export type DecidedWay = "item" | "light" | "spot";
+
+/**
+ * 驗收當時的層級：只用驗收之前的驗收與更正、驗收時（含）之前的決定重算（與 replay() 同時間先處理決定的順序一致）。
+ * 這次驗收本身與之後的事件不算在內。
+ */
+export function levelAt(inputs: Pick<TrustInputs, "reviews" | "decisions" | "corrections">, at: string): ReviewLevel {
+  const t = Date.parse(at);
+  return reviewLevel(
+    inputs.reviews.filter((r) => Date.parse(r.decidedAt) < t),
+    inputs.decisions.filter((d) => Date.parse(d.decidedAt) <= t),
+    inputs.corrections.filter((c) => Date.parse(c.correctedAt) < t),
+  );
 }
 
 const EMPTY: WorkList = { awaiting: [], recent: [] };
@@ -234,7 +252,11 @@ export async function readReviewPanel(
   const accepted = review?.verdict === "accepted" ? review : null;
   const details = review ? await getReviewDetails(db, identity, review.id) : null;
   const stored = accepted && details?.correction;
-  const correction = stored ? { correctedAt: stored.correctedAt, note: stored.note } : null;
+  const correction = stored
+    ? { correctedAt: stored.correctedAt, note: stored.note === null ? null : (demoText("correctionNote", stored.id, language) ?? stored.note), notInPoints: stored.notInPoints }
+    : null;
+  // 已驗收：當時的層級（#197）；面板的確認與變更也依當時的層級呈現
+  const levelThen = review ? levelAt(inputs, review.decidedAt) : level;
   const [followed, all, earlier] = await Promise.all([
     listWorkGuidelines(db, identity, current.id),
     canReview ? listGuidelines(db, identity, { employeeId: item.employee.id, workTypeId: item.workTypeId }) : Promise.resolve([]),
@@ -243,7 +265,7 @@ export async function readReviewPanel(
   return {
     item: { ...item, spotCheck: spotCheck !== null },
     // 抽查（#161）：被抽到的那件逐項列出變更；面板以「這次抽查」卡片標示（#166）
-    focus: reviewFocus(current, level, { spotCheck }),
+    focus: reviewFocus(current, levelThen, { spotCheck }),
     current: { id: current.id, round: current.round, externalRef: current.externalRef, summary: current.summary, submittedAt: current.submittedAt },
     earlier,
     canDecide: canReview && current.review === null,
@@ -258,6 +280,7 @@ export async function readReviewPanel(
     returned: review?.verdict === "returned" ? { reason: review.reason, notInPoints: review.notInPoints } : null,
     feedback: details?.feedback ?? null,
     reviewId: review?.id ?? null,
+    decided: review ? { at: review.decidedAt, way: spotCheck !== null ? "spot" : levelThen } : null,
     correction,
     canCorrect: canReview && accepted !== null && correction === null,
   };

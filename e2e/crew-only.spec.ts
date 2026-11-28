@@ -173,7 +173,7 @@ test.describe("桌機", () => {
     const panel = reviewPanel(page, title);
     await panel.getByRole("button", { name: ct.review.accept, exact: true }).click();
     await expect(panel.getByText(ct.review.knowledgeFlowed, { exact: true })).toBeVisible();
-    await panel.getByRole("button", { name: ct.review.knowledgeOpen, exact: true }).click();
+    await panel.getByRole("button", { name: ct.review.knowledgeFlowed, exact: true }).click();
     const source = page.locator("aside.source");
     await expect(source.getByRole("heading", { level: 2 })).toHaveText(entry!.title);
     // 「這條知識經過的把關」（#147；原本是含交辦標題的一行按鈕）的「看這次驗收」
