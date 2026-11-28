@@ -43,7 +43,7 @@ test.beforeEach(async ({ page }) => {
 test("驗收 k13 →「打開原文」看到來源 → 圖譜出現負責部門，出處同樣有來源 → 點來源回到 k13", async ({ page }) => {
   await acceptK13(page);
   // 「工作與驗收」的「打開原文」：原文是條目，標題下是來源
-  await reviewPanel(page, title).getByRole("button", { name: ct.review.knowledgeOpen, exact: true }).click();
+  await reviewPanel(page, title).getByRole("button", { name: ct.review.knowledgeFlowed, exact: true }).click();
   const source = page.locator("aside.source");
   await expect(source.getByRole("heading", { level: 2 })).toHaveText(entry!.title);
   await expect(originButton(page)).toBeVisible();

@@ -5,7 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { fill } from "../../client/i18n";
 import { clientConfig } from "../../client/load";
 import { openDatabase, type Database } from "../../db/database";
-import { createAssignment, createCorrection, createReview, createWork, nextExternalRef } from "../db/store";
+import { createAssignment, createCorrection, createReview, createWork, getTrustInputs, nextExternalRef } from "../db/store";
+import { reviewLevel } from "../trust/rules";
 import { crewMigrations } from "../db/migrate";
 import { DEMO_RAW } from "../demo/load";
 import { demoSeed } from "../demo/seed";
@@ -299,9 +300,18 @@ describe("readReviewPanel：事後更正（#164）", { timeout: DB_TIMEOUT }, ()
     for (const identity of ["manager", "staff"]) {
       const p = await panel(db, identity, "k01");
       if (p === null) continue;
-      expect(p.correction, identity).toEqual({ correctedAt: "2026-09-04T08:00:00.000Z", note: expect.stringMatching(/\S/) });
+      expect(p.correction, identity).toEqual({ correctedAt: "2026-09-04T08:00:00.000Z", note: expect.stringMatching(/\S/), notInPoints: true });
       expect(p.canCorrect, identity).toBe(false);
     }
+  });
+
+  // 已驗收的工作（#197）：驗收時間與當時的審查方式（不是目前的）
+  it("decided：k01-2 當時全部看、j15 當時抽查、k12 當時只看標記處；待驗收的是 null", async () => {
+    const [k01, j15, k12, s14] = await Promise.all(["k01", "j15", "k12", "s14"].map(async (id) => (await panel(db, "manager", id))!));
+    expect(k01.decided).toEqual({ at: "2026-09-03T06:00:00.000Z", way: "item" });
+    expect(j15.decided).toEqual({ at: "2026-11-07T07:00:00.000Z", way: "spot" });
+    expect(k12.decided).toEqual({ at: "2026-10-27T07:00:00.000Z", way: "light" });
+    expect(s14.decided).toBeNull();
   });
 
   it("k12（已通過、沒有更正）：manager 可以更正，staff 看不到或不能更正；記下更正後層級改回逐項看", async () => {
@@ -312,8 +322,11 @@ describe("readReviewPanel：事後更正（#164）", { timeout: DB_TIMEOUT }, ()
       expect((await panel(own, "staff", "k12"))?.canCorrect ?? false).toBe(false);
       await createCorrection(own, "manager", { reviewId: p.reviewId!, note: "Cutoff is 15:00", notInPoints: true });
       const after = (await panel(own, "manager", "k12"))!;
-      expect(after.correction).toMatchObject({ note: "Cutoff is 15:00" });
-      expect([after.canCorrect, after.focus.level]).toEqual([false, "item"]);
+      expect(after.correction).toMatchObject({ note: "Cutoff is 15:00", notInPoints: true });
+      // 面板是當時的審查方式（#197）；目前的層級改回逐項看
+      expect([after.canCorrect, after.focus.level, after.decided?.way]).toEqual([false, "light", "light"]);
+      const inputs = await getTrustInputs(own, "manager", "linden", "knowledge");
+      expect(reviewLevel(inputs.reviews, inputs.decisions, inputs.corrections)).toBe("item");
     } finally {
       await own.close();
     }
@@ -350,8 +363,11 @@ describe("寫入後讀回", { timeout: DB_TIMEOUT }, () => {
       expect(ids(awaiting)).toEqual(AWAITING.filter((x) => x !== "k13"));
       expect(recent[0]).toMatchObject({ id: "k13", verdict: "returned" });
       const p = (await panel(own, "manager", "k13"))!;
-      expect(p.focus.level).toBe("item");
-      expect(p.focus.changes.mode).toBe("items");
+      // 面板是當時的審查方式（#197：退回前是只看標記處）；目前的層級改回逐項看
+      expect(p.focus.level).toBe("light");
+      expect(p.decided?.way).toBe("light");
+      const inputs = await getTrustInputs(own, "manager", "linden", "knowledge");
+      expect(reviewLevel(inputs.reviews, inputs.decisions, inputs.corrections)).toBe("item");
       expect(p.canDecide).toBe(false);
       expect(p.earlier).toEqual([]);
     } finally {
@@ -386,7 +402,7 @@ describe("寫入後讀回", { timeout: DB_TIMEOUT }, () => {
   });
 });
 
-// 回流知識庫的狀態（#92 PR 3）：已通過且回流的知識庫條目顯示「已收進知識庫」與「打開原文」
+// 回流知識庫的狀態（#92 PR 3）：已通過且回流的知識庫條目顯示「已收進知識庫」（#197：一行說明的最後一項，能打開原文時是按鈕）
 describe("驗收面板：回流知識庫的狀態", () => {
   const t = crewStrings("review", lang);
   const render = (p: NonNullable<Awaited<ReturnType<typeof panel>>>, extra: { noUpload?: boolean; onOpenSource?: (id: string) => void } = {}) =>
@@ -394,12 +410,12 @@ describe("驗收面板：回流知識庫的狀態", () => {
       createElement(ReviewPanel, { anchor: { current: null }, panel: p, language: lang, saving: false, saveFailed: false, decide: async () => {}, ...extra }),
     );
 
-  it("seed 時回流的 k12：knowledgePassage 是回流文件的第一段；面板有「已收進知識庫」，有 onOpenSource 時才有「打開原文」", async () => {
+  it("seed 時回流的 k12：knowledgePassage 是回流文件的第一段；面板有「已收進知識庫」，有 onOpenSource 時才是按鈕", async () => {
     const k12 = (await panel(db, "manager", "k12"))!;
     expect(k12.knowledgePassage).toBe("crew-k12-w1-1");
     expect(render(k12)).toContain(t.knowledgeFlowed);
-    expect(render(k12)).not.toContain(t.knowledgeOpen);
-    expect(render(k12, { onOpenSource: () => {} })).toContain(t.knowledgeOpen);
+    expect(render(k12)).not.toContain(`<button type="button" class="link crew-review__knowledge">${t.knowledgeFlowed}</button>`);
+    expect(render(k12, { onOpenSource: () => {} })).toContain(`<button type="button" class="link crew-review__knowledge">${t.knowledgeFlowed}</button>`);
   });
 
   it("待驗收的 k13、其他已通過的工作：沒有回流；沒有上傳權限時才註明原因", async () => {
@@ -421,5 +437,37 @@ describe("驗收面板：回流知識庫的狀態", () => {
     } finally {
       await own.close();
     }
+  });
+});
+
+// 已驗收的工作（#197，13d、13e）：標題列「已通過」、一行說明的當時審查方式；補記錯誤後是經過
+describe("驗收面板：已通過與補記錯誤（#197）", { timeout: DB_TIMEOUT }, () => {
+  const t = crewStrings("review", lang);
+  const render = (p: NonNullable<Awaited<ReturnType<typeof panel>>>) =>
+    renderToStaticMarkup(
+      createElement(ReviewPanel, { anchor: { current: null }, panel: p, language: lang, saving: false, saveFailed: false, decide: async () => {}, correct: async () => {} }),
+    );
+
+  it("j15（已通過）：「已通過」徽章、當時抽查、「通過後發現錯誤？」；沒有審查方式徽章、兩格、結論、決定列與經過", async () => {
+    const html = render((await panel(db, "manager", "j15"))!);
+    expect(html).toContain(`ui-badge ui-badge--ok" data-verdict="accepted">${t.verdictAccepted}`);
+    expect(html).toContain(t.thenSpot);
+    expect(html).toContain(t.correctionOpen);
+    expect(html).toContain(t.paneThenLabel);
+    for (const absent of [t.spotTag, t.wayLabel, t.levelItem, "crew-verdict", "crew-review__decision", t.historyLabel]) expect(html).not.toContain(absent);
+  });
+
+  it("k01（已補記錯誤）：經過三列（退回、第 2 次交件通過・當時全部看、補記錯誤）；沒有「通過後發現錯誤？」與請你確認；交件是通過的版本", async () => {
+    const p = (await panel(db, "manager", "k01"))!;
+    const html = render(p);
+    const rows = html.match(/crew-review__history-row/g) ?? [];
+    expect(rows).toHaveLength(3);
+    expect(html).toContain(fill(t.historyAccepted, { round: 2, way: t.thenItem }));
+    expect(html).toContain(fill(t.historyReturned, { reason: t.reasonWrong }));
+    expect(html).toContain(`<strong>${t.correctionTitle}</strong>`);
+    expect(html).toContain(t.historyCounted);
+    expect(html).toContain(fill(t.passedVersion, { name: t.deliverableKb }));
+    expect(html).not.toContain(t.correctionOpen);
+    expect(html).not.toContain(t.paneLabel);
   });
 });

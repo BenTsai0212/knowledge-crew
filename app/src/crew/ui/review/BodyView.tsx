@@ -87,6 +87,8 @@ function SectionName({ section: s, t, language }: { section: WorkSection; t: Cre
 interface BodyViewProps {
   /** 交件的稱呼（「回信草稿」等），是交件卡的名稱 */
   name: string;
+  /** 交件卡上方顯示的標題（#197：補記錯誤後是「{稱呼}通過的版本」）；有時也是交件卡的名稱，沒有時不顯示 */
+  heading?: string;
   body: ParsedBody;
   /** 原始全文：不能標出重點時以純文字顯示 */
   raw: string;
@@ -101,7 +103,7 @@ interface BodyViewProps {
   changeItems?: readonly WorkChange[];
 }
 
-export function BodyView({ name, body, raw, changes, language, active = null, deliverable = null, reference = null, changeItems = [] }: BodyViewProps) {
+export function BodyView({ name, heading, body, raw, changes, language, active = null, deliverable = null, reference = null, changeItems = [] }: BodyViewProps) {
   const t = crewStrings("review", language);
   const ctx: SectionContext = {
     language,
@@ -112,7 +114,8 @@ export function BodyView({ name, body, raw, changes, language, active = null, de
   };
   const sections = body.sections;
   return (
-    <article className="card crew-review__body-card" aria-label={name} data-deliverable={canMark(body) ? (deliverable ?? undefined) : undefined}>
+    <article className="card crew-review__body-card" aria-label={heading ?? name} data-deliverable={canMark(body) ? (deliverable ?? undefined) : undefined}>
+      {heading !== undefined && <p className="crew-review__body-heading">{heading}</p>}
       {!canMark(body) ? (
         <p className="crew-review__body">{toPlainText(raw)}</p>
       ) : deliverable === "reply" ? (

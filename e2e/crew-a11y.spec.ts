@@ -148,22 +148,29 @@ async function walk(page: Page): Promise<void> {
   await expect(returnButton).toBeVisible();
   await scan(page, scans, "工作與驗收（退回對話框關閉）", CREW);
 
-  // 事後更正（#164）：已通過的 k12，表單打開時掃一次（不送出）
+  // 已通過（#197，13e）：k12 掃一次；補記錯誤對話框打開時再掃一次（不送出）
   await page
     .getByRole("navigation", { name: ct.review.listLabel })
     .getByRole("button")
     .filter({ hasText: assignmentTitle("k12") })
     .click();
-  await content
-    .getByRole("button", { name: ct.review.correctionOpen, exact: true })
-    .click();
+  const correctionOpen = content.getByRole("button", { name: ct.review.correctionOpen, exact: true });
+  await expect(correctionOpen).toBeVisible();
+  await scan(page, scans, "工作與驗收（已通過）", CREW);
+  await correctionOpen.click();
+  const correctionDialog = page.getByRole("dialog", { name: ct.review.correctionTitle, exact: true });
   await expect(
-    content.getByRole("button", {
+    correctionDialog.getByRole("button", {
       name: ct.review.correctionSubmit,
       exact: true,
     }),
   ).toBeVisible();
-  await scan(page, scans, "工作與驗收（事後更正表單打開）", CREW);
+  await correctionDialog.evaluate((d) =>
+    Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished)),
+  );
+  await scan(page, scans, "工作與驗收（補記錯誤對話框打開）", CREW);
+  await correctionDialog.getByRole("button", { name: ct.review.cancel, exact: true }).click();
+  await expect(correctionDialog).toHaveCount(0);
 
   // 抽查（#166）：k17 的「抽查：這次全部看」徽章（#195）、k13 按下「這次全部看」後各掃一次
   const workList = page.getByRole("navigation", { name: ct.review.listLabel });
@@ -183,6 +190,18 @@ async function walk(page: Page): Promise<void> {
   await gotoCrewSection(page, ct.common.sectionRecords);
   await expect(crewContent(page).first()).toBeVisible();
   await scan(page, scans, "紀錄（事件）", CREW);
+  // 已補記錯誤（#197，13d）：k01 從「只看退回」的「事後更正」點進去
+  await crewContent(page).getByRole("combobox", { name: new RegExp(`^${ct.ledger.filterEvent}`) }).selectOption({ label: ct.ledger.eventReturned });
+  await page
+    .getByRole("table", { name: ct.ledger.listLabel })
+    .locator("tbody")
+    .getByRole("row")
+    .filter({ hasText: ct.ledger.kindCorrected })
+    .getByRole("button", { name: assignmentTitle("k01"), exact: true })
+    .click();
+  await expect(content.getByRole("list", { name: ct.review.historyLabel, exact: true })).toBeVisible();
+  await scan(page, scans, "工作與驗收（已補記錯誤）", CREW);
+  await gotoCrewSection(page, ct.common.sectionRecords);
   await gotoRecordsStats(page);
   await expect(page.locator(".crew-trust-report")).toBeVisible();
   await scan(page, scans, "紀錄（統計）", CREW);
