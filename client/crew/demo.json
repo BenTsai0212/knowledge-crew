@@ -22,7 +22,7 @@
           "round": 1, "submittedAt": "2026-09-01T11:00:00+08:00",
           "summary": { "zh-TW": "回覆保固期限為一年，附上申請方式", "en": "Reply that the warranty is one year and how to claim it" },
           "body": { "zh-TW": "回覆保固期限為一年，附上申請方式。請看「要看的重點」。", "en": "Reply that the warranty is one year and how to claim it. See the points to review." },
-          "points": [{ "zh-TW": "答應的到貨或回覆日期", "en": "Delivery or reply dates promised to the customer" }],
+          "points": [{ "zh-TW": "答應的到貨日期", "en": "Promised delivery dates" }],
           "changes": [{ "path": "reply/p2", "summary": { "zh-TW": "說明保固期限與範圍", "en": "Explain the warranty period and coverage" } }],
           "checks": [{ "name": "banned-words", "status": "pending", "checkedAt": "2026-09-01T11:01:00+08:00" }, { "name": "banned-words", "status": "pass", "checkedAt": "2026-09-01T11:20:00+08:00" }, { "name": "tone", "status": "pass", "checkedAt": "2026-09-01T11:20:00+08:00" }],
           "review": { "id": "s01-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-09-01T15:00:00+08:00" }
@@ -38,8 +38,8 @@
           "summary": { "zh-TW": "致歉並告知新的出貨日", "en": "Apologize and give the new shipping date" },
           "body": { "zh-TW": "致歉並告知新的出貨日。請看「要看的重點」。", "en": "Apologize and give the new shipping date. See the points to review." },
           "points": [
-            { "zh-TW": "答應的到貨或回覆日期", "en": "Delivery or reply dates promised to the customer" },
-            { "zh-TW": "有沒有超出權限的承諾（退款、補償）", "en": "Promises beyond our authority (refunds, compensation)" }
+            { "zh-TW": "答應的到貨日期", "en": "Promised delivery dates" },
+            { "zh-TW": "有無承諾退款或補償", "en": "Any promised refunds or compensation" }
           ],
           "changes": [
             { "path": "reply/greeting", "summary": { "zh-TW": "加上致歉", "en": "Add an apology" } },
@@ -58,7 +58,7 @@
           "round": 1, "submittedAt": "2026-09-09T11:00:00+08:00",
           "summary": { "zh-TW": "依報價單回覆 50 個以上的單價", "en": "Reply with the unit price for 50 or more from the quote" },
           "body": { "zh-TW": "依報價單回覆 50 個以上的單價。請看「要看的重點」。", "en": "Reply with the unit price for 50 or more from the quote. See the points to review." },
-          "points": [{ "zh-TW": "回信中的價格與優惠是否和報價單一致", "en": "Whether prices and offers in the reply match the quote" }],
+          "points": [{ "zh-TW": "運費優惠是否和報價單一致", "en": "Shipping and offers match the quote" }],
           "changes": [
             { "path": "reply/p2", "summary": { "zh-TW": "列出數量級距與單價", "en": "List quantity tiers and unit prices" } },
             { "path": "reply/attachment", "summary": { "zh-TW": "附上報價單", "en": "Attach the quote" } }
@@ -76,7 +76,7 @@
           "round": 1, "submittedAt": "2026-09-13T11:00:00+08:00",
           "summary": { "zh-TW": "說明退貨的步驟與期限", "en": "Explain the steps and deadline for returns" },
           "body": { "zh-TW": "說明退貨的步驟與期限。請看「要看的重點」。", "en": "Explain the steps and deadline for returns. See the points to review." },
-          "points": [{ "zh-TW": "答應的到貨或回覆日期", "en": "Delivery or reply dates promised to the customer" }],
+          "points": [{ "zh-TW": "答應的到貨日期", "en": "Promised delivery dates" }],
           "changes": [{ "path": "reply/p2", "summary": { "zh-TW": "列出退貨步驟", "en": "List the return steps" } }],
           "checks": [{ "name": "banned-words", "status": "pending", "checkedAt": "2026-09-13T11:01:00+08:00" }, { "name": "banned-words", "status": "pass", "checkedAt": "2026-09-13T11:20:00+08:00" }, { "name": "tone", "status": "pass", "checkedAt": "2026-09-13T11:20:00+08:00" }],
           "review": { "id": "s04-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-09-13T15:00:00+08:00" }
@@ -91,7 +91,7 @@
           "round": 1, "submittedAt": "2026-09-17T11:00:00+08:00",
           "summary": { "zh-TW": "逐條說明各種折扣的併用規則", "en": "Explain stacking rules for each discount" },
           "body": { "zh-TW": "逐條說明各種折扣的併用規則。請看「要看的重點」。", "en": "Explain stacking rules for each discount. See the points to review." },
-          "points": [{ "zh-TW": "回信中的價格與優惠是否和報價單一致", "en": "Whether prices and offers in the reply match the quote" }],
+          "points": [{ "zh-TW": "運費優惠是否和報價單一致", "en": "Shipping and offers match the quote" }],
           "changes": [{ "path": "reply/p2", "summary": { "zh-TW": "列出併用規則", "en": "List the stacking rules" } }],
           "checks": [{ "name": "quote-match", "status": "pending", "checkedAt": "2026-09-17T11:01:00+08:00" }, { "name": "quote-match", "status": "pass", "checkedAt": "2026-09-17T11:20:00+08:00" }, { "name": "banned-words", "status": "pass", "checkedAt": "2026-09-17T11:20:00+08:00" }],
           "review": { "id": "s05-1", "verdict": "returned", "reason": "different_approach", "note": { "zh-TW": "先回答能不能併用，再說明原因，不要一開頭就引用活動規則", "en": "Answer whether the offers can be combined first, then explain why; don't open by quoting the promotion rules" }, "decidedBy": "manager", "decidedAt": "2026-09-17T15:00:00+08:00" }
@@ -100,7 +100,7 @@
           "round": 2, "submittedAt": "2026-09-18T10:00:00+08:00",
           "summary": { "zh-TW": "改為直接回答這筆訂單能用的折扣", "en": "Answer only which discounts apply to this order" },
           "body": { "zh-TW": "改為直接回答這筆訂單能用的折扣。請看「要看的重點」。", "en": "Answer only which discounts apply to this order. See the points to review." },
-          "points": [{ "zh-TW": "回信中的價格與優惠是否和報價單一致", "en": "Whether prices and offers in the reply match the quote" }],
+          "points": [{ "zh-TW": "運費優惠是否和報價單一致", "en": "Shipping and offers match the quote" }],
           "changes": [{ "path": "reply/p2", "summary": { "zh-TW": "改為只回答這筆訂單", "en": "Answer for this order only" } }],
           "checks": [{ "name": "quote-match", "status": "pass", "checkedAt": "2026-09-18T10:20:00+08:00" }, { "name": "banned-words", "status": "pass", "checkedAt": "2026-09-18T10:20:00+08:00" }],
           "review": { "id": "s05-2", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-09-18T14:00:00+08:00" }
@@ -115,7 +115,7 @@
           "round": 1, "submittedAt": "2026-09-21T11:00:00+08:00", "guidelines": ["g01"],
           "summary": { "zh-TW": "確認已更改地址與預計到貨日", "en": "Confirm the new address and expected delivery" },
           "body": { "zh-TW": "確認已更改地址與預計到貨日。請看「要看的重點」。", "en": "Confirm the new address and expected delivery. See the points to review." },
-          "points": [{ "zh-TW": "答應的到貨或回覆日期", "en": "Delivery or reply dates promised to the customer" }],
+          "points": [{ "zh-TW": "答應的到貨日期", "en": "Promised delivery dates" }],
           "changes": [{ "path": "reply/p2", "summary": { "zh-TW": "確認新地址", "en": "Confirm the new address" } }],
           "checks": [{ "name": "banned-words", "status": "pending", "checkedAt": "2026-09-21T11:01:00+08:00" }, { "name": "banned-words", "status": "pass", "checkedAt": "2026-09-21T11:20:00+08:00" }, { "name": "tone", "status": "pass", "checkedAt": "2026-09-21T11:20:00+08:00" }],
           "review": { "id": "s06-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-09-21T15:00:00+08:00" }
@@ -130,7 +130,7 @@
           "round": 1, "submittedAt": "2026-09-25T11:00:00+08:00", "guidelines": ["g01"],
           "summary": { "zh-TW": "致歉並說明換貨方式", "en": "Apologize and explain how to get a replacement" },
           "body": { "zh-TW": "致歉並說明換貨方式。請看「要看的重點」。", "en": "Apologize and explain how to get a replacement. See the points to review." },
-          "points": [{ "zh-TW": "有沒有超出權限的承諾（退款、補償）", "en": "Promises beyond our authority (refunds, compensation)" }],
+          "points": [{ "zh-TW": "有無承諾退款或補償", "en": "Any promised refunds or compensation" }],
           "changes": [
             { "path": "reply/greeting", "summary": { "zh-TW": "加上致歉", "en": "Add an apology" } },
             { "path": "reply/p2", "summary": { "zh-TW": "說明換貨方式", "en": "Explain the replacement process" } }
@@ -148,7 +148,7 @@
           "round": 1, "submittedAt": "2026-09-29T11:00:00+08:00", "guidelines": ["g01"],
           "summary": { "zh-TW": "說明發票的開立方式與寄送時間", "en": "Explain how invoices are issued and when they arrive" },
           "body": { "zh-TW": "說明發票的開立方式與寄送時間。請看「要看的重點」。", "en": "Explain how invoices are issued and when they arrive. See the points to review." },
-          "points": [{ "zh-TW": "答應的到貨或回覆日期", "en": "Delivery or reply dates promised to the customer" }],
+          "points": [{ "zh-TW": "答應的到貨日期", "en": "Promised delivery dates" }],
           "changes": [{ "path": "reply/p2", "summary": { "zh-TW": "說明開立方式", "en": "Explain how invoices are issued" } }],
           "checks": [{ "name": "banned-words", "status": "pending", "checkedAt": "2026-09-29T11:01:00+08:00" }, { "name": "banned-words", "status": "pass", "checkedAt": "2026-09-29T11:20:00+08:00" }, { "name": "tone", "status": "pass", "checkedAt": "2026-09-29T11:20:00+08:00" }],
           "review": { "id": "s08-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-09-29T15:00:00+08:00" }
@@ -163,7 +163,7 @@
           "round": 1, "submittedAt": "2026-10-03T11:00:00+08:00", "guidelines": ["g01"],
           "summary": { "zh-TW": "說明取貨的門市與保留天數", "en": "Explain pickup stores and how long items are held" },
           "body": { "zh-TW": "說明取貨的門市與保留天數。請看「要看的重點」。", "en": "Explain pickup stores and how long items are held. See the points to review." },
-          "points": [{ "zh-TW": "答應的到貨或回覆日期", "en": "Delivery or reply dates promised to the customer" }],
+          "points": [{ "zh-TW": "答應的到貨日期", "en": "Promised delivery dates" }],
           "changes": [{ "path": "reply/p2", "summary": { "zh-TW": "列出取貨門市", "en": "List pickup stores" } }],
           "checks": [{ "name": "banned-words", "status": "pending", "checkedAt": "2026-10-03T11:01:00+08:00" }, { "name": "banned-words", "status": "pass", "checkedAt": "2026-10-03T11:20:00+08:00" }, { "name": "tone", "status": "pass", "checkedAt": "2026-10-03T11:20:00+08:00" }],
           "review": { "id": "s09-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-10-03T15:00:00+08:00" }
@@ -179,8 +179,8 @@
           "summary": { "zh-TW": "說明贈品的條件與數量", "en": "Explain the conditions and quantity of the gift" },
           "body": { "zh-TW": "說明贈品的條件與數量。請看「要看的重點」。", "en": "Explain the conditions and quantity of the gift. See the points to review." },
           "points": [
-            { "zh-TW": "回信中的價格與優惠是否和報價單一致", "en": "Whether prices and offers in the reply match the quote" },
-            { "zh-TW": "引用的數字（折扣、庫存、評分）", "en": "Numbers quoted (discounts, stock, ratings)" }
+            { "zh-TW": "運費優惠是否和報價單一致", "en": "Shipping and offers match the quote" },
+            { "zh-TW": "折扣、庫存等數字", "en": "Discounts, stock and other numbers" }
           ],
           "changes": [{ "path": "reply/p2", "summary": { "zh-TW": "說明贈品條件", "en": "Explain the gift conditions" } }],
           "checks": [{ "name": "quote-match", "status": "pending", "checkedAt": "2026-10-06T11:01:00+08:00" }, { "name": "quote-match", "status": "pass", "checkedAt": "2026-10-06T11:20:00+08:00" }, { "name": "banned-words", "status": "pass", "checkedAt": "2026-10-06T11:20:00+08:00" }],
@@ -196,7 +196,7 @@
           "round": 1, "submittedAt": "2026-10-08T11:00:00+08:00", "guidelines": ["g01"],
           "summary": { "zh-TW": "回覆杯蓋與濾網的單價", "en": "Reply with prices for lids and filters" },
           "body": { "zh-TW": "回覆杯蓋與濾網的單價。請看「要看的重點」。", "en": "Reply with prices for lids and filters. See the points to review." },
-          "points": [{ "zh-TW": "回信中的價格與優惠是否和報價單一致", "en": "Whether prices and offers in the reply match the quote" }],
+          "points": [{ "zh-TW": "運費優惠是否和報價單一致", "en": "Shipping and offers match the quote" }],
           "changes": [{ "path": "reply/p2", "summary": { "zh-TW": "列出配件單價", "en": "List spare part prices" } }],
           "checks": [{ "name": "quote-match", "status": "pending", "checkedAt": "2026-10-08T11:01:00+08:00" }, { "name": "quote-match", "status": "pass", "checkedAt": "2026-10-08T11:20:00+08:00" }, { "name": "banned-words", "status": "pass", "checkedAt": "2026-10-08T11:20:00+08:00" }],
           "review": { "id": "s11-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-10-08T15:00:00+08:00" }
@@ -212,8 +212,8 @@
           "summary": { "zh-TW": "致歉並承諾當天退款", "en": "Apologize and promise a same-day refund" },
           "body": { "zh-TW": "致歉並承諾當天退款。請看「要看的重點」。", "en": "Apologize and promise a same-day refund. See the points to review." },
           "points": [
-            { "zh-TW": "有沒有超出權限的承諾（退款、補償）", "en": "Promises beyond our authority (refunds, compensation)" },
-            { "zh-TW": "答應的到貨或回覆日期", "en": "Delivery or reply dates promised to the customer" }
+            { "zh-TW": "有無承諾退款或補償", "en": "Any promised refunds or compensation" },
+            { "zh-TW": "答應的到貨日期", "en": "Promised delivery dates" }
           ],
           "changes": [
             { "path": "reply/p2", "summary": { "zh-TW": "說明退款", "en": "Explain the refund" } },
@@ -229,7 +229,7 @@
           "round": 2, "submittedAt": "2026-10-16T10:00:00+08:00",
           "summary": { "zh-TW": "改為說明會轉給財務確認，不承諾退款日", "en": "Say finance will check it, without promising a refund date" },
           "body": { "zh-TW": "改為說明會轉給財務確認，不承諾退款日。請看「要看的重點」。", "en": "Say finance will check it, without promising a refund date. See the points to review." },
-          "points": [{ "zh-TW": "有沒有超出權限的承諾（退款、補償）", "en": "Promises beyond our authority (refunds, compensation)" }],
+          "points": [{ "zh-TW": "有無承諾退款或補償", "en": "Any promised refunds or compensation" }],
           "changes": [{ "path": "reply/closing", "summary": { "zh-TW": "改為轉給財務確認", "en": "Hand over to finance instead" } }],
           "checks": [{ "name": "banned-words", "status": "pass", "checkedAt": "2026-10-16T10:20:00+08:00" }, { "name": "tone", "status": "pass", "checkedAt": "2026-10-16T10:20:00+08:00" }],
           "review": { "id": "s12-2", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-10-16T14:00:00+08:00" }
@@ -247,7 +247,7 @@
             "zh-TW": "@@ reply/to\n陳先生\n@@ reply/subject\n海外寄送的詢問\n@@ reply/greeting\n陳先生您好，謝謝您的詢問。\n@@ reply/p2\n目前我們只寄送國內地址，暫時無法寄往海外。若需要寄往海外，可以先寄到國內的代收地址，再由代購或轉寄服務處理。\n@@ reply/closing\n〔1〕轉寄服務的費用與時間由該服務決定，我們無法代為負擔或保證。〔/1〕如有其他問題歡迎再與我們聯繫。",
             "en": "@@ reply/to\nMr. Chen\n@@ reply/subject\nQuestion about overseas shipping\n@@ reply/greeting\nDear Mr. Chen, thank you for your question.\n@@ reply/p2\nWe currently ship to domestic addresses only and cannot ship overseas. If you need the item abroad, you can ship it to a domestic receiving address and use a forwarding service from there.\n@@ reply/closing\n〔1〕Fees and timing for forwarding are set by that service; we cannot cover or guarantee them.〔/1〕 Please let us know if you have any other questions."
           },
-          "points": [{ "zh-TW": "有沒有超出權限的承諾（退款、補償）", "en": "Promises beyond our authority (refunds, compensation)" }],
+          "points": [{ "zh-TW": "有無承諾退款或補償", "en": "Any promised refunds or compensation" }],
           "changes": [{ "path": "reply/p2", "summary": { "zh-TW": "說明寄送範圍", "en": "Explain where we ship" } }],
           "checks": [{ "name": "banned-words", "status": "pending", "checkedAt": "2026-10-24T11:01:00+08:00" }, { "name": "banned-words", "status": "pass", "checkedAt": "2026-10-24T11:20:00+08:00" }, { "name": "tone", "status": "pass", "checkedAt": "2026-10-24T11:20:00+08:00" }],
           "review": {
@@ -269,8 +269,8 @@
             "en": "@@ reply/to\nMs. Lin\n@@ reply/subject\nArrival of your pre-ordered bottle\n@@ reply/greeting\nDear Ms. Lin, thank you for your message.\n@@ reply/p2\nYour pre-ordered bottle is expected to arrive in 〔1〕the second week of December〔/1〕. We will send another notice when it ships.\n@@ reply/closing\nAs for shipping, 〔2〕orders of NT$ 1,000 or more ship free; a NT$ 80 fee applies below that〔/2〕. Please let us know if you have any other questions."
           },
           "points": [
-            { "zh-TW": "答應的到貨或回覆日期", "en": "Delivery or reply dates promised to the customer" },
-            { "zh-TW": "回信中的價格與優惠是否和報價單一致", "en": "Whether prices and offers in the reply match the quote" }
+            { "zh-TW": "答應的到貨日期", "en": "Promised delivery dates" },
+            { "zh-TW": "運費優惠是否和報價單一致", "en": "Shipping and offers match the quote" }
           ],
           "changes": [
             { "path": "reply/p2", "summary": { "zh-TW": "說明到貨週", "en": "Give the arrival week" } },
@@ -289,7 +289,7 @@
           "summary": { "zh-TW": "介紹新品的容量與售價", "en": "Introduce the new bottle's capacity and price" },
           "body": { "zh-TW": "介紹新品的容量與售價。請看「要看的重點」。", "en": "Introduce the new bottle's capacity and price. See the points to review." },
           "points": [
-            { "zh-TW": "引用的數字（折扣、庫存、評分）", "en": "Numbers quoted (discounts, stock, ratings)" },
+            { "zh-TW": "折扣、庫存等數字", "en": "Discounts, stock and other numbers" },
             { "zh-TW": "商品名稱與規格", "en": "Product names and specifications" }
           ],
           "changes": [
@@ -303,7 +303,7 @@
           "round": 2, "submittedAt": "2026-09-04T10:00:00+08:00",
           "summary": { "zh-TW": "改正售價並補上上市日期", "en": "Fix the price and add the launch date" },
           "body": { "zh-TW": "改正售價並補上上市日期。請看「要看的重點」。", "en": "Fix the price and add the launch date. See the points to review." },
-          "points": [{ "zh-TW": "引用的數字（折扣、庫存、評分）", "en": "Numbers quoted (discounts, stock, ratings)" }],
+          "points": [{ "zh-TW": "折扣、庫存等數字", "en": "Discounts, stock and other numbers" }],
           "changes": [{ "path": "post/body", "summary": { "zh-TW": "改正售價", "en": "Fix the price" } }],
           "checks": [{ "name": "length", "status": "pass", "checkedAt": "2026-09-04T10:20:00+08:00" }, { "name": "links", "status": "pass", "checkedAt": "2026-09-04T10:20:00+08:00" }],
           "review": { "id": "c01-2", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-09-04T14:00:00+08:00" }
@@ -335,7 +335,7 @@
           "body": { "zh-TW": "公告禮盒的優惠與活動期間。請看「要看的重點」。", "en": "Announce the gift box offer and campaign period. See the points to review." },
           "points": [
             { "zh-TW": "活動的起訖日期", "en": "Start and end dates of the campaign" },
-            { "zh-TW": "引用的數字（折扣、庫存、評分）", "en": "Numbers quoted (discounts, stock, ratings)" }
+            { "zh-TW": "折扣、庫存等數字", "en": "Discounts, stock and other numbers" }
           ],
           "changes": [
             { "path": "post/title", "summary": { "zh-TW": "活動標題", "en": "Campaign title" } },
@@ -371,7 +371,7 @@
           "body": { "zh-TW": "預告週年慶的日期與折扣。請看「要看的重點」。", "en": "Tease the anniversary dates and discounts. See the points to review." },
           "points": [
             { "zh-TW": "活動的起訖日期", "en": "Start and end dates of the campaign" },
-            { "zh-TW": "引用的數字（折扣、庫存、評分）", "en": "Numbers quoted (discounts, stock, ratings)" }
+            { "zh-TW": "折扣、庫存等數字", "en": "Discounts, stock and other numbers" }
           ],
           "changes": [{ "path": "post/body", "summary": { "zh-TW": "日期與折扣", "en": "Dates and discounts" } }],
           "checks": [{ "name": "length", "status": "pending", "checkedAt": "2026-09-27T11:01:00+08:00" }, { "name": "length", "status": "pass", "checkedAt": "2026-09-27T11:20:00+08:00" }, { "name": "links", "status": "pass", "checkedAt": "2026-09-27T11:20:00+08:00" }],
@@ -416,7 +416,7 @@
           "body": { "zh-TW": "公告會員日的折扣與期限。請看「要看的重點」。", "en": "Announce the member day discount and deadline. See the points to review." },
           "points": [
             { "zh-TW": "活動的起訖日期", "en": "Start and end dates of the campaign" },
-            { "zh-TW": "引用的數字（折扣、庫存、評分）", "en": "Numbers quoted (discounts, stock, ratings)" }
+            { "zh-TW": "折扣、庫存等數字", "en": "Discounts, stock and other numbers" }
           ],
           "changes": [{ "path": "post/body", "summary": { "zh-TW": "折扣與期限", "en": "Discount and deadline" } }],
           "checks": [{ "name": "length", "status": "pending", "checkedAt": "2026-10-09T11:01:00+08:00" }, { "name": "length", "status": "pass", "checkedAt": "2026-10-09T11:20:00+08:00" }, { "name": "links", "status": "pass", "checkedAt": "2026-10-09T11:20:00+08:00" }],
@@ -450,7 +450,7 @@
           "round": 1, "submittedAt": "2026-10-21T11:00:00+08:00", "guidelines": ["g03"],
           "summary": { "zh-TW": "挑出三則評價並附上平均評分", "en": "Pick three reviews and add the average rating" },
           "body": { "zh-TW": "挑出三則評價並附上平均評分。請看「要看的重點」。", "en": "Pick three reviews and add the average rating. See the points to review." },
-          "points": [{ "zh-TW": "引用的數字（折扣、庫存、評分）", "en": "Numbers quoted (discounts, stock, ratings)" }],
+          "points": [{ "zh-TW": "折扣、庫存等數字", "en": "Discounts, stock and other numbers" }],
           "changes": [{ "path": "post/body", "summary": { "zh-TW": "三則評價", "en": "Three reviews" } }],
           "checks": [{ "name": "length", "status": "pending", "checkedAt": "2026-10-21T11:01:00+08:00" }, { "name": "length", "status": "pass", "checkedAt": "2026-10-21T11:20:00+08:00" }, { "name": "banned-words", "status": "pass", "checkedAt": "2026-10-21T11:20:00+08:00" }],
           "review": { "id": "c09-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-10-21T15:00:00+08:00" }
@@ -490,7 +490,7 @@
             "en": "@@ post/account\nExample Co.\n@@ post/title\nThe winter bundle is here\n@@ post/body\nOur winter bundle pairs a bottle with two sleeves for 〔1〕NT$ 1,580, 15% off buying them separately〔/1〕, with 〔1〕only 300 sets〔/1〕.\nOn sale 〔2〕12/1 to 12/31〔/2〕 while stocks last.\n@@ post/hashtags\n#WinterEdition #Bottles\n@@ post/image\nProduct photo of the bundle\n@@ post/image-alt\nA bottle and two sleeves on a wooden table"
           },
           "points": [
-            { "zh-TW": "引用的數字（折扣、庫存、評分）", "en": "Numbers quoted (discounts, stock, ratings)" },
+            { "zh-TW": "折扣、庫存等數字", "en": "Discounts, stock and other numbers" },
             { "zh-TW": "活動的起訖日期", "en": "Start and end dates of the campaign" }
           ],
           "changes": [
@@ -510,7 +510,7 @@
           "round": 1, "submittedAt": "2026-09-02T11:00:00+08:00",
           "summary": { "zh-TW": "新增退換貨政策的條目", "en": "Add an entry for the returns policy" },
           "body": { "zh-TW": "新增退換貨政策的條目。請看「要看的重點」。", "en": "Add an entry for the returns policy. See the points to review." },
-          "points": [{ "zh-TW": "過期的資訊", "en": "Outdated information" }],
+          "points": [{ "zh-TW": "可能是過期的資訊", "en": "Possibly outdated information" }],
           "changes": [{ "path": "kb/returns-policy#steps", "summary": { "zh-TW": "退換貨步驟", "en": "Return steps" } }],
           "checks": [{ "name": "format", "status": "pending", "checkedAt": "2026-09-02T11:01:00+08:00" }, { "name": "format", "status": "pass", "checkedAt": "2026-09-02T11:20:00+08:00" }, { "name": "required-fields", "status": "pass", "checkedAt": "2026-09-02T11:20:00+08:00" }],
           "review": { "id": "k01-1", "verdict": "returned", "reason": "wrong", "note": { "zh-TW": "退貨期限寫錯了，以合約為準，並註明出處", "en": "The return period is wrong; follow the contract and cite the source" }, "decidedBy": "manager", "decidedAt": "2026-09-02T15:00:00+08:00" }
@@ -522,7 +522,7 @@
             "zh-TW": "@@ kb/returns-policy | 退換貨政策\n@@ kb/returns-policy#steps [required] | 步驟\n1. 收到商品〔1〕7 天內〔/1〕可以申請退貨，在訂單頁填寫原因。\n2. 商品有瑕疵時可以換貨，換貨期限是收到商品後 14 天。\n3. 客服確認後寄出退貨單，收到退貨後 7 個工作天內退款。\n@@ kb/returns-policy#updated [point 1] | 最後更新\n2026 年 9 月",
             "en": "@@ kb/returns-policy | Returns and exchanges policy\n@@ kb/returns-policy#steps [required] | Steps\n1. Returns can be requested 〔1〕within 7 days〔/1〕 of receiving the item, with a reason on the order page.\n2. Defective items can be exchanged within 14 days of receiving them.\n3. Support sends a return label once confirmed; refunds are issued within 7 business days of receiving the return.\n@@ kb/returns-policy#updated [point 1] | Last updated\nSeptember 2026"
           },
-          "points": [{ "zh-TW": "過期的資訊", "en": "Outdated information" }],
+          "points": [{ "zh-TW": "可能是過期的資訊", "en": "Possibly outdated information" }],
           "changes": [{ "path": "kb/returns-policy#steps", "summary": { "zh-TW": "改正退貨天數", "en": "Fix the return window" } }],
           "checks": [{ "name": "format", "status": "pass", "checkedAt": "2026-09-03T10:20:00+08:00" }, { "name": "required-fields", "status": "pass", "checkedAt": "2026-09-03T10:20:00+08:00" }],
           "review": {
@@ -543,7 +543,7 @@
           "round": 1, "submittedAt": "2026-09-07T11:00:00+08:00", "guidelines": ["g04"],
           "summary": { "zh-TW": "新增保固申請的步驟", "en": "Add the steps for warranty claims" },
           "body": { "zh-TW": "新增保固申請的步驟。請看「要看的重點」。", "en": "Add the steps for warranty claims. See the points to review." },
-          "points": [{ "zh-TW": "不確定的實體（產品型號、部門名稱）", "en": "Uncertain entities (model numbers, team names)" }],
+          "points": [{ "zh-TW": "部門名稱不確定", "en": "Uncertain team names" }],
           "changes": [{ "path": "kb/warranty#steps", "summary": { "zh-TW": "申請步驟", "en": "Claim steps" } }],
           "checks": [{ "name": "format", "status": "pending", "checkedAt": "2026-09-07T11:01:00+08:00" }, { "name": "format", "status": "pass", "checkedAt": "2026-09-07T11:20:00+08:00" }, { "name": "required-fields", "status": "pass", "checkedAt": "2026-09-07T11:20:00+08:00" }],
           "review": { "id": "k02-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-09-07T15:00:00+08:00" }
@@ -558,7 +558,7 @@
           "round": 1, "submittedAt": "2026-09-12T11:00:00+08:00", "guidelines": ["g04"],
           "summary": { "zh-TW": "整理各門市的營業時間與公休日", "en": "List opening hours and closing days for each store" },
           "body": { "zh-TW": "整理各門市的營業時間與公休日。請看「要看的重點」。", "en": "List opening hours and closing days for each store. See the points to review." },
-          "points": [{ "zh-TW": "過期的資訊", "en": "Outdated information" }],
+          "points": [{ "zh-TW": "可能是過期的資訊", "en": "Possibly outdated information" }],
           "changes": [{ "path": "kb/store-hours", "summary": { "zh-TW": "新增條目", "en": "Add the entry" } }],
           "checks": [{ "name": "format", "status": "pending", "checkedAt": "2026-09-12T11:01:00+08:00" }, { "name": "format", "status": "pass", "checkedAt": "2026-09-12T11:20:00+08:00" }, { "name": "required-fields", "status": "pass", "checkedAt": "2026-09-12T11:20:00+08:00" }],
           "review": { "id": "k03-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-09-12T15:00:00+08:00" }
@@ -588,7 +588,7 @@
           "round": 1, "submittedAt": "2026-09-22T11:00:00+08:00", "guidelines": ["g04"],
           "summary": { "zh-TW": "列出運送方式、運費與免運門檻", "en": "List shipping options, fees and the free-shipping threshold" },
           "body": { "zh-TW": "列出運送方式、運費與免運門檻。請看「要看的重點」。", "en": "List shipping options, fees and the free-shipping threshold. See the points to review." },
-          "points": [{ "zh-TW": "過期的資訊", "en": "Outdated information" }],
+          "points": [{ "zh-TW": "可能是過期的資訊", "en": "Possibly outdated information" }],
           "changes": [{ "path": "kb/shipping#fees", "summary": { "zh-TW": "運費表", "en": "Fee table" } }],
           "checks": [{ "name": "format", "status": "pending", "checkedAt": "2026-09-22T11:01:00+08:00" }, { "name": "format", "status": "pass", "checkedAt": "2026-09-22T11:20:00+08:00" }, { "name": "required-fields", "status": "pass", "checkedAt": "2026-09-22T11:20:00+08:00" }],
           "review": { "id": "k05-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-09-22T15:00:00+08:00" }
@@ -603,7 +603,7 @@
           "round": 1, "submittedAt": "2026-09-27T11:00:00+08:00", "guidelines": ["g04"],
           "summary": { "zh-TW": "說明各會員等級的條件與優惠", "en": "Explain the conditions and perks of each tier" },
           "body": { "zh-TW": "說明各會員等級的條件與優惠。請看「要看的重點」。", "en": "Explain the conditions and perks of each tier. See the points to review." },
-          "points": [{ "zh-TW": "不確定的實體（產品型號、部門名稱）", "en": "Uncertain entities (model numbers, team names)" }],
+          "points": [{ "zh-TW": "部門名稱不確定", "en": "Uncertain team names" }],
           "changes": [{ "path": "kb/membership", "summary": { "zh-TW": "新增條目", "en": "Add the entry" } }],
           "checks": [{ "name": "format", "status": "pending", "checkedAt": "2026-09-27T11:01:00+08:00" }, { "name": "format", "status": "pass", "checkedAt": "2026-09-27T11:20:00+08:00" }, { "name": "required-fields", "status": "pass", "checkedAt": "2026-09-27T11:20:00+08:00" }],
           "review": { "id": "k06-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-09-27T15:00:00+08:00" }
@@ -642,7 +642,7 @@
           "round": 1, "submittedAt": "2026-10-07T11:00:00+08:00", "guidelines": ["g04", "g05"],
           "summary": { "zh-TW": "說明大量訂購的詢價到出貨", "en": "Describe bulk orders from quote to shipping" },
           "body": { "zh-TW": "說明大量訂購的詢價到出貨。請看「要看的重點」。", "en": "Describe bulk orders from quote to shipping. See the points to review." },
-          "points": [{ "zh-TW": "不確定的實體（產品型號、部門名稱）", "en": "Uncertain entities (model numbers, team names)" }],
+          "points": [{ "zh-TW": "部門名稱不確定", "en": "Uncertain team names" }],
           "changes": [
             { "path": "kb/bulk-orders#steps", "summary": { "zh-TW": "流程", "en": "Process" } },
             { "path": "kb/bulk-orders#owner", "summary": { "zh-TW": "負責的部門", "en": "Owning team" } }
@@ -660,7 +660,7 @@
           "round": 1, "submittedAt": "2026-10-11T11:00:00+08:00", "guidelines": ["g04", "g05"],
           "summary": { "zh-TW": "說明發票的開立、作廢與補寄", "en": "Explain issuing, voiding and resending invoices" },
           "body": { "zh-TW": "說明發票的開立、作廢與補寄。請看「要看的重點」。", "en": "Explain issuing, voiding and resending invoices. See the points to review." },
-          "points": [{ "zh-TW": "過期的資訊", "en": "Outdated information" }],
+          "points": [{ "zh-TW": "可能是過期的資訊", "en": "Possibly outdated information" }],
           "changes": [{ "path": "kb/invoices", "summary": { "zh-TW": "新增條目", "en": "Add the entry" } }],
           "checks": [{ "name": "format", "status": "pending", "checkedAt": "2026-10-11T11:01:00+08:00" }, { "name": "format", "status": "pass", "checkedAt": "2026-10-11T11:20:00+08:00" }, { "name": "required-fields", "status": "pass", "checkedAt": "2026-10-11T11:20:00+08:00" }],
           "review": { "id": "k09-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-10-11T15:00:00+08:00" }
@@ -690,7 +690,7 @@
           "round": 1, "submittedAt": "2026-10-21T11:00:00+08:00", "guidelines": ["g05"],
           "summary": { "zh-TW": "列出各系統的申請方式與負責的部門", "en": "List how to request each system and the owning team" },
           "body": { "zh-TW": "列出各系統的申請方式與負責的部門。請看「要看的重點」。", "en": "List how to request each system and the owning team. See the points to review." },
-          "points": [{ "zh-TW": "不確定的實體（產品型號、部門名稱）", "en": "Uncertain entities (model numbers, team names)" }],
+          "points": [{ "zh-TW": "部門名稱不確定", "en": "Uncertain team names" }],
           "changes": [{ "path": "kb/onboarding#accounts", "summary": { "zh-TW": "帳號申請", "en": "Account requests" } }],
           "checks": [{ "name": "format", "status": "pending", "checkedAt": "2026-10-21T11:01:00+08:00" }, { "name": "format", "status": "pass", "checkedAt": "2026-10-21T11:20:00+08:00" }, { "name": "required-fields", "status": "pass", "checkedAt": "2026-10-21T11:20:00+08:00" }],
           "review": { "id": "k11-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-10-21T15:00:00+08:00" }
@@ -709,8 +709,8 @@
             "en": "@@ kb/supplier-orders | Supplier ordering process\n@@ kb/supplier-orders#owner [required] | Owner department\n〔1〕Purchasing〔/1〕\n@@ kb/supplier-orders#steps [required] | Steps\n1. Fill in the items and quantities on the purchase form.\n2. Orders over NT$ 50,000 are approved by the 〔1〕Purchasing〔/1〕 lead.\n3. Once approved, send the order and record the expected arrival date on the form.\n@@ kb/supplier-orders#updated [point 2] | Last updated\nMarch 2025"
           },
           "points": [
-            { "zh-TW": "不確定的實體（產品型號、部門名稱）", "en": "Uncertain entities (model numbers, team names)" },
-            { "zh-TW": "過期的資訊", "en": "Outdated information" }
+            { "zh-TW": "部門名稱不確定", "en": "Uncertain team names" },
+            { "zh-TW": "可能是過期的資訊", "en": "Possibly outdated information" }
           ],
           "changes": [{ "path": "kb/supplier-orders#steps", "summary": { "zh-TW": "下單步驟", "en": "Ordering steps" } }],
           "checks": [{ "name": "format", "status": "pending", "checkedAt": "2026-10-27T11:01:00+08:00" }, { "name": "format", "status": "pass", "checkedAt": "2026-10-27T11:20:00+08:00" }, { "name": "required-fields", "status": "pass", "checkedAt": "2026-10-27T11:20:00+08:00" }],
@@ -733,7 +733,7 @@
             "en": "@@ kb/pre-orders | Pre-order items\n@@ kb/pre-orders#owner [required] [point 1] | Owner department\nE-commerce operations\n@@ kb/pre-orders#payment | Payment\nPre-orders are paid in full when ordered, by credit card or bank transfer.\n@@ kb/pre-orders#arrival | Arrival\nPre-orders arrive 〔2〕4 to 6 weeks after ordering〔/2〕; the shipping notice gives the exact date.\n@@ kb/pre-orders#cancellation | Cancellation\nOrders can be cancelled free of charge before shipping; refunds take 7 business days.\n@@ kb/pre-orders#effective-date [required] | Effective date"
           },
           "points": [
-            { "zh-TW": "不確定的實體（產品型號、部門名稱）", "en": "Uncertain entities (model numbers, team names)" },
+            { "zh-TW": "部門名稱不確定", "en": "Uncertain team names" },
             { "zh-TW": "可能和既有條目重複", "en": "Possible overlap with existing entries" }
           ],
           "changes": [
@@ -878,7 +878,7 @@
           "round": 1, "externalRef": "42", "submittedAt": "2026-10-16T11:00:00+08:00",
           "summary": { "zh-TW": "頁尾加入訂閱電子報的表單", "en": "Add a newsletter sign-up form to the footer" },
           "body": { "zh-TW": "頁尾加入訂閱電子報的表單。請看「要看的重點」。", "en": "Add a newsletter sign-up form to the footer. See the points to review." },
-          "points": [{ "zh-TW": "email 格式錯誤時的提示", "en": "Message for an invalid email address" }],
+          "points": [{ "zh-TW": "email 格式錯誤提示", "en": "Invalid email message" }],
           "changes": [{ "path": "src/layout/NewsletterForm.tsx", "summary": { "zh-TW": "新增表單", "en": "Add the form" } }],
           "checks": [{ "name": "ci", "status": "pending", "checkedAt": "2026-10-16T11:01:00+08:00" }, { "name": "ci", "status": "pass", "checkedAt": "2026-10-16T11:20:00+08:00" }],
           "review": { "id": "j10-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-10-16T15:00:00+08:00" }
@@ -946,7 +946,7 @@
             "en": "Attach the price list and let the customer work it out. See the points to review."
           },
           "points": [
-            { "zh-TW": "回信中的價格與優惠是否和報價單一致", "en": "Whether prices and offers in the reply match the quote" }
+            { "zh-TW": "運費優惠是否和報價單一致", "en": "Shipping and offers match the quote" }
           ],
           "changes": [
             { "path": "reply/p2", "summary": { "zh-TW": "附上牌價表", "en": "Attach the price list" } }
@@ -968,7 +968,7 @@
             "en": "@@ post/account\nExample Co.\n@@ post/title\nNew store hours\n@@ post/body\nFrom 〔2〕12/1〔/2〕, the store opens 〔1〕11 a.m. to 8 p.m.〔/1〕 and closes on Mondays.\nThank you for your understanding.\n@@ post/hashtags\n#StoreNews\n@@ post/image\nPhoto of the store front\n@@ post/image-alt\nThe store's glass door and sign"
           },
           "points": [
-            { "zh-TW": "引用的數字（折扣、庫存、評分）", "en": "Numbers quoted (discounts, stock, ratings)" },
+            { "zh-TW": "折扣、庫存等數字", "en": "Discounts, stock and other numbers" },
             { "zh-TW": "活動的起訖日期", "en": "Start and end dates of the campaign" }
           ],
           "changes": [
@@ -996,7 +996,7 @@
             "en": "@@ kb/gift-wrapping | Gift wrapping\n@@ kb/gift-wrapping#owner [required] [point 1] | Owner department\nE-commerce operations\n@@ kb/gift-wrapping#fee | Fee\nGift wrapping costs NT$ 50 per item and can be selected at checkout.\n@@ kb/gift-wrapping#notes | Notes\n〔2〕Large items and pre-orders cannot be wrapped〔/2〕; wrapped items can still be returned under the return policy."
           },
           "points": [
-            { "zh-TW": "不確定的實體（產品型號、部門名稱）", "en": "Uncertain entities (model numbers, team names)" },
+            { "zh-TW": "部門名稱不確定", "en": "Uncertain team names" },
             { "zh-TW": "可能和既有條目重複", "en": "Possible overlap with existing entries" }
           ],
           "changes": [
@@ -1038,7 +1038,7 @@
           "round": 1, "submittedAt": "2026-10-10T11:00:00+08:00", "guidelines": ["g01"],
           "summary": { "zh-TW": "說明不建議裝碳酸飲料，附上原因", "en": "Explain why sparkling drinks are not recommended" },
           "body": { "zh-TW": "說明不建議裝碳酸飲料，附上原因。請看「要看的重點」。", "en": "Explain why sparkling drinks are not recommended. See the points to review." },
-          "points": [{ "zh-TW": "有沒有超出權限的承諾（退款、補償）", "en": "Promises beyond our authority (refunds, compensation)" }],
+          "points": [{ "zh-TW": "有無承諾退款或補償", "en": "Any promised refunds or compensation" }],
           "changes": [{ "path": "reply/p2", "summary": { "zh-TW": "說明使用限制", "en": "Explain the usage limit" } }],
           "checks": [{ "name": "banned-words", "status": "pending", "checkedAt": "2026-10-10T11:01:00+08:00" }, { "name": "banned-words", "status": "pass", "checkedAt": "2026-10-10T11:20:00+08:00" }, { "name": "tone", "status": "pass", "checkedAt": "2026-10-10T11:20:00+08:00" }],
           "review": { "id": "s17-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-10-10T15:00:00+08:00" }
@@ -1053,7 +1053,7 @@
           "round": 1, "submittedAt": "2026-10-11T11:00:00+08:00", "guidelines": ["g01"],
           "summary": { "zh-TW": "回覆門市自取的時間與需要的證件", "en": "Reply with pickup hours and what to bring" },
           "body": { "zh-TW": "回覆門市自取的時間與需要的證件。請看「要看的重點」。", "en": "Reply with pickup hours and what to bring. See the points to review." },
-          "points": [{ "zh-TW": "有沒有超出權限的承諾（退款、補償）", "en": "Promises beyond our authority (refunds, compensation)" }],
+          "points": [{ "zh-TW": "有無承諾退款或補償", "en": "Any promised refunds or compensation" }],
           "changes": [{ "path": "reply/p2", "summary": { "zh-TW": "列出自取時間", "en": "List pickup hours" } }],
           "checks": [{ "name": "banned-words", "status": "pending", "checkedAt": "2026-10-11T11:01:00+08:00" }, { "name": "banned-words", "status": "pass", "checkedAt": "2026-10-11T11:20:00+08:00" }, { "name": "tone", "status": "pass", "checkedAt": "2026-10-11T11:20:00+08:00" }],
           "review": { "id": "s18-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-10-11T15:00:00+08:00" }
@@ -1068,7 +1068,7 @@
           "round": 1, "submittedAt": "2026-10-13T11:00:00+08:00", "guidelines": ["g01"],
           "summary": { "zh-TW": "回覆刻字的費用與製作天數", "en": "Reply with the engraving fee and lead time" },
           "body": { "zh-TW": "回覆刻字的費用與製作天數。請看「要看的重點」。", "en": "Reply with the engraving fee and lead time. See the points to review." },
-          "points": [{ "zh-TW": "回信中的價格與優惠是否和報價單一致", "en": "Whether prices and offers in the reply match the quote" }],
+          "points": [{ "zh-TW": "運費優惠是否和報價單一致", "en": "Shipping and offers match the quote" }],
           "changes": [{ "path": "reply/p2", "summary": { "zh-TW": "列出刻字費用", "en": "List engraving fees" } }],
           "checks": [{ "name": "quote-match", "status": "pending", "checkedAt": "2026-10-13T11:01:00+08:00" }, { "name": "quote-match", "status": "pass", "checkedAt": "2026-10-13T11:20:00+08:00" }, { "name": "banned-words", "status": "pass", "checkedAt": "2026-10-13T11:20:00+08:00" }],
           "review": { "id": "s19-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-10-13T15:00:00+08:00" }
@@ -1083,7 +1083,7 @@
           "round": 1, "submittedAt": "2026-10-14T11:00:00+08:00", "guidelines": ["g01"],
           "summary": { "zh-TW": "說明出貨前可以在訂單頁變更地址", "en": "Explain the address can be changed on the order page before shipping" },
           "body": { "zh-TW": "說明出貨前可以在訂單頁變更地址。請看「要看的重點」。", "en": "Explain the address can be changed on the order page before shipping. See the points to review." },
-          "points": [{ "zh-TW": "有沒有超出權限的承諾（退款、補償）", "en": "Promises beyond our authority (refunds, compensation)" }],
+          "points": [{ "zh-TW": "有無承諾退款或補償", "en": "Any promised refunds or compensation" }],
           "changes": [{ "path": "reply/p2", "summary": { "zh-TW": "說明變更方式", "en": "Explain how to change it" } }],
           "checks": [{ "name": "banned-words", "status": "pending", "checkedAt": "2026-10-14T11:01:00+08:00" }, { "name": "banned-words", "status": "pass", "checkedAt": "2026-10-14T11:20:00+08:00" }, { "name": "tone", "status": "pass", "checkedAt": "2026-10-14T11:20:00+08:00" }],
           "review": { "id": "s20-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-10-14T15:00:00+08:00" }
@@ -1161,7 +1161,7 @@
           "round": 1, "submittedAt": "2026-10-12T11:00:00+08:00", "guidelines": ["g04", "g05"],
           "summary": { "zh-TW": "說明會員點數的累積、折抵與期限", "en": "Explain how member points are earned, redeemed and expire" },
           "body": { "zh-TW": "說明會員點數的累積、折抵與期限。請看「要看的重點」。", "en": "Explain how member points are earned, redeemed and expire. See the points to review." },
-          "points": [{ "zh-TW": "過期的資訊", "en": "Outdated information" }],
+          "points": [{ "zh-TW": "可能是過期的資訊", "en": "Possibly outdated information" }],
           "changes": [{ "path": "kb/member-points", "summary": { "zh-TW": "新增條目", "en": "Add the entry" } }],
           "checks": [{ "name": "format", "status": "pending", "checkedAt": "2026-10-12T11:01:00+08:00" }, { "name": "format", "status": "pass", "checkedAt": "2026-10-12T11:20:00+08:00" }, { "name": "required-fields", "status": "pass", "checkedAt": "2026-10-12T11:20:00+08:00" }],
           "review": { "id": "k16-1", "verdict": "accepted", "decidedBy": "manager", "decidedAt": "2026-10-12T15:00:00+08:00" }
@@ -1180,8 +1180,8 @@
             "en": "@@ kb/store-exchanges | In-store exchanges\n@@ kb/store-exchanges#owner [required] [point 1] | Owner department\nStore operations\n@@ kb/store-exchanges#conditions | Conditions\nItems can be exchanged at any store 〔2〕within 30 days〔/2〕 of purchase with the receipt, if unused.\n@@ kb/store-exchanges#steps | Steps\n1. Show the receipt and the item.\n2. Store staff check the item's condition.\n3. Exchange for an item of the same price, or pay the difference."
           },
           "points": [
-            { "zh-TW": "不確定的實體（產品型號、部門名稱）", "en": "Uncertain entities (model numbers, team names)" },
-            { "zh-TW": "過期的資訊", "en": "Outdated information" }
+            { "zh-TW": "部門名稱不確定", "en": "Uncertain team names" },
+            { "zh-TW": "可能是過期的資訊", "en": "Possibly outdated information" }
           ],
           "changes": [
             { "path": "kb/store-exchanges", "summary": { "zh-TW": "新增條目", "en": "Add the entry" } },
@@ -1242,8 +1242,8 @@
             "en": "@@ reply/to\nMs. Chang\n@@ reply/subject\nDelivery time for your order\n@@ reply/greeting\nDear Ms. Chang, thank you for your message.\n@@ reply/p2\nYour order is expected to arrive 〔1〕within 3 business days〔/1〕. We will send a notice when it ships.\n@@ reply/closing\nThis order 〔2〕is over NT$ 1,000, so shipping is free〔/2〕. Please let us know if you have any other questions."
           },
           "points": [
-            { "zh-TW": "答應的到貨或回覆日期", "en": "Delivery or reply dates promised to the customer" },
-            { "zh-TW": "回信中的價格與優惠是否和報價單一致", "en": "Whether prices and offers in the reply match the quote" }
+            { "zh-TW": "答應的到貨日期", "en": "Promised delivery dates" },
+            { "zh-TW": "運費優惠是否和報價單一致", "en": "Shipping and offers match the quote" }
           ],
           "changes": [
             { "path": "reply/p2", "summary": { "zh-TW": "說明到貨日期", "en": "Give the arrival date" } },
@@ -1276,7 +1276,7 @@
             "en": "@@ post/account\nExample Co.\n@@ post/title\nMeet our new tumbler\n@@ post/body\nThe new tumbler is 〔1〕NT$ 890〔/1〕, with a free sleeve 〔2〕from today until the end of the month〔/2〕.\n@@ post/hashtags\n#NewArrival #Tumbler"
           },
           "points": [
-            { "zh-TW": "引用的數字（折扣、庫存、評分）", "en": "Numbers quoted (discounts, stock, ratings)" },
+            { "zh-TW": "折扣、庫存等數字", "en": "Discounts, stock and other numbers" },
             { "zh-TW": "活動的起訖日期", "en": "Start and end dates of the campaign" }
           ],
           "changes": [
@@ -1310,7 +1310,7 @@
             "en": "@@ kb/warranty-claims [point 2] | Warranty claims\n@@ kb/warranty-claims#owner [required] | Owner department\nCustomer support\n@@ kb/warranty-claims#models | Models\n〔1〕TB-500 and TB-750〔/1〕\n@@ kb/warranty-claims#steps | Steps\nSend proof of purchase and a photo of the item to the support inbox."
           },
           "points": [
-            { "zh-TW": "不確定的實體（產品型號、部門名稱）", "en": "Uncertain entities (model numbers, team names)" },
+            { "zh-TW": "部門名稱不確定", "en": "Uncertain team names" },
             { "zh-TW": "可能和既有條目重複", "en": "Possible overlap with existing entries" }
           ],
           "changes": [

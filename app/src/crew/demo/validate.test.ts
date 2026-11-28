@@ -472,3 +472,22 @@ describe("validateDemo：事後更正、逐條回饋與「沒被標成重點」�
     expect(demoText("correctionNote", "c01", "en", demoTextIndex(demo))).toBe("Missed the refund terms");
   });
 });
+
+// 「請你確認」的說明每一處 12 字內（設計規格 v5 第 4 節第 6 點，#199）：交件與模擬交件的 points 都算
+describe("demo 的「請你確認」說明（#199）", () => {
+  const points: { "zh-TW": string; en: string }[] = [];
+  const walk = (node: unknown, key?: string): void => {
+    if (Array.isArray(node)) {
+      if (key === "points") for (const p of node) if (p && typeof p === "object" && "zh-TW" in p) points.push(p as never);
+      for (const item of node) walk(item);
+    } else if (node && typeof node === "object") {
+      for (const [k, v] of Object.entries(node)) walk(v, k);
+    }
+  };
+  walk(DEMO_RAW);
+
+  it("每一個 points 的 zh-TW 文字在 12 字內（以字元計，含空白）", () => {
+    expect(points.length).toBeGreaterThan(0);
+    expect(points.filter((p) => [...p["zh-TW"]].length > 12).map((p) => p["zh-TW"])).toEqual([]);
+  });
+});
