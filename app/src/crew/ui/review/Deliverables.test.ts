@@ -90,10 +90,10 @@ describe("知識庫條目", () => {
     const shownPart = (out: string) => out.split('class="crew-collapsed"')[0];
     const foldPart = (out: string) => out.split('class="crew-collapsed__content"')[1] ?? "";
 
-    it("有重點的欄位與空白欄位照樣顯示；其他欄位收進「其他 N 個欄位已收起」，預設收起", () => {
+    it("有重點的欄位與空白欄位照樣顯示；其他欄位收成一列「這次全部看（另 N 欄）」（#195），預設收起", () => {
       const out = view("kb", light, { light: true });
       const c = crewStrings("common", language);
-      expect(out).toContain(fill(c.collapsedFields, { count: 2, fields: ["Payment", "Cancel"].join(c.collapsedFieldsSeparator) }, language));
+      expect(out).toContain(fill(c.collapsedFields, { count: 2 }, language));
       for (const name of ["Owner", "Note", "Date", "Arrival"]) expect(shownPart(out)).toContain(`<span>${name}`);
       for (const name of ["Payment", "Cancel"]) {
         expect(shownPart(out)).not.toContain(`<span>${name}`);

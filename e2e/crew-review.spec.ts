@@ -3,7 +3,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
 import { language, readClientJson, theme } from "./support/client";
-import { crewContent, crewFill, crewSections, ct, employeeName, gotoCrewSection, hasCrewDemo, openCrew, reviewPanel, trustRow } from "./support/crew";
+import { crewContent, crewFill, crewSections, ct, employeeName, gotoCrewSection, hasCrewDemo, openCrew, returnDialog, reviewPanel, trustRow } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -173,9 +173,9 @@ test("點重點：按鈕變成 aria-pressed，內容中的對應位置是 surfac
   await expect(first).toHaveAttribute("aria-pressed", "false");
   await expect(spot(1)).toHaveCSS("background-color", transparent);
 
-  // 每個重點後面是逐條回饋的兩個切換按鈕（#168），Tab 三次才到下一個重點
   await first.focus();
-  for (let i = 0; i < 3; i++) await page.keyboard.press("Tab");
+  // #195：「沒問題／有問題」要按「逐條標記」才出現，所以下一個重點緊接在後
+  await page.keyboard.press("Tab");
   await expect(second).toBeFocused();
   await page.keyboard.press("Space");
   await expect(second).toHaveAttribute("aria-pressed", "true");
@@ -183,21 +183,42 @@ test("點重點：按鈕變成 aria-pressed，內容中的對應位置是 surfac
   await expect(spot(2)).toHaveCSS("background-color", rgb(theme.colors.surfaceRaised));
 });
 
-test("決定列與退回：問句、三張原因卡，「做錯了」的「影響信任」是 danger 字，「確定退回」是墨色", async ({ page }) => {
+test("決定列與退回對話框（#195）：問句；「為什麼退回？」三選一、預設不選，選項下寫後果；「退回」是墨色", async ({ page }) => {
   const panel = await openWork(page, "s14");
   await expect(panel.getByText(ct.review.decisionReply, { exact: true })).toBeVisible();
   await panel.getByRole("button", { name: ct.review.return, exact: true }).click();
+  const dialog = returnDialog(page);
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("heading", { level: 2 })).toHaveText(ct.review.returnTitle);
   for (const reason of [ct.review.reasonWrong, ct.review.reasonDifferentApproach, ct.review.reasonProcess]) {
-    await expect(panel.getByRole("radio", { name: reason, exact: true })).toBeVisible();
+    await expect(dialog.getByRole("radio", { name: reason, exact: true })).not.toBeChecked();
   }
-  const wrong = panel.locator("label").filter({ has: page.getByRole("radio", { name: ct.review.reasonWrong, exact: true }) });
-  await expect(wrong.getByText(ct.review.impactTrust, { exact: true })).toHaveCSS("color", rgb(theme.colors.danger));
-  await expect(panel.getByText(ct.review.impactNone, { exact: true })).toHaveCount(2);
-  const confirm = panel.getByRole("button", { name: ct.review.confirmReturn, exact: true });
+  // 後果：「做錯了」→「○○ 會改回全部看」（danger 字）；其他兩個 →「審查方式不變」
+  const wrong = dialog.locator("label").filter({ has: page.getByRole("radio", { name: ct.review.reasonWrong, exact: true }) });
+  const impact = wrong.locator(".crew-review__impact");
+  await expect(impact).toHaveText(new RegExp(`${employeeName("rowan")}.*${ct.review.impactTrust.split("{employee}")[1].trim()}`));
+  await expect(impact).toHaveCSS("color", rgb(theme.colors.danger));
+  await expect(dialog.getByRole("radio", { name: ct.review.reasonWrong, exact: true })).toHaveAccessibleDescription(new RegExp(employeeName("rowan")));
+  for (const reason of [ct.review.reasonDifferentApproach, ct.review.reasonProcess]) {
+    await expect(dialog.getByRole("radio", { name: reason, exact: true })).toHaveAccessibleDescription(ct.review.impactNone);
+  }
+  await expect(dialog.getByText(ct.review.impactNone, { exact: true })).toHaveCount(2);
+  // 「錯在沒標記的地方」只在選了「做錯了」時出現
+  const notInPoints = dialog.getByRole("checkbox", { name: ct.review.correctionNotInPoints, exact: true });
+  await expect(notInPoints).toHaveCount(0);
+  const confirm = dialog.getByRole("button", { name: ct.review.confirmReturn, exact: true });
   await expect(confirm).toBeDisabled();
   await expect(confirm).toHaveCSS("background-color", rgb(theme.colors.text));
   await wrong.click();
   await expect(confirm).toBeEnabled();
+  await expect(notInPoints).toBeVisible();
+  await dialog.getByRole("radio", { name: ct.review.reasonDifferentApproach, exact: true }).check();
+  await expect(notInPoints).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: ct.review.cancel, exact: true })).toBeVisible();
+  // 關閉（Esc）後對話框消失，不寫入
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(panel.getByText(ct.review.verdictReturned, { exact: true })).toHaveCount(0);
 });
 
 test("手機寬度（390px）：驗收面板沒有水平捲動", async ({ page }) => {
@@ -277,12 +298,12 @@ test.describe("看重點（#102）：Linden 的 k13", () => {
     const body = panel.getByRole("article", { name: ct.review.deliverableKb });
     for (const field of ["owner", "arrival", "effective-date"]) await expect(fieldName(body, field)).toBeVisible();
     await expect(body.getByText(ct.review.fieldEmptyRequired, { exact: true })).toBeVisible();
+    // 沒標記的欄位收成一列「這次全部看（另 N 欄）」（#195，13c）：虛線框，按了展開、再按「收回」
     const toggle = body.locator(".crew-collapsed__toggle");
     await expect(toggle).toHaveAttribute("aria-expanded", "false");
-    for (const field of ["payment", "cancellation"]) {
-      await expect(toggle).toContainText(label(field));
-      await expect(fieldName(body, field)).toBeHidden();
-    }
+    await expect(toggle).toHaveText(crewFill(ct.common.collapsedFields, { count: 2 }));
+    await expect(body.locator(".crew-collapsed")).toHaveCSS("border-top-style", "dashed");
+    for (const field of ["payment", "cancellation"]) await expect(fieldName(body, field)).toBeHidden();
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-expanded", "true");
     await expect(toggle).toHaveText(ct.common.collapseFields);
@@ -356,22 +377,30 @@ test.describe("焦點（#153）", () => {
     await expect(panelTitle(panel)).toBeFocused();
   });
 
-  test("按「退回」後焦點在第一個原因；按「取消」後回到「退回」；沒選原因時「確定退回」有提示", async ({ page }) => {
+  test("按「退回」後焦點在第一個原因；按「取消」後回到「退回」；沒選原因時對話框的「退回」有提示", async ({ page }) => {
     const panel = await openWork(page, "s14");
     const returnButton = panel.getByRole("button", { name: ct.review.return, exact: true });
     await returnButton.click();
-    await expect(panel.getByRole("radio", { name: ct.review.reasonWrong, exact: true })).toBeFocused();
+    const dialog = returnDialog(page);
+    await expect(dialog.getByRole("radio", { name: ct.review.reasonWrong, exact: true })).toBeFocused();
 
-    const confirm = panel.getByRole("button", { name: ct.review.confirmReturn, exact: true });
+    const confirm = dialog.getByRole("button", { name: ct.review.confirmReturn, exact: true });
     await expect(confirm).toBeDisabled();
     await expect(confirm).toHaveAccessibleDescription(ct.review.confirmReturnHint);
-    await expect(panel.getByText(ct.review.confirmReturnHint, { exact: true })).toBeVisible();
-    await panel.getByRole("radio", { name: ct.review.reasonWrong, exact: true }).check();
+    await expect(dialog.getByText(ct.review.confirmReturnHint, { exact: true })).toBeVisible();
+    await dialog.getByRole("radio", { name: ct.review.reasonWrong, exact: true }).check();
     await expect(confirm).toBeEnabled();
-    await expect(panel.getByText(ct.review.confirmReturnHint, { exact: true })).toHaveCount(0);
+    await expect(dialog.getByText(ct.review.confirmReturnHint, { exact: true })).toHaveCount(0);
     await expect(confirm).toHaveAccessibleDescription("");
 
-    await panel.getByRole("button", { name: ct.review.cancel, exact: true }).click();
+    await dialog.getByRole("button", { name: ct.review.cancel, exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(returnButton).toBeFocused();
+    // 再打開時剛才選的原因還在（換一筆工作時才重設）
+    await returnButton.click();
+    await expect(dialog.getByRole("radio", { name: ct.review.reasonWrong, exact: true })).toBeChecked();
+    await dialog.getByRole("button", { name: ct.review.closeDialog, exact: true }).click();
+    await expect(dialog).toHaveCount(0);
     await expect(returnButton).toBeFocused();
   });
 });

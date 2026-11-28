@@ -14,6 +14,7 @@ import {
   hasCrewDemo,
   homeToday,
   openCrew,
+  returnDialog,
   worksViewSwitch,
 } from "./support/crew";
 
@@ -111,7 +112,7 @@ async function walk(page: Page): Promise<void> {
     await scan(page, scans, name, CREW);
   }
 
-  // 工作的清單（原本的「工作與驗收」）：打開一筆，退回表單打開與關閉各掃一次
+  // 工作的清單（原本的「工作與驗收」）：打開一筆，退回對話框打開與關閉各掃一次
   await gotoCrewSection(page, ct.common.sectionWorks);
   await worksViewSwitch(page).getByRole("button", { name: ct.common.viewList, exact: true }).click();
   const content = page.locator(".crew-page");
@@ -127,15 +128,25 @@ async function walk(page: Page): Promise<void> {
   await expect(returnButton).toBeVisible();
   await scan(page, scans, "工作與驗收", CREW);
   await returnButton.click();
-  const cancel = content.getByRole("button", {
+  // 退回對話框（#195）：選「做錯了」，讓「錯在沒標記的地方」也出現
+  const dialog = returnDialog(page);
+  await dialog
+    .getByRole("radio", { name: ct.review.reasonWrong, exact: true })
+    .check();
+  const cancel = dialog.getByRole("button", {
     name: ct.review.cancel,
     exact: true,
   });
   await expect(cancel).toBeVisible();
-  await scan(page, scans, "工作與驗收（退回表單打開）", CREW);
+  // 進場動畫（淡入）結束後才掃，否則半透明的文字會被算成對比不足
+  await dialog.evaluate((d) =>
+    Promise.all(d.getAnimations({ subtree: true }).map((a) => a.finished)),
+  );
+  await scan(page, scans, "工作與驗收（退回對話框打開）", CREW);
   await cancel.click();
+  await expect(dialog).toHaveCount(0);
   await expect(returnButton).toBeVisible();
-  await scan(page, scans, "工作與驗收（退回表單關閉）", CREW);
+  await scan(page, scans, "工作與驗收（退回對話框關閉）", CREW);
 
   // 事後更正（#164）：已通過的 k12，表單打開時掃一次（不送出）
   await page
@@ -160,6 +171,10 @@ async function walk(page: Page): Promise<void> {
   await expect(content.locator(".crew-review__spot")).toHaveText(ct.review.spotTag);
   await scan(page, scans, "工作與驗收（抽查）", CREW);
   await workList.getByRole("button").filter({ hasText: assignmentTitle("k13") }).click();
+  // 只看標記處（#195）：按下「逐條標記」後掃一次（切換按鈕出現）
+  await content.locator(".crew-review__mark-each").click();
+  await expect(content.locator(".crew-review__feedback").first()).toBeVisible();
+  await scan(page, scans, "工作與驗收（只看標記處、逐條標記）", CREW);
   await content.getByRole("button", { name: ct.review.fullOnce, exact: true }).click();
   await expect(content.getByRole("button", { name: ct.review.fullOnce, exact: true })).toHaveAttribute("aria-pressed", "true");
   await scan(page, scans, "工作與驗收（這次全部看）", CREW);

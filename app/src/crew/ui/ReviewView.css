@@ -143,15 +143,37 @@
   white-space: pre-wrap;
 }
 
+/* 退回對話框（#195，13a 的 #s=return）：ui-dialog；三個原因是 ui-choice，後果寫在選項下 */
 .crew-review__return {
-  display: grid;
-  gap: 0.5rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-medium);
-  padding: 0.75rem;
+  width: min(560px, calc(100vw - 2rem));
+  padding: 24px;
 }
 
+.crew-review__return:not([open]) {
+  display: none;
+}
 
+.crew-review__return-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.crew-review__return-head h2 {
+  flex: 1 1 auto;
+}
+
+/* 意見欄是 <label class="ui-field">：全域的 label 是置中的 inline-flex，這裡改成整列、靠左 */
+.crew-review__return .ui-field {
+  display: flex;
+  align-items: stretch;
+}
+
+.crew-review__return-checks {
+  display: grid;
+}
+
+/* 事後更正的意見欄與記成守則（#145、#164，Correction.tsx） */
 .crew-review__note-field {
   display: grid;
   gap: 0.25rem;
@@ -162,7 +184,6 @@
   font: inherit;
 }
 
-/* 記成守則（#145）：勾選框與一行小字；錯誤在旁邊（.error） */
 .crew-review__guideline {
   display: grid;
   gap: 0.25rem;
@@ -177,7 +198,8 @@
 
 .crew-review__guideline-hint,
 .crew-review__confirm-hint,
-.crew-review__guideline .error {
+.crew-review__guideline .error,
+.crew-review__return .error {
   margin: 0;
   font-size: 0.85rem;
 }
@@ -276,6 +298,19 @@
 .crew-review__pane h3 {
   font-size: 14px;
   font-weight: 700;
+}
+
+/* 「請你確認」的標題列：標題＋「逐條標記」按鈕（#195） */
+.crew-review__confirm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.crew-review__confirm-head h3 {
+  flex: 1 1 auto;
+  margin: 0;
 }
 
 .crew-review__system .crew-review__checks {
@@ -444,25 +479,15 @@ button.crew-review__point[aria-pressed="true"] {
 .crew-review__reasons {
   display: grid;
   gap: 0.5rem;
-}
-
-.crew-review__reason {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-medium);
-  padding: 0.6rem 0.75rem;
-  cursor: pointer;
-}
-
-.crew-review__reason[data-checked="true"] {
-  border-color: var(--color-primary);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
 }
 
 .crew-review__impact {
   color: var(--color-textMuted);
+  font-size: 13px;
 }
 
 .crew-review__impact[data-impact="trust"] {
@@ -603,8 +628,8 @@ p.crew-review__kb-title {
   }
 }
 
-/* 桌機（#195）：決定列 sticky 在面板底部（捲到面板最後時回到原位）；展開退回原因時取消固定 */
-.app:not(.app--phone) .crew-review__decision[data-returning="false"] {
+/* 桌機（#195）：決定列 sticky 在面板底部（捲到面板最後時回到原位）；退回原因在對話框裡 */
+.app:not(.app--phone) .crew-review__decision {
   position: sticky;
   bottom: 0;
   z-index: 5;
@@ -613,12 +638,9 @@ p.crew-review__kb-title {
 
 /* 手機（≤ 600px，App 加上 app--phone，#103，設計規格 v3 第 5、6.2 節）：決定列固定在畫面底部、底部分頁列（72px，app.css 的 .mobile-tabbar）之上，
    與問答的輸入區（app.css 的 .app--phone .composer）相同。sticky 只在面板範圍內：捲到面板最後時回到原位，不蓋住最後一段，也不蓋住下方的清單。
-   展開退回原因時取消固定（data-returning），原因與「確定退回」在面板最後正常操作。決定列只在能驗收的身分出現（ReviewPanel.tsx） */
+   退回原因在對話框裡（#195）。決定列只在能驗收的身分出現（ReviewPanel.tsx） */
 .app--phone .crew-review__decision {
   scroll-margin-bottom: calc(72px + env(safe-area-inset-bottom) + 1rem);
-}
-
-.app--phone .crew-review__decision[data-returning="false"] {
   position: sticky;
   bottom: calc(72px + env(safe-area-inset-bottom));
   z-index: 5;
@@ -685,30 +707,21 @@ p.crew-review__kb-title {
 }
 
 .crew-review__followed-text {
-  flex: 0 1 auto;
+  flex: 1 1 8rem;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
+/* 逐條標記（#195）：ui-seg 兩格；「有問題」「沒做到」選中時是 danger 底 */
 .crew-review__feedback {
-  display: inline-flex;
-  flex-wrap: wrap;
-  gap: 0.25rem;
+  flex: none;
   margin-inline-start: auto;
 }
 
-.crew-review__feedback button.chip {
-  min-height: 32px;
-  font-size: 13px;
-}
-
-.app--phone .crew-review__feedback button.chip {
-  min-height: 44px;
-}
-
-.crew-review__feedback button.chip[data-result="problem"][aria-pressed="true"],
-.crew-review__feedback button.chip[data-result="not_done"][aria-pressed="true"] {
-  border-color: var(--color-danger);
+.crew-review__feedback button[data-result="problem"][aria-pressed="true"],
+.crew-review__feedback button[data-result="not_done"][aria-pressed="true"] {
+  background: var(--color-danger);
+  color: var(--color-onPrimary);
 }
 
 .crew-review__feedback-tag {

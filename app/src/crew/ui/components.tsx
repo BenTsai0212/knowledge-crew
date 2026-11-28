@@ -254,10 +254,13 @@ interface CollapsedFieldsProps {
   children: ReactNode;
 }
 
-/** 收起的區塊：按鈕（鍵盤可操作）切換展開；aria-expanded 與 aria-controls 指向內容。展開狀態由畫面保存。 */
+/**
+ * 收起的區塊（#195：只看標記處時沒標記的欄位）：虛線框的一列「這次全部看（另 N 欄）」，按了展開、再按「收回」。
+ * 按鈕（鍵盤可操作）切換展開；aria-expanded 與 aria-controls 指向內容。展開狀態由畫面保存。
+ */
 export function CollapsedFields({ id, fields, expanded, onToggle, language, children }: CollapsedFieldsProps) {
   const t = crewStrings("common", language);
-  const summary = fill(t.collapsedFields, { count: fields.length, fields: fields.join(t.collapsedFieldsSeparator) }, language);
+  const summary = fill(t.collapsedFields, { count: fields.length }, language);
   return (
     <div className="crew-collapsed" data-expanded={expanded}>
       <button type="button" className="crew-collapsed__toggle" aria-expanded={expanded} aria-controls={id} onClick={() => onToggle(!expanded)}>

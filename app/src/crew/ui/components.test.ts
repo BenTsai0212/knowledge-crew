@@ -126,14 +126,15 @@ describe("收起的區塊", () => {
     children: createElement("p", null, "內容"),
   });
 
-  it("收起時：按鈕 aria-expanded=false，列出收起的欄位，內容隱藏", () => {
+  it("收起時：按鈕 aria-expanded=false，一列「這次全部看（另 N 欄）」（#195），內容隱藏", () => {
     const out = html(createElement(CollapsedFields, props(false)));
     expect(out).toMatch(/<button type="button" class="crew-collapsed__toggle" aria-expanded="false" aria-controls="f">/);
-    expect(out).toContain(c.collapsedFields.replace("{count}", "3").replace("{fields}", ["甲", "乙", "丙"].join(c.collapsedFieldsSeparator)));
+    expect(out).toContain(c.collapsedFields.replace("{count}", "3"));
+    expect(out).not.toContain("甲");
     expect(out).toContain('<div id="f" class="crew-collapsed__content" hidden="">');
   });
 
-  it("展開時：aria-expanded=true，文字改為「收起沒標重點的欄位」，內容顯示", () => {
+  it("展開時：aria-expanded=true，文字改為「收回」，內容顯示", () => {
     const out = html(createElement(CollapsedFields, props(true)));
     expect(out).toContain('aria-expanded="true"');
     expect(out).toContain(c.collapseFields);

@@ -4,7 +4,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
 import { language, readClientJson } from "./support/client";
-import { ct, crewSections, gotoCrewSection, hasCrewDemo, openCrew, reviewPanel } from "./support/crew";
+import { crewSections, ct, gotoCrewSection, hasCrewDemo, openCrew, returnDialog, reviewPanel } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 
@@ -72,7 +72,7 @@ test.describe("手機 390", () => {
     expect(await noHorizontalScroll(page)).toBe(true);
   });
 
-  test("主管：決定列固定在底部分頁列之上，捲到最後不蓋住內容；退回原因可以選擇與確定", async ({ page }) => {
+  test("主管：決定列固定在底部分頁列之上，捲到最後不蓋住內容；退回對話框可以選擇與確定", async ({ page }) => {
     await openCrewAs(page, "manager");
     // 預設是「總覽」（#134），明確切到「工作與驗收」
     await gotoCrewSection(page, ct.common.sectionWorks);
@@ -100,17 +100,23 @@ test.describe("手機 390", () => {
     await expect.poll(async () => (await box(last)).y + (await box(last)).height <= (await box(bar)).y + 1).toBe(true);
     expect(await noHorizontalScroll(page)).toBe(true);
 
-    // 退回：取消固定，原因與「確定退回」在分頁列之上可以操作
+    // 退回（#195）：對話框（手機是底部面板）蓋在分頁列之上，原因與「退回」可以操作；決定列維持固定
     await page.evaluate(() => window.scrollTo(0, 0));
     await bar.getByRole("button", { name: ct.review.return, exact: true }).click();
-    await expect(bar).toHaveAttribute("data-returning", "true");
-    expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe("static");
-    const radio = bar.getByRole("radio", { name: ct.review.reasonProcess, exact: true });
+    const dialog = returnDialog(page);
+    await expect(dialog).toBeVisible();
+    expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
+    const radio = dialog.getByRole("radio", { name: ct.review.reasonProcess, exact: true });
     await radio.check();
     await expect(radio).toBeChecked();
-    const confirm = bar.getByRole("button", { name: ct.review.confirmReturn, exact: true });
+    const confirm = dialog.getByRole("button", { name: ct.review.confirmReturn, exact: true });
     await confirm.scrollIntoViewIfNeeded();
-    expect((await box(confirm)).y + (await box(confirm)).height).toBeLessThanOrEqual((await box(tabbar(page))).y);
+    const viewport = page.viewportSize()!;
+    expect((await box(confirm)).y + (await box(confirm)).height).toBeLessThanOrEqual(viewport.height);
+    expect(await confirm.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
+    })).toBe(true);
     await confirm.click();
     await expect(reviewList(page).getByText(ct.review.verdictReturned, { exact: true }).first()).toBeVisible();
     expect(await noHorizontalScroll(page)).toBe(true);
