@@ -6,7 +6,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from "@playwrigh
 import type { DemoFile } from "../app/src/crew/demo/types";
 import { openApp, switchIdentity } from "./support/app";
 import { language, readClientJson } from "./support/client";
-import { assignmentTitle, crewFill, ct, employeeName, gotoCrewSection, gotoRecordsStats, hasCrewDemo, openCrew, reviewPanel, trustRow } from "./support/crew";
+import { assignmentTitle, crewFill, ct, employeeName, gotoCrewSection, gotoRecordsStats, hasCrewDemo, openCrew, returnDialog, reviewPanel, trustRow } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 
@@ -86,14 +86,16 @@ for (const width of [1280, 390]) {
 
     test("k13：守則選「沒做到」後退回（做錯了、沒被標成重點）→ 員工頁、員工頁的審查方式與紀錄的統計各加 1", async ({ page }) => {
       const panel = await openWork(page, "k13");
-      // #195：守則列另有「?」（details 的 role 也是 group），只找逐條回饋的那一組
+      // #195：按「逐條標記」才出現切換按鈕；守則列另有「?」（details 的 role 也是 group），只找逐條回饋的那一組
+      await panel.locator(".crew-review__mark-each").click();
       const notDone = panel.locator(".crew-review__followed-list .crew-review__feedback").first().getByRole("button", { name: ct.review.feedbackGuidelineNotDone, exact: true });
       await notDone.click();
       await expect(notDone).toHaveAttribute("aria-pressed", "true");
       await panel.getByRole("button", { name: ct.review.return, exact: true }).click();
-      await panel.getByRole("radio", { name: ct.review.reasonWrong, exact: true }).check();
-      await panel.getByRole("checkbox", { name: ct.review.correctionNotInPoints, exact: true }).check();
-      await panel.getByRole("button", { name: ct.review.confirmReturn, exact: true }).click();
+      const dialog = returnDialog(page);
+      await dialog.getByRole("radio", { name: ct.review.reasonWrong, exact: true }).check();
+      await dialog.getByRole("checkbox", { name: ct.review.correctionNotInPoints, exact: true }).check();
+      await dialog.getByRole("button", { name: ct.review.confirmReturn, exact: true }).click();
       await expect(panel.getByText(ct.review.notInPointsShown, { exact: true })).toBeVisible();
 
       await gotoCrewSection(page, ct.common.sectionEmployees);

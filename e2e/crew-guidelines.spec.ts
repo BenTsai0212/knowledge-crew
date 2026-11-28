@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { DemoFile } from "../app/src/crew/demo/types";
 import { gotoView, openApp, switchIdentity } from "./support/app";
 import { language, readClientJson } from "./support/client";
-import { assignmentTitle, crewContent, crewFill, crewSections, ct, employeeName, gotoCrewSection, hasCrewDemo, homeToday, openCrew, reviewPanel, workTypeName } from "./support/crew";
+import { assignmentTitle, crewContent, crewFill, crewSections, ct, employeeName, gotoCrewSection, hasCrewDemo, homeToday, openCrew, returnDialog, reviewPanel, workTypeName } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 
@@ -87,25 +87,27 @@ test.describe("桌機 1280", () => {
     await page.getByRole("navigation", { name: ct.review.listLabel }).getByRole("button").filter({ hasText: title }).click();
     const panel = reviewPanel(page, title);
     await panel.getByRole("button", { name: ct.review.return, exact: true }).click();
-    // 「流程上的小問題」不顯示勾選框；其他兩種顯示，預設不勾
-    await panel.getByRole("radio", { name: ct.review.reasonProcess, exact: true }).check();
-    await expect(panel.getByRole("checkbox")).toHaveCount(0);
-    await panel.getByRole("radio", { name: ct.review.reasonDifferentApproach, exact: true }).check();
-    const check = panel.getByRole("checkbox");
+    // 退回對話框（#195）：「流程上的小問題」時「記成守則，之後照做」停用並說明；其他兩種可以勾，預設不勾
+    const dialog = returnDialog(page);
+    await dialog.getByRole("radio", { name: ct.review.reasonProcess, exact: true }).check();
+    const check = dialog.getByRole("checkbox", { name: ct.review.returnAsGuideline, exact: true });
+    await expect(check).toBeDisabled();
+    await expect(dialog.getByText(ct.review.guidelineProcessHint, { exact: true })).toBeVisible();
+    await dialog.getByRole("radio", { name: ct.review.reasonDifferentApproach, exact: true }).check();
+    await expect(check).toBeEnabled();
     await expect(check).not.toBeChecked();
-    await expect(panel.getByText(ct.review.saveAsGuidelineHint, { exact: true })).toBeVisible();
-    // 意見欄的標籤：沒勾時是選填，勾選後改為必填（#146 的修正要求）
-    await expect(panel.getByRole("textbox", { name: ct.review.note, exact: true })).toBeVisible();
+    await expect(dialog.getByText(ct.review.guidelineProcessHint, { exact: true })).toHaveCount(0);
+    // 意見欄的標籤是「給 ○○ 的意見」
+    await expect(dialog.getByRole("textbox", { name: employeeName("rowan") })).toBeVisible();
+    for (const part of ct.review.returnNote.split("{employee}")) await expect(dialog.locator(".ui-field__label")).toContainText(part.trim());
     // 勾了但意見是空的：顯示錯誤並停下；改動意見後錯誤消失
     await check.check();
-    await expect(panel.getByRole("textbox", { name: ct.review.noteRequired, exact: true })).toBeVisible();
-    await expect(panel.getByRole("textbox", { name: ct.review.note, exact: true })).toHaveCount(0);
-    const confirm = panel.getByRole("button", { name: ct.review.confirmReturn, exact: true });
+    const confirm = dialog.getByRole("button", { name: ct.review.confirmReturn, exact: true });
     await confirm.click();
-    await expect(panel.getByText(ct.review.guidelineNeedsNote, { exact: true })).toBeVisible();
+    await expect(dialog.getByText(ct.review.guidelineNeedsNote, { exact: true })).toBeVisible();
     const note = "報價要附上有效期限";
-    await panel.getByRole("textbox").fill(note);
-    await expect(panel.getByText(ct.review.guidelineNeedsNote, { exact: true })).toHaveCount(0);
+    await dialog.getByRole("textbox").fill(note);
+    await expect(dialog.getByText(ct.review.guidelineNeedsNote, { exact: true })).toHaveCount(0);
     await confirm.click();
     await expect(panel.getByText(ct.review.guidelineSaved, { exact: true })).toBeVisible();
 

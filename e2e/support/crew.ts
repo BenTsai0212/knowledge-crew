@@ -162,8 +162,9 @@ export async function assignSimulateReturn(
   await expect(panel).toBeVisible();
   if (beforeReturn) await beforeReturn(panel);
   await panel.getByRole("button", { name: ct.review.return, exact: true }).click();
-  await panel.getByRole("radio", { name: reason, exact: true }).check();
-  await panel.getByRole("button", { name: ct.review.confirmReturn, exact: true }).click();
+  const dialog = returnDialog(page);
+  await dialog.getByRole("radio", { name: reason, exact: true }).check();
+  await dialog.getByRole("button", { name: ct.review.confirmReturn, exact: true }).click();
   const listed = page.getByRole("navigation", { name: ct.review.listLabel }).getByRole("button").filter({ hasText: title });
   await expect(listed.getByText(ct.review.verdictReturned, { exact: true })).toBeVisible();
 }
@@ -261,6 +262,8 @@ async function tourStart(page: Page): Promise<Locator> {
 
 // 「工作與驗收」的驗收面板（名稱是工作的標題）
 export const reviewPanel = (page: Page, title: string) => page.getByRole("article", { name: title });
+// 退回對話框（#195，13a 的 #s=return）
+export const returnDialog = (page: Page) => page.getByRole("dialog", { name: ct.review.returnTitle, exact: true });
 
 // ---- 知識庫條目的回流（#92）：seed 時回流的部門。依資料集算圖譜預期的 E2E 以此補上 ----
 import type { DemoFile } from "../../app/src/crew/demo/types";

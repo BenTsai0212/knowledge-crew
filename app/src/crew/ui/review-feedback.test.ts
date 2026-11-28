@@ -11,7 +11,8 @@ import { DEMO_RAW } from "../demo/load";
 import { demoSeed } from "../demo/seed";
 import { crewStrings } from "../i18n";
 import { readReviewPanel } from "./review";
-import { feedbackInput, feedbackItem, NO_MARKS, storedMarks, toggled } from "./review/feedback";
+import { feedbackInput, feedbackItem, NO_MARKS, POINT_RESULTS, storedMarks, toggled } from "./review/feedback";
+import { FeedbackToggle } from "./review/FeedbackMarks";
 import { ReviewPanel } from "./review/ReviewPanel";
 import { canReviewOf } from "./today";
 
@@ -60,7 +61,7 @@ describe("readReviewPanel 與面板（#168）", { timeout: DB_TIMEOUT }, () => {
   });
   afterAll(() => db.close());
 
-  it("待驗收的 k13（manager）：請你確認與系統檢查兩區（#195）；每個重點與守則一組切換按鈕，都沒選", async () => {
+  it("待驗收的 k13（manager）：請你確認與系統檢查兩區（#195）；「逐條標記」按鈕沒按下，切換按鈕不顯示", async () => {
     const k13 = await panel(db, "manager", "k13");
     expect(k13.feedback).toBeNull();
     const html = render(k13);
@@ -75,11 +76,22 @@ describe("readReviewPanel 與面板（#168）", { timeout: DB_TIMEOUT }, () => {
     expect(html.indexOf("crew-review__followed-list")).toBeLessThan(html.indexOf('id="crew-review-checks-title"'));
     const groups = k13.focus.points.length + k13.guidelines.length;
     expect(groups).toBeGreaterThan(1);
-    expect(count(html, 'class="crew-review__feedback" role="group"')).toBe(groups);
-    expect(count(html, `>${t.feedbackPointOk}<`)).toBe(k13.focus.points.length);
-    expect(count(html, `>${t.feedbackGuidelineNotDone}<`)).toBe(k13.guidelines.length);
-    expect(html).not.toMatch(/class="chip" data-result="\w+" aria-pressed="true"/);
-    expect(html).toContain(`aria-label="${fill(t.feedbackFor, { item: feedbackItem(k13.focus.points[0]) })}"`);
+    // 逐條標記（#195，13a 的 #f=mark）：按鈕在「請你確認」的標題旁，未按時不顯示「沒問題／有問題」「做到／沒做到」；按下後的開關與保留見 e2e/crew-feedback.spec.ts
+    expect(html).toMatch(new RegExp(`<button type="button" class="ui-btn ui-btn--sm crew-review__mark-each" aria-pressed="false">${t.markStart}</button>`));
+    expect(html.indexOf('id="crew-review-points-title"')).toBeLessThan(html.indexOf("crew-review__mark-each"));
+    expect(count(html, 'class="ui-seg crew-review__feedback" role="group"')).toBe(0);
+    expect(count(html, `>${t.feedbackPointOk}<`)).toBe(0);
+    expect(count(html, `>${t.feedbackGuidelineNotDone}<`)).toBe(0);
+  });
+
+  it("切換按鈕（#195：ui-seg）：一組兩個 aria-pressed 的按鈕，組名是前 20 字", () => {
+    const html = renderToStaticMarkup(
+      createElement(FeedbackToggle, { item: "答應的到貨日期", results: POINT_RESULTS, selected: "problem", onSelect: () => {}, t }),
+    );
+    expect(html).toContain(`class="ui-seg crew-review__feedback" role="group" aria-label="${fill(t.feedbackFor, { item: feedbackItem("答應的到貨日期") })}"`);
+    expect(html).toContain(`data-result="ok" aria-pressed="false">${t.feedbackPointOk}<`);
+    expect(html).toContain(`data-result="problem" aria-pressed="true">${t.feedbackPointProblem}<`);
+    expect(html).not.toContain("chip");
   });
 
   it("已驗收的 k12：重點 1 沒問題、重點 2 有問題、守則 g05 做到是唯讀標籤，沒有按鈕與選填提示", async () => {
@@ -91,7 +103,8 @@ describe("readReviewPanel 與面板（#168）", { timeout: DB_TIMEOUT }, () => {
     const html = render(k12);
     expect(html).toContain(`id="crew-review-points-title"`);
     expect(html).not.toContain("crew-review__feedback\"");
-    expect(html).not.toContain('class="crew-review__feedback" role="group"');
+    expect(html).not.toContain("crew-review__mark-each");
+    expect(html).not.toContain('class="ui-seg crew-review__feedback" role="group"');
     expect(count(html, `data-result="ok">${t.feedbackPointOk}<`)).toBe(1);
     expect(count(html, `data-result="problem">${t.feedbackPointProblem}<`)).toBe(1);
     expect(count(html, `data-result="done">${t.feedbackGuidelineDone}<`)).toBe(1);
@@ -100,12 +113,13 @@ describe("readReviewPanel 與面板（#168）", { timeout: DB_TIMEOUT }, () => {
   it("只能看的身分：沒有切換按鈕與選填提示", async () => {
     // 不能驗收（canDecide 為 false）的面板一律沒有按鈕；demo 中看得到 k13 的只能看身分也一樣
     const k13 = await panel(db, "manager", "k13");
-    expect(render({ ...k13, canDecide: false })).not.toContain('class="crew-review__feedback" role="group"');
+    expect(render({ ...k13, canDecide: false })).not.toContain('class="ui-seg crew-review__feedback" role="group"');
+    expect(render({ ...k13, canDecide: false })).not.toContain("crew-review__mark-each");
     for (const { id } of clientConfig.access.roles.filter((r) => !r.canReview)) {
       const p = await readReviewPanel(db, id, lang, "k13", false);
       if (p === null) continue;
       expect(p.canDecide, id).toBe(false);
-      expect(render(p), id).not.toContain('class="crew-review__feedback" role="group"');
+      expect(render(p), id).not.toContain('class="ui-seg crew-review__feedback" role="group"');
       expect(render(p), id).toContain(t.viewOnlyNote);
     }
   });

@@ -10,6 +10,8 @@ import type { ChangesView, ReturnReason, SpotCheck } from "../../trust/types";
 import { crewStrings, type CrewTexts } from "../../i18n";
 import { DetailsTip } from "../../../ui/DetailsTip";
 import { Qmark } from "../../../ui/Qmark";
+import { closeDialog } from "../../../ui/dialog-motion";
+import { prefersReducedMotion } from "../../../ui/motion";
 import { CheckTag, DueTag, EmployeeName, formatDueDate, VerdictLine, withEmployee } from "../components";
 import type { ReviewPanel as PanelData, WorkListItem } from "../review";
 import { workTypeLabel } from "../labels";
@@ -70,16 +72,18 @@ export function ReviewPanel({ anchor, panel, language, saving, saveFailed, decid
   const changes: ChangesView = fullOnce && focus.changes.mode === "summary" ? { mode: "items", items: [...panel.changeItems] } : focus.changes;
   // 逐條回饋（#168）：選中的標記只存在元件 state，按「通過」或送出退回時一起寫入；換一筆工作時（key 改變）重設
   const [marks, setMarks] = useState<Marks>(NO_MARKS);
+  // 「逐條標記」（#195，13a 的 #f=mark）：按下後才出現切換按鈕，再按收起；已標的保留在 marks，照樣隨驗收送出
+  const [marking, setMarking] = useState(false);
   const shown = panel.feedback && storedMarks(panel.feedback);
   const pointAside = (n: number, text: string) =>
     panel.canDecide ? (
-      <FeedbackToggle item={text} results={POINT_RESULTS} selected={marks.points.get(n)} disabled={saving} onSelect={(r) => setMarks({ ...marks, points: toggled(marks.points, n, r) })} t={t} />
+      marking && <FeedbackToggle item={text} results={POINT_RESULTS} selected={marks.points.get(n)} disabled={saving} onSelect={(r) => setMarks({ ...marks, points: toggled(marks.points, n, r) })} t={t} />
     ) : (
       <FeedbackTag result={shown?.points.get(n)} t={t} />
     );
   const guidelineAside = (g: FollowedGuideline) =>
     panel.canDecide ? (
-      <FeedbackToggle item={g.text} results={GUIDELINE_RESULTS} selected={marks.guidelines.get(g.id)} disabled={saving} onSelect={(r) => setMarks({ ...marks, guidelines: toggled(marks.guidelines, g.id, r) })} t={t} />
+      marking && <FeedbackToggle item={g.text} results={GUIDELINE_RESULTS} selected={marks.guidelines.get(g.id)} disabled={saving} onSelect={(r) => setMarks({ ...marks, guidelines: toggled(marks.guidelines, g.id, r) })} t={t} />
     ) : (
       <FeedbackTag result={shown?.guidelines.get(g.id)} t={t} />
     );
@@ -95,6 +99,7 @@ export function ReviewPanel({ anchor, panel, language, saving, saveFailed, decid
   const employee = item.employee.displayName;
   const workType = workTypeLabel(item.workTypeId, language);
   const guidelineLabel = withEmployee(t.saveAsGuideline, { workType }, employee, language);
+  const canMarkEach = panel.canDecide && (focus.points.length > 0 || panel.guidelines.length > 0);
   // 「這次全部看」（#166）只在變更收成一行（只看標記處）時有作用
   const way =
     !focus.spotCheck && focus.level === "light" && panel.light
@@ -176,7 +181,14 @@ export function ReviewPanel({ anchor, panel, language, saving, saveFailed, decid
 
       <section className="crew-review__pane" aria-label={t.paneLabel}>
         <div className="crew-review__confirm">
-          <h3 id="crew-review-points-title">{withEmployee(t.pointsBy, { count: focus.points.length }, employee, language)}</h3>
+          <div className="crew-review__confirm-head">
+            <h3 id="crew-review-points-title">{withEmployee(t.pointsBy, { count: focus.points.length }, employee, language)}</h3>
+            {canMarkEach && (
+              <button type="button" className="ui-btn ui-btn--sm crew-review__mark-each" aria-pressed={marking} onClick={() => setMarking(!marking)}>
+                {marking ? t.markDone : t.markStart}
+              </button>
+            )}
+          </div>
           {focus.noPoints ? (
             <p className="crew-review__notice" role="note">
               {t.noPoints}
@@ -261,7 +273,8 @@ export function ReviewPanel({ anchor, panel, language, saving, saveFailed, decid
         <DecisionBar
           question={decisionQuestion(deliverable, language)}
           workId={current.id}
-          guidelineLabel={guidelineLabel}
+          employee={employee}
+          language={language}
           feedback={feedbackInput(marks)}
           saving={saving}
           decide={decide}
@@ -453,8 +466,9 @@ function KnowledgeStatus({ passage, noUpload, onOpenSource, t }: { passage: stri
 interface DecisionProps {
   question: string;
   workId: string;
-  /** 「記成 ○○ 的「工作類型」守則」（#145） */
-  guidelineLabel: ReactNode;
+  /** 員工名（退回對話框的後果與「給 ○○ 的意見」） */
+  employee: string;
+  language: LanguageCode;
   /** 逐條回饋（#168）；沒有標記時是 undefined */
   feedback?: NewFeedback;
   saving: boolean;
@@ -463,22 +477,72 @@ interface DecisionProps {
 }
 
 /**
- * 決定列：問句＋退回（次要）＋通過（主要）；按退回後展開三張原因卡，「確定退回」是墨色實心按鈕。
- * 手機（#103）的決定列固定在底部分頁列之上（ReviewView.css）；展開退回原因時取消固定、回到面板最後，並把原因捲進畫面。
+ * 決定列：問句＋退回（次要）＋通過（主要）。桌機 sticky 在面板底部，手機固定在底部分頁列之上（ReviewView.css）。
+ * 按「退回」打開退回對話框（#195，13a 的 #s=return）。
  */
-function DecisionBar({ question, workId, guidelineLabel, feedback, saving, decide, t }: DecisionProps) {
-  // 退回的表單只存在元件 state；換一筆工作時（key 改變）重設
+function DecisionBar({ question, workId, employee, language, feedback, saving, decide, t }: DecisionProps) {
   const [returning, setReturning] = useState(false);
+  const withFeedback = feedback ? { feedback } : {};
+  return (
+    <section className="card crew-review__decision">
+      <div className="crew-review__decision-row">
+        <p className="crew-review__question">{question}</p>
+        <div className="crew-review__buttons">
+          <button type="button" className="secondary" disabled={saving} onClick={() => setReturning(true)}>
+            {t.return}
+          </button>
+          <button type="button" disabled={saving} onClick={() => decide({ workId, verdict: "accepted", ...withFeedback })}>
+            {saving ? t.saving : t.accept}
+          </button>
+        </div>
+      </div>
+      <ReturnDialog
+        open={returning}
+        onClose={() => setReturning(false)}
+        workId={workId}
+        employee={employee}
+        language={language}
+        feedback={feedback}
+        saving={saving}
+        decide={decide}
+        t={t}
+      />
+    </section>
+  );
+}
+
+interface ReturnDialogProps extends Omit<DecisionProps, "question"> {
+  open: boolean;
+  onClose: () => void;
+}
+
+/**
+ * 退回對話框（#195，13a 的 #s=return）：「為什麼退回？」三選一（預設不選），選項下直接寫後果；
+ * 「給 ○○ 的意見」；「記成守則，之後照做」（#145：流程上的小問題時停用並說明）；「錯在沒標記的地方」（#168：只在做錯了時出現）；取消＋退回（墨色）。
+ * 原生 <dialog> 的 showModal()：焦點移入、Esc 關閉，關閉後焦點回到「退回」按鈕。表單內容在關閉後保留，換一筆工作時（key 改變）重設。
+ */
+function ReturnDialog({ open, onClose, workId, employee, language, feedback, saving, decide, t }: ReturnDialogProps) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  // 焦點（#153 第 1 點，WCAG 2.4.3）：打開時移到第一個原因；關閉時原生 <dialog> 把焦點還給「退回」按鈕
+  const firstReason = useRef<HTMLInputElement>(null);
   const [reason, setReason] = useState<ReturnReason | null>(null);
   const [note, setNote] = useState("");
-  // 記成守則（#145，ADR 0007 決定 2）：「流程上的小問題」不能成為守則；意見是空的時按「確定退回」才顯示錯誤（不用停用的按鈕）
+  // 記成守則（#145，ADR 0007 決定 2）：「流程上的小問題」不能成為守則；意見是空的時按「退回」才顯示錯誤（不用停用的按鈕）
   const [asGuideline, setAsGuideline] = useState(false);
   const [guidelineError, setGuidelineError] = useState(false);
-  // 「這個錯沒有被標成重點」（#168，ADR 0008 第 15 點）：只在原因是「做錯了」時出現；換成其他原因時取消勾選
+  // 「錯在沒標記的地方」（#168，ADR 0008 第 15 點）：只在原因是「做錯了」時出現；換成其他原因時取消勾選
   const [notInPoints, setNotInPoints] = useState(false);
-  const withFeedback = feedback ? { feedback } : {};
+  useEffect(() => {
+    const d = dialog.current;
+    if (d === null) return;
+    if (open && !d.open) {
+      d.showModal?.();
+      firstReason.current?.focus();
+    }
+    if (!open && d.open) closeDialog(d, prefersReducedMotion());
+  }, [open]);
   const trimmed = note.trim();
-  const guidelineAllowed = reason !== null && reason !== "process";
+  const guidelineAllowed = reason !== "process";
   const confirmReturn = () => {
     if (reason === null) return;
     const save = guidelineAllowed && asGuideline;
@@ -493,131 +557,121 @@ function DecisionBar({ question, workId, guidelineLabel, feedback, saving, decid
       ...(trimmed === "" ? {} : { note: trimmed }),
       ...(save ? { saveAsGuideline: true } : {}),
       ...(reason === "wrong" && notInPoints ? { notInPoints: true } : {}),
-      ...withFeedback,
+      ...(feedback ? { feedback } : {}),
     });
   };
-  const ref = useRef<HTMLElement>(null);
-  // 焦點（#153 第 1 點，WCAG 2.4.3）：打開退回表單時移到第一個原因；按「取消」關閉時回到「退回」按鈕。初次顯示時不移動
-  const firstReason = useRef<HTMLInputElement>(null);
-  const returnButton = useRef<HTMLButtonElement>(null);
-  const toggled = useRef(false);
-  const openReturn = (open: boolean) => {
-    toggled.current = true;
-    setReturning(open);
-  };
-  useEffect(() => {
-    const bar = ref.current;
-    if (returning && bar?.closest(".app--phone")) bar.scrollIntoView?.({ block: "nearest" });
-    if (!toggled.current) return;
-    toggled.current = false;
-    (returning ? firstReason.current : returnButton.current)?.focus();
-  }, [returning]);
   return (
-    <section ref={ref} className="card crew-review__decision" data-returning={returning}>
-      {!returning ? (
-        <div className="crew-review__decision-row">
-          <p className="crew-review__question">{question}</p>
-          <div className="crew-review__buttons">
-            <button ref={returnButton} type="button" className="secondary" disabled={saving} onClick={() => openReturn(true)}>
-              {t.return}
-            </button>
-            <button type="button" disabled={saving} onClick={() => decide({ workId, verdict: "accepted", ...withFeedback })}>
-              {saving ? t.saving : t.accept}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <fieldset className="crew-review__return" disabled={saving}>
-          <legend>{t.returnReason}</legend>
-          <div className="crew-review__reasons">
-            {REASONS.map((r, i) => (
-              <label key={r} className="crew-review__reason" data-checked={reason === r}>
-                <input
-                  ref={i === 0 ? firstReason : undefined}
-                  type="radio"
-                  name="crew-review-reason"
-                  checked={reason === r}
-                  aria-labelledby={`crew-review-reason-${r}`}
-                  aria-describedby={`crew-review-impact-${r}`}
-                  onChange={() => {
-                    setReason(r);
-                    if (r !== "wrong") setNotInPoints(false);
-                  }}
-                />
-                <span id={`crew-review-reason-${r}`}>{t[REASON_TEXT[r]]}</span>
-                <span aria-hidden="true">{t.reasonSeparator}</span>
-                <span id={`crew-review-impact-${r}`} className="crew-review__impact" data-impact={r === "wrong" ? "trust" : "none"}>
-                  {r === "wrong" ? t.impactTrust : t.impactNone}
-                </span>
-              </label>
-            ))}
-          </div>
-          {reason === "wrong" && (
-            <label className="crew-review__guideline-check">
-              <input type="checkbox" checked={notInPoints} onChange={(e) => setNotInPoints(e.target.checked)} />
-              <span>{t.correctionNotInPoints}</span>
-            </label>
-          )}
-          <label className="crew-review__note-field">
-            {/* 勾選「記成守則」後意見是必填，標籤跟著改（#146 的修正要求） */}
-            {guidelineAllowed && asGuideline ? t.noteRequired : t.note}
-            <textarea
-              value={note}
-              placeholder={t.notePlaceholder}
-              onChange={(e) => {
-                setNote(e.target.value);
-                setGuidelineError(false);
+    <dialog
+      ref={dialog}
+      className="dialog ui-dialog crew-review__return"
+      aria-labelledby="crew-review-return-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        onClose();
+      }}
+      onClose={() => open && onClose()}
+    >
+      <div className="crew-review__return-head">
+        <h2 id="crew-review-return-title">{t.returnTitle}</h2>
+        <button type="button" className="ui-btn ui-btn--ghost ui-btn--icon" aria-label={t.closeDialog} onClick={onClose}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true" focusable="false">
+            <path d="M6 6l12 12M18 6L6 18" />
+          </svg>
+        </button>
+      </div>
+      <fieldset className="crew-review__reasons" disabled={saving}>
+        <legend className="visually-hidden">{t.returnReason}</legend>
+        {REASONS.map((r, i) => (
+          <label key={r} className={`ui-choice${reason === r ? " ui-choice--on" : ""}`} data-reason={r}>
+            <input
+              ref={i === 0 ? firstReason : undefined}
+              type="radio"
+              name="crew-review-reason"
+              checked={reason === r}
+              aria-labelledby={`crew-review-reason-${r}`}
+              aria-describedby={`crew-review-impact-${r}`}
+              onChange={() => {
+                setReason(r);
+                if (r !== "wrong") setNotInPoints(false);
               }}
             />
+            <span>
+              <strong id={`crew-review-reason-${r}`}>{t[REASON_TEXT[r]]}</strong>
+              <br />
+              <span id={`crew-review-impact-${r}`} className="crew-review__impact" data-impact={r === "wrong" ? "trust" : "none"}>
+                {r === "wrong" ? withEmployee(t.impactTrust, {}, employee, language) : t.impactNone}
+              </span>
+            </span>
           </label>
-          {guidelineAllowed && (
-            <div className="crew-review__guideline">
-              <label className="crew-review__guideline-check">
-                <input
-                  type="checkbox"
-                  checked={asGuideline}
-                  aria-describedby={`crew-review-guideline-hint${guidelineError ? " crew-review-guideline-error" : ""}`}
-                  aria-invalid={guidelineError || undefined}
-                  onChange={(e) => {
-                    setAsGuideline(e.target.checked);
-                    setGuidelineError(false);
-                  }}
-                />
-                <span>{guidelineLabel}</span>
-              </label>
-              <p id="crew-review-guideline-hint" className="muted crew-review__guideline-hint">
-                {t.saveAsGuidelineHint}
-              </p>
-              {guidelineError && (
-                <p id="crew-review-guideline-error" className="error" role="alert">
-                  {t.guidelineNeedsNote}
-                </p>
-              )}
-            </div>
-          )}
-          <div className="crew-review__buttons">
-            <button type="button" className="secondary" onClick={() => openReturn(false)}>
-              {t.cancel}
-            </button>
-            <button
-              type="button"
-              className="crew-review__confirm"
-              disabled={reason === null}
-              aria-describedby={reason === null ? "crew-review-confirm-hint" : undefined}
-              onClick={confirmReturn}
-            >
-              {saving ? t.saving : t.confirmReturn}
-            </button>
-          </div>
-          {/* 還沒選原因時「確定退回」是停用的，提示原因（#153 第 1 點） */}
-          {reason === null && (
-            <p id="crew-review-confirm-hint" className="muted crew-review__confirm-hint">
-              {t.confirmReturnHint}
-            </p>
-          )}
-        </fieldset>
+        ))}
+      </fieldset>
+      <label className="ui-field">
+        <span className="ui-field__label">{withEmployee(t.returnNote, {}, employee, language)}</span>
+        <textarea
+          className="ui-textarea"
+          value={note}
+          placeholder={t.notePlaceholder}
+          disabled={saving}
+          aria-invalid={guidelineError || undefined}
+          aria-describedby={guidelineError ? "crew-review-guideline-error" : undefined}
+          onChange={(e) => {
+            setNote(e.target.value);
+            setGuidelineError(false);
+          }}
+        />
+      </label>
+      <div className="crew-review__return-checks">
+        <label className="crew-review__guideline-check">
+          <input
+            type="checkbox"
+            checked={guidelineAllowed && asGuideline}
+            disabled={saving || !guidelineAllowed}
+            aria-describedby={guidelineAllowed ? undefined : "crew-review-guideline-hint"}
+            onChange={(e) => {
+              setAsGuideline(e.target.checked);
+              setGuidelineError(false);
+            }}
+          />
+          <span>{t.returnAsGuideline}</span>
+        </label>
+        {!guidelineAllowed && (
+          <p id="crew-review-guideline-hint" className="muted crew-review__guideline-hint">
+            {t.guidelineProcessHint}
+          </p>
+        )}
+        {reason === "wrong" && (
+          <label className="crew-review__guideline-check">
+            <input type="checkbox" checked={notInPoints} disabled={saving} onChange={(e) => setNotInPoints(e.target.checked)} />
+            <span>{t.correctionNotInPoints}</span>
+          </label>
+        )}
+      </div>
+      {guidelineError && (
+        <p id="crew-review-guideline-error" className="error" role="alert">
+          {t.guidelineNeedsNote}
+        </p>
       )}
-    </section>
+      <div className="ui-dialog__foot">
+        <button type="button" className="ui-btn" onClick={onClose}>
+          {t.cancel}
+        </button>
+        <button
+          type="button"
+          className="ui-btn ui-btn--ink"
+          disabled={reason === null || saving}
+          aria-describedby={reason === null ? "crew-review-confirm-hint" : undefined}
+          onClick={confirmReturn}
+        >
+          {saving ? t.saving : t.confirmReturn}
+        </button>
+      </div>
+      {/* 還沒選原因時「退回」是停用的，提示原因（#153 第 1 點） */}
+      {reason === null && (
+        <p id="crew-review-confirm-hint" className="muted crew-review__confirm-hint">
+          {t.confirmReturnHint}
+        </p>
+      )}
+    </dialog>
   );
 }
 
