@@ -23,7 +23,12 @@ const reportRow = (page: Page, employee: string, workType: string) =>
 // 欄的順序（#210）：員工、審查方式、驗收、一次就過、做錯了、抽查、補記錯誤
 const reportCell = (page: Page, employee: string, workType: string, column: number) => reportRow(page, employee, workType).getByRole("cell").nth(column);
 // 「補記錯誤」欄名旁的「?」：通過後才發現的錯；其中錯在沒標記的地方 N 次（表上各列的合計）
+// 手機（719px 以下）表頭不顯示（ui-tbl 的堆疊，同設計稿的 tbl--stack），「?」只在桌機檢查
 async function expectNotInPointsTip(page: Page, count: number): Promise<void> {
+  if (page.viewportSize()!.width < 720) {
+    await expect(report(page).locator("thead")).toBeHidden();
+    return;
+  }
   const head = report(page).locator("thead");
   await head.locator(`summary.ui-qmark[aria-label="${ct.trust.reportCorrectionsTipLabel}"]`).click();
   await expect(head.locator(".ui-tip__body").filter({ visible: true })).toHaveText(crewFill(ct.trust.reportCorrectionsTip, { count }));
