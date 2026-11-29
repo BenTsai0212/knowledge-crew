@@ -1,4 +1,4 @@
-/* 「員工」畫面（#37；#83 改為員工卡，設計規格 v3 第 6.5 節）：頁首與員工卡（#191 起一欄，卡內有審查方式）。
+/* 「員工」畫面（#37；#83 改為員工卡；#205 改為少字版，設計規格 v5、docs/crew/design/v5/screens/11-employees.html）：圖例與員工卡。
    顏色與圓角只用 theme.json 的 CSS 變數（結構測試在 css.test.ts）；AI 員工畫面不用 mark */
 .crew-employees {
   display: grid;
@@ -11,11 +11,10 @@
   margin: 0;
 }
 
-/* 一欄（#191）：卡內有原本「信任」每類工作的時間軸，沿用原本全寬的版面（兩欄時 1280 只剩約 440px，事件文字會斷行）；
-   員工卡的少字版（設計規格 v5 第 3 節的兩欄）在之後的 Issue */
+/* 兩欄，窄時一欄（#205，照 HTML 的 minmax(min(100%,440px),1fr)）；#191 的時間軸拿掉後一張卡 440px 放得下 */
 .crew-employees__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr));
   gap: 1rem;
 }
 
@@ -154,17 +153,31 @@
   font-size: 0.9rem;
 }
 
-/* 守則（#145）：摘要、等確認排最前、生效的；已收回與不採用收在 details */
+/* 守則（#145；#205 少字版）：標題、新提的（primary 框）排最前、採用中的一條一行（書籤＋文字＋「?」＋收回） */
 .crew-employees__guidelines {
   display: grid;
   gap: 0.5rem;
-  padding-top: 0.875rem;
+  padding-top: 0.75rem;
   border-top: 1px solid var(--color-border);
+}
+
+.crew-employees__guidelines-title {
+  color: var(--color-textMuted);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.crew-employees__guidelines-new {
+  color: var(--color-primary);
+}
+
+.crew-employees__guidelines-empty {
+  font-size: 14px;
 }
 
 .crew-employees__guideline-list {
   display: grid;
-  gap: 0.75rem;
+  gap: 0.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -172,15 +185,39 @@
 
 .crew-employees__guideline {
   display: grid;
-  gap: 0.375rem;
+  gap: 0.5rem;
+  font-size: 14px;
   overflow-wrap: anywhere;
 }
 
-.crew-employees__guideline-meta {
+.crew-employees__guideline[data-status="pending"] {
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-medium);
+  padding: 0.75rem;
+}
+
+.crew-employees__guideline-row,
+.crew-employees__guideline[data-status="pending"] .crew-employees__guideline-text {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  font-size: 0.85rem;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.crew-employees__guideline[data-status="pending"] .crew-employees__guideline-text {
+  align-items: flex-start;
+}
+
+.crew-employees__guideline-row .crew-employees__guideline-text {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.crew-employees__guideline-icon {
+  flex: none;
+}
+
+.crew-employees__guideline[data-status="pending"] .crew-employees__guideline-icon {
+  margin-top: 0.15rem;
 }
 
 .crew-employees__guideline-actions {
@@ -205,20 +242,15 @@
   font: inherit;
 }
 
-.crew-employees__guideline-closed summary {
-  min-height: 44px;
-  display: flex;
-  align-items: center;
-  cursor: pointer;
-}
-
 /* 「?」的泡泡（#193）以整列為基準對齊，不以按鈕為基準：手機寬度時按鈕靠近右緣也不超出卡片（同驗收面板） */
 .crew-employees__legend,
-.crew-employees__status {
+.crew-employees__status,
+.crew-employees__guideline {
   position: relative;
 }
 
 .crew-employees__legend .ui-tip,
-.crew-employees__status .ui-tip {
+.crew-employees__status .ui-tip,
+.crew-employees__guideline .ui-tip {
   position: static;
 }

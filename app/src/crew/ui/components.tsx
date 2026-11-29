@@ -137,19 +137,6 @@ export function ScheduleLine({ item, language }: { item: { due: RelativeDue; pri
   );
 }
 
-const DOT_ARIA = { ok: "dotsAriaOk", wrong: "dotsAriaWrong", neutral: "dotsAriaNeutral" } as const satisfies Record<Dot, string>;
-
-/** 圓點的 aria-label 摘要（例如「通過 9、做錯了 1」）：沒有的結果不列出。文字在 trust 翻譯檔。 */
-export function dotsSummary(dots: readonly Dot[], language: LanguageCode): string {
-  const t = crewStrings("trust", language);
-  const counts: Record<Dot, number> = { ok: 0, wrong: 0, neutral: 0 };
-  for (const d of dots) counts[d] += 1;
-  return (Object.keys(DOT_ARIA) as Dot[])
-    .filter((d) => counts[d] > 0)
-    .map((d) => fill(t[DOT_ARIA[d]], { count: counts[d] }))
-    .join(t.dotsAriaSeparator);
-}
-
 /**
  * 一個圓點（設計規格 v3 第 4 節）：通過＝success 實心圓、做錯了＝danger 粗體 ×、其他退回＝textMuted 虛線空心圓；none 是不足的空格。
  * 通過後事後更正（#164，crew ADR 0008 第 3 點）：仍是 success，但改成中空的圓（`corrected`）；`title` 是滑過時的提示。
@@ -198,7 +185,7 @@ export function cardDotsSummary(dots: readonly Dot[], spots: readonly boolean[],
 }
 
 /**
- * 一排圓點（員工卡，#205 起是大尺寸）：整排是一張圖，aria-label 是摘要（cardDotsSummary()）。信任頁的時間軸以同一個 DotMark 排成格線。
+ * 一排圓點（員工卡，#205 起是大尺寸）：整排是一張圖，aria-label 是摘要（cardDotsSummary()）。
  * `corrected` 是每一格被事後更正的時間（#164）：那一格中空，摘要之後逐一加上「通過，MM/DD 補記錯誤」，下方加圖例。
  * `spots` 是每一格是不是抽查（#166）：那一格加外框。
  */
@@ -229,16 +216,6 @@ export function DotRow({
       {dotRow}
       <DotLegendCorrected language={language} />
     </>
-  );
-}
-
-/** 「藍框＝抽查」的圖例（#166）：只在這一列有抽查的格子時放；圓點只是裝飾，文字就是說明。 */
-export function DotLegendSpot({ language }: { language: LanguageCode }) {
-  return (
-    <span className="muted crew-dots-legend">
-      <DotMark dot="ok" spot />
-      {crewStrings("trust", language).dotLegendSpot}
-    </span>
   );
 }
 

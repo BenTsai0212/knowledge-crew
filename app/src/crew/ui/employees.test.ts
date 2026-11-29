@@ -7,7 +7,6 @@ import { getTrustInputs } from "../db/store";
 import { DEMO_RAW } from "../demo/load";
 import { demoSeed } from "../demo/seed";
 import type { DemoFile } from "../demo/types";
-import { closedSummary, guidelineSummary } from "./EmployeeGuidelines";
 import { groupEmployees, readEmployees, type EmployeeGuideline } from "./employees";
 
 const lang = clientConfig.client.defaultLanguage;
@@ -139,24 +138,24 @@ describe("readEmployees：守則（#145）", () => {
   const ids = (g: { id: string }[]) => g.map((x) => x.id);
   const guidelinesOf = (list: Awaited<ReturnType<typeof readEmployees>>, id: string) => list.find((e) => e.id === id)!.guidelines;
 
-  it("manager：等確認、生效、已收回與不採用分開；文字、來歷的日期之後依照的次數與被標沒做到的次數（#168）", async () => {
+  it("manager：新提的與採用中的分開，已收回與不採用不列出（#205）；文字、來歷的日期之後依照的次數與被標沒做到的次數（#168）", async () => {
     const list = await readEmployees(db, "manager", lang, true);
     const rowan = guidelinesOf(list, "rowan");
-    expect([ids(rowan.pending), ids(rowan.active), ids(rowan.closed)]).toEqual([["g02"], ["g01"], []]);
+    expect([ids(rowan.pending), ids(rowan.active)]).toEqual([["g02"], ["g01"]]);
     const g01 = rowan.active[0];
-    expect(g01).toMatchObject({ proposerKind: "human", status: "active", revised: false, followed: 14, notDone: 1, sourceAssignmentId: "s05", closedAt: null });
+    expect(g01).toMatchObject({ proposerKind: "human", status: "active", revised: false, followed: 14, notDone: 1 });
     expect(g01.text).toBe(demo("g01").text[lang]);
     expect(g01.confirmedAt).toBe(g01.proposedAt);
     const g02 = rowan.pending[0];
-    expect(g02).toMatchObject({ proposerKind: "employee", confirmedAt: null, followed: 0, notDone: 0, sourceAssignmentId: "s12" });
+    expect(g02).toMatchObject({ proposerKind: "employee", confirmedAt: null, followed: 0, notDone: 0 });
     // 員工提的守則，來歷是那次退回的日期
     expect(Date.parse(g02.returnedAt)).toBeLessThan(Date.parse(g02.proposedAt));
 
     const linden = guidelinesOf(list, "linden");
-    expect([ids(linden.pending), ids(linden.active), ids(linden.closed)]).toEqual([[], ["g05"], ["g04"]]);
+    // 收回的 g04、不採用的 g06 不列出
+    expect([ids(linden.pending), ids(linden.active)]).toEqual([[], ["g05"]]);
     expect(linden.active[0]).toMatchObject({ revised: true, followed: 9, text: demo("g05").decisions[0].revisedText![lang], proposedText: demo("g05").text[lang] });
-    expect(linden.closed[0]).toMatchObject({ status: "revoked", closedAt: "2026-10-20T02:00:00.000Z" });
-    expect(guidelinesOf(list, "juniper").closed.map((g) => [g.id, g.status])).toEqual([["g06", "rejected"]]);
+    expect(guidelinesOf(list, "juniper")).toEqual({ pending: [], active: [] });
     expect(ids(guidelinesOf(list, "sorrel").active)).toEqual(["g03"]);
   });
 
@@ -170,27 +169,8 @@ describe("readEmployees：守則（#145）", () => {
     const list = await readEmployees(db, "staff", lang);
     const all = (id: string) => {
       const g = guidelinesOf(list, id);
-      return [...g.pending, ...g.active, ...g.closed].map((x) => x.id);
+      return [...g.pending, ...g.active].map((x) => x.id);
     };
     expect(["rowan", "sorrel", "linden", "juniper"].map(all)).toEqual([["g02", "g01"], ["g03"], [], []]);
-  });
-});
-
-describe("guidelineSummary、closedSummary", () => {
-  const g = (status: "pending" | "active" | "rejected" | "revoked") => ({ status }) as EmployeeGuideline;
-
-  it("0 的那段不顯示；都沒有時是「還沒有守則」；不能驗收的身分是「等決定」", () => {
-    expect(guidelineSummary({ active: [g("active"), g("active")], pending: [g("pending")] }, true, "zh-TW")).toBe("守則 2 條・等你決定 1 條");
-    expect(guidelineSummary({ active: [g("active")], pending: [] }, true, "zh-TW")).toBe("守則 1 條");
-    expect(guidelineSummary({ active: [], pending: [g("pending")] }, true, "zh-TW")).toBe("等你決定 1 條");
-    expect(guidelineSummary({ active: [], pending: [g("pending")] }, false, "zh-TW")).toBe("等決定 1 條");
-    expect(guidelineSummary({ active: [], pending: [] }, true, "zh-TW")).toBe("還沒有守則");
-    expect(guidelineSummary({ active: [g("active")], pending: [g("pending")] }, true, "en")).toBe("1 guideline · 1 for you to decide on");
-  });
-
-  it("已收回與不採用", () => {
-    expect(closedSummary([g("revoked"), g("rejected"), g("revoked")], "zh-TW")).toBe("已收回 2 條・不採用 1 條");
-    expect(closedSummary([g("rejected")], "zh-TW")).toBe("不採用 1 條");
-    expect(closedSummary([g("revoked")], "en")).toBe("1 retired");
   });
 });

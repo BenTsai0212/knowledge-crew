@@ -272,10 +272,10 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/CrewPage.tsx`：crew 頁：頁首、子導覽四個位置（工作、員工、交辦、紀錄；#191，ADR 0009 第二節）；畫面在 `SCREENS` 一行登錄，沒有的位置顯示「準備中」；收到的位置經 `resolveCrewTarget()`（舊的 id 對應到新位置）；「工作」「員工」帶數字（`section-counts.ts`，只給能驗收的身分）
 - `ui/css.test.ts`：結構測試：`ui/*.css` 不寫死顏色、只用 theme.json 有的變數
 - `ui/employee-status.ts`：員工卡的一句目前狀態（#205，純函式 `employeeStatus()`：建議、只看標記處、做錯了自動改回、你改回全部看，與「?」的依據；`needsDecision()`：卡片是否排前面並加 primary 框；測試在 `employee-status.test.ts`）
-- `ui/EmployeeGuidelines.tsx`：員工卡的「守則」區塊（#145，crew ADR 0007）：摘要、等確認的守則（確認、修改後確認、不採用）、生效的守則（收回前先問）、收起的已收回與不採用、「看那次退回」；決定的按鈕只給能驗收的身分
-- `ui/employees.ts`：「員工」的資料整理（`readEmployees()`：看得到的員工與每類工作的審查方式、最近的圓點（含抽查）、建議與一句目前狀態（#205）；#145 加上每位員工的守則：等確認、生效、已收回與不採用，含來歷的日期與之後依照的次數（`groupGuidelines()`）；測試在 `employees.test.ts`）
-- `ui/EmployeesView.css`：「員工」畫面的圖例與員工卡（#191 起一欄，卡內有審查方式的時間軸；職務圖示的方框；#205 的審查方式、圓點、一句目前狀態與 primary 框）
-- `ui/EmployeesView.tsx`：「員工」畫面（#205，設計規格 v5 第 6 節）：圖例一行＋「?」；`employees.ts` 的員工卡（審查方式兩格、最近 10 次、一句目前狀態＋「?」＋最多一個按鈕、守則、「紀錄」「交辦」）；有事等你決定的卡排前面並加 primary 框；從其他畫面點進來時捲到並聚焦該員工卡
+- `ui/EmployeeGuidelines.tsx`：員工卡的「守則」區塊（#145，crew ADR 0007；#205 少字版）：標題「守則 N 條・新提的 N 條」、新提的守則（primary 框；採用、改寫後採用、不採用）、採用中的守則（書籤＋「?」的來歷與次數＋收回，收回前先問）、沒有守則時一句說明；已收回與不採用不列出；決定的按鈕只給能驗收的身分
+- `ui/employees.ts`：「員工」的資料整理（`readEmployees()`：看得到的員工與每類工作的審查方式、最近的圓點（含抽查）、建議與一句目前狀態（#205）；#145 加上每位員工的守則：新提的與採用中的（#205 起不含已收回與不採用），含來歷的日期與之後依照的次數（`groupGuidelines()`）；測試在 `employees.test.ts`）
+- `ui/EmployeesView.css`：「員工」畫面的圖例與員工卡（#205 起兩欄、窄時一欄；職務圖示的方框；審查方式、圓點、一句目前狀態、守則與 primary 框）
+- `ui/EmployeesView.tsx`：「員工」畫面（#205，設計規格 v5 第 6 節）：圖例一行＋「?」；兩欄的員工卡（`employees.ts`）（審查方式兩格、最近 10 次、一句目前狀態＋「?」＋最多一個按鈕、守則、「紀錄」「交辦」）；有事等你決定的卡排前面並加 primary 框；從其他畫面點進來時捲到並聚焦該員工卡
 - `ui/entry.ts`：knowledge-kit 畫面的接入點：`withCrew()`（頁籤顯示的條件）、`crewSeed()`、`crewTabLabel()`；只展示 AI 員工的 build（crew ADR 0005）：`crewOnlyMode`、`crewDefaultView()`、`crewStartIdentity()`、`CREW_ONLY_ACCESS_CODE`、`crewDirectEntryLabel()`、問答示意版的 `crewRecordedNotes()`（#207）
 - `ui/guideline-text.ts`：守則的文字換成目前語言（`proposedText()`、`revisionText()`、`guidelineTexts()`：提出的文字與確認時修改的文字；員工卡與工作帳本共用，#145）
 - `ui/guidelines.test.ts`：守則的寫入（#145）：退回時記成守則、確認、修改後確認、不採用、收回、狀態已改變，寫入後以員工卡、首頁與工作帳本的資料整理讀回
@@ -315,10 +315,10 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/Tour.css`：第一次來的導覽的入口小卡、「重新看導覽」、導覽對話框與標出區塊的外框（只用 theme 的 CSS 變數）
 - `ui/Tour.tsx`：第一次來的導覽：首頁 `todayCard` 插槽的入口小卡（`CrewTourCard`，不自動彈出）與逐步切到首頁或 crew 頁、標出區塊的對話框（`CrewTour`，`App.tsx` 提供切換畫面；`Esc` 結束）
 - `ui/trust-report.ts`：信任頁的總覽報表（#121）：`trustReport()` 以 `readTrust()` 的列與工作帳本的事件整理每個「員工 × 工作類型」的驗收次數、第一次就通過、三種退回原因、目前層級與層級變化（純函式；測試在 `trust-report.test.ts`）
-- `ui/trust.ts`：「員工」「信任」共用的資料整理（`readTrust()`：每個「員工 × 工作類型」的圓點、層級、建議改看重點；`trustTimeline()`／`trustNote()`：信任頁的時間軸（每次驗收當時的層級與層級事件）與說明；`agreeRelax()`／`revokeRelax()` 寫入看重點的決定；測試在 `trust.test.ts`）
+- `ui/trust.ts`：「員工」與總覽報表共用的資料整理（`readTrust()`：每個「員工 × 工作類型」的圓點（含抽查與事後更正）、層級、建議改看重點、最近一次改回與下一件是否抽查；`agreeRelax()`／`revokeRelax()` 寫入看重點的決定；測試在 `trust.test.ts`）；信任頁的時間軸與說明在 #205 拿掉
 - `ui/TrustReport.tsx`：審查方式的總覽報表（#121；#191 起在「紀錄」的「看統計」）：點一列切到紀錄並篩選成該員工＋該工作類型，點退回的數字再篩選成退回
-- `ui/TrustView.css`：審查方式（原本的「信任」畫面）的總覽報表（手機時每列一張卡片）、每列與時間軸（事件、圓點與日期、層級帶三列共用欄數；三種結果以符號與文字區分）
-- `ui/TrustView.tsx`：審查方式（時間軸，設計規格 v3 第 6.4 節）：`useTrust()`（讀取與寫入）、`TrustRowCard`（每個「員工 × 工作類型」一列：時間軸、建議的經過、抽查與補記錯誤的次數）；#191 起放在「員工」子頁的員工卡內；#205 起說明、圖例、按鈕與依據改在員工卡（`EmployeesView.tsx`）
+- `ui/TrustView.css`：審查方式（原本的「信任」畫面）的總覽報表（手機時每列一張卡片）；時間軸的樣式在 #205 拿掉
+- `ui/TrustView.tsx`：審查方式的寫入：`useTrust()`（同意建議與收回，員工卡的按鈕用）；時間軸與「建議的經過」（`TrustRowCard`）在 #205 照設計規格 v5 拿掉
 - `ui/WorksView.tsx`：「工作」子頁（#191）：「清單｜看板」切換（`ui-seg`、`aria-pressed`；清單時在清單卡的標題列，看板時在篩選列，切換後焦點留在按下的按鈕，#202）；清單是 `ReviewView.tsx`、看板是 `OverviewView.tsx`，點看板的工作切回清單並選取那件
 - `work/body.ts`：交件全文的結構與「要看的重點」標記：`parseWorkBody()`、`toPlainText()`（格式見 `docs/crew/work-body-format.md`；測試在 `body.test.ts`）
 - `work/due.ts`：交辦的到期狀態（#133）：`dueStatus()`（逾期／3 天內到期／還早／沒有到期日）、`relativeDue()`（相對期限：逾期 N 天／今天／明天／N 天後，#193）、`shownRelativeDue()`（已通過的不顯示）、`crewToday()`（demo 的 `today` 固定，沒有時用目前的日期；測試在 `due.test.ts`）

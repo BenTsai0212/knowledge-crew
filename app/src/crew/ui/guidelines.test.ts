@@ -33,7 +33,7 @@ describe("退回時記成守則", () => {
     });
     expect(guidelineId).not.toBeNull();
     const saved = (await rowan()).active.find((g) => g.id === guidelineId)!;
-    expect(saved).toMatchObject({ text: "報價要附上有效期限", proposerKind: "human", status: "active", followed: 0, sourceAssignmentId: "s14" });
+    expect(saved).toMatchObject({ text: "報價要附上有效期限", proposerKind: "human", status: "active", followed: 0 });
     const events = await readLedger(db, "manager", lang);
     const returned = events.findIndex((e) => e.id === `returned:${id}`);
     expect(events[returned + 1]).toMatchObject({ kind: "guidelineSaved", actor: "manager", guideline: { id: guidelineId, text: "報價要附上有效期限" } });
@@ -66,20 +66,19 @@ describe("員工頁的決定", () => {
     expect(await ledger("g02")).toEqual(["guidelineEdited", "guidelineProposed"]);
   });
 
-  it("不採用：收進已收回與不採用，帶不採用的日期", async () => {
+  it("不採用：員工卡不再列出（#205：已收回與不採用只在紀錄看得到）；帳本是不採用守則", async () => {
     await decideGuideline(db, "manager", { guidelineId: "g02", decision: "reject" });
     const g = await rowan();
     expect(g.pending).toEqual([]);
-    expect(g.closed.find((x) => x.id === "g02")).toMatchObject({ status: "rejected" });
-    expect(g.closed.find((x) => x.id === "g02")!.closedAt).not.toBeNull();
+    expect([...g.pending, ...g.active].map((x) => x.id)).not.toContain("g02");
     expect(await ledger("g02")).toEqual(["guidelineRejected", "guidelineProposed"]);
   });
 
-  it("收回：生效的移到已收回；帳本是收回守則", async () => {
+  it("收回：員工卡不再列出（#205）；帳本是收回守則", async () => {
     await decideGuideline(db, "manager", { guidelineId: "g01", decision: "revoke" });
     const g = await rowan();
     expect(g.active.map((x) => x.id)).toEqual([]);
-    expect(g.closed.find((x) => x.id === "g01")).toMatchObject({ status: "revoked" });
+    expect(g.pending.map((x) => x.id)).toEqual(["g02"]);
     expect(await ledger("g01")).toEqual(["guidelineRetired", "guidelineSaved"]);
   });
 
