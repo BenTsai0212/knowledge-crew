@@ -22,7 +22,11 @@
 
 .crew-records__card {
   min-width: 0;
-  padding: 0.5rem 1.25rem 0.75rem;
+}
+
+/* 照 HTML 的 tbl-wrap（上下 --s2／--s3、左右 --s5）；ui-card--flush 的 padding: 0 在後面載入，所以加上 .ui-card--flush 提高優先順序（#212 的修正要求） */
+.ui-card--flush.crew-records__card {
+  padding: 0.5rem 1.5rem 0.75rem;
 }
 
 /* 表頭可換行（英文較長；7 欄在窄的桌機也不撐出頁面） */
@@ -74,6 +78,12 @@
   min-width: 24px;
   min-height: 24px;
   font-weight: 700;
+}
+
+/* 連結的數字與同一欄不是連結的數字右緣對齊：app.css 的 button.link 是 text-align: start，選擇器要比它具體；連結本身沒有內距與外距（#212 的修正要求） */
+.crew-records__table button.crew-records__count {
+  margin: 0;
+  padding: 0;
   text-align: end;
 }
 
@@ -92,12 +102,26 @@
 }
 
 @media (max-width: 719px) {
-  .crew-records__card {
-    padding: 0.25rem 1rem 0.75rem;
+  /* 手機堆疊：內距放在每一列（左右 --s5），灰底列也整列延伸到卡片邊緣，欄名與值都不貼邊；ui.css 的 .ui-tbl tr 左右是 0，選擇器要比它具體 */
+  .ui-card--flush.crew-records__card {
+    padding: 0 0 0.75rem;
+  }
+
+  .ui-tbl.crew-records__table tr {
+    padding: 0.75rem 1.5rem;
   }
 
   .crew-records__count {
     min-height: 44px;
     min-width: 44px;
+  }
+
+  /* 堆疊時數值靠左（接在欄名後），連結的數字也靠左 */
+  .crew-records__table button.crew-records__count {
+    text-align: start;
+  }
+
+  .crew-records__more {
+    margin: 0 1.5rem;
   }
 }

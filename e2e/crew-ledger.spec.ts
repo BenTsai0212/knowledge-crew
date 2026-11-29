@@ -219,6 +219,28 @@ test.describe("統計表（主管，桌機 1280）", () => {
     expect(await noHorizontalScroll(page)).toBe(true);
   });
 
+  test("數字欄：是連結的數字與不是連結的 0 右緣對齊（連結沒有內距與外距）", async ({ page }) => {
+    // 做錯了、抽查、補記錯誤：每欄都有連結（大於 0）與純文字（0）
+    for (const column of [4, 5, 6]) {
+      const edges = await report(page)
+        .locator(`tbody tr td:nth-child(${column + 1})`)
+        .evaluateAll((cells) =>
+          cells.map((td) => {
+            const target = td.querySelector("button") ?? td;
+            const range = document.createRange();
+            range.selectNodeContents(target);
+            return { link: target !== td, right: range.getBoundingClientRect().right };
+          }),
+        );
+      expect(edges.some((e) => e.link)).toBe(true);
+      expect(edges.some((e) => !e.link)).toBe(true);
+      for (const e of edges) expect(Math.abs(e.right - edges[0].right)).toBeLessThanOrEqual(1);
+    }
+    const link = reportCell(page, "linden", 4).getByRole("button");
+    await expect(link).toHaveCSS("padding-right", "0px");
+    await expect(link).toHaveCSS("margin-right", "0px");
+  });
+
   test("「?」的定義：一次就過、補記錯誤（其中錯在沒標記的地方 N 次）", async ({ page }) => {
     const head = report(page).locator("thead");
     await qmark(head, tt.reportFirstPassTipLabel).click();
@@ -293,6 +315,8 @@ test.describe("手機 390", () => {
   async function expectStacked(page: Page, target: Locator, labels: string[]): Promise<void> {
     await expect(target.locator("thead")).toBeHidden();
     const box = (await target.boundingBox())!;
+    // 欄名與值不貼著卡片的邊框：左右至少 16px（照 HTML 的 tbl-wrap 是 --s5）
+    const card = (await target.locator("xpath=ancestor::section[1]").boundingBox())!;
     const list = await target.locator("tbody tr").all();
     expect(list.length).toBeGreaterThan(0);
     for (const row of list.slice(0, 5)) {
@@ -301,6 +325,11 @@ test.describe("手機 390", () => {
       expect(r.x + r.width).toBeLessThanOrEqual(box.x + box.width + 0.5);
       await expect(row.getByRole("cell")).toHaveCount(labels.length);
       for (const [i, label] of labels.entries()) await expect(row.getByRole("cell").nth(i)).toHaveAttribute("data-label", label);
+      for (const cell of await row.getByRole("cell").all()) {
+        const c = (await cell.boundingBox())!;
+        expect(c.x - card.x).toBeGreaterThanOrEqual(16);
+        expect(card.x + card.width - (c.x + c.width)).toBeGreaterThanOrEqual(16);
+      }
       const content = await row.getByRole("cell").first().evaluate((td) => getComputedStyle(td, "::before").content);
       expect(content).not.toBe("none");
     }
