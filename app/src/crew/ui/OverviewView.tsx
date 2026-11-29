@@ -1,21 +1,20 @@
-// 「總覽」畫面（#134）：專案卡片、篩選列與四欄的工作看板。資料整理在 overview.ts，這裡只負責呈現；本畫面只讀。
-// 點專案卡片＝篩選成該專案；點工作 → 「工作與驗收」選中那一件（待交件的工作沒有交件，改切到「交辦」）。
-// 手機（窄螢幕）時看板改成依狀態切換的清單（分段按鈕），不橫向捲動。不呈現績效：不排名員工、不比較產量。
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+// 「工作」的「看板」（#134；#202 起照設計規格 v5 的 10-board.html）：一行篩選列（清單｜看板、專案、只看需要注意的；右側專案進度）與四欄。
+// 資料整理在 overview.ts，這裡只負責呈現；本畫面只讀。點工作 → 清單選中那一件（還沒交件的沒有交件，改切到「交辦」）。
+// 手機（窄螢幕）時看板改成依狀態切換的一欄（分段按鈕），不橫向捲動。不呈現績效：不排名員工、不比較產量。
+import { useEffect, useState, type ReactNode } from "react";
 import { fill } from "../../client/i18n";
 import { clientConfig } from "../../client/load";
 import type { LanguageCode } from "../../client/types";
 import { crewStrings, type CrewTexts } from "../i18n";
 import { WORK_STATUSES, type WorkStatus } from "../work/status";
-import { DueTag, EmployeeName, employeeOptionText, PriorityTag } from "./components";
-import { workTypeLabel } from "./labels";
+import { DueTag, EmployeeName, relativeDueText } from "./components";
+import { checkLabel } from "./glossary";
 import {
   boardColumns,
+  cardStatus,
   columnLimit,
   filterItems,
-  isFiltered,
   NO_FILTER,
-  overviewOptions,
   readOverview,
   type Overview,
   type OverviewFilter,
@@ -26,6 +25,7 @@ import type { CrewScreenProps, CrewTarget } from "./sections";
 import "./OverviewView.css";
 
 type State = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; data: Overview };
+type Texts = CrewTexts<"overview">;
 
 const STATUS_KEY = {
   notSubmitted: "statusNotSubmitted",
@@ -34,7 +34,8 @@ const STATUS_KEY = {
   done: "statusDone",
 } as const satisfies Record<WorkStatus, string>;
 
-export function OverviewView({ db, identity, language, navigate }: CrewScreenProps) {
+/** `viewSwitch` 是 WorksView 的「清單｜看板」切換，放在篩選列的最前面（#202） */
+export function OverviewView({ db, identity, language, navigate, viewSwitch }: CrewScreenProps & { viewSwitch?: ReactNode }) {
   const t = crewStrings("overview", language);
   const [state, setState] = useState<State>({ kind: "loading" });
   // 篩選、展開與手機的狀態切換只存在元件 state，不寫瀏覽器儲存
@@ -55,12 +56,6 @@ export function OverviewView({ db, identity, language, navigate }: CrewScreenPro
   }, [db, identity, language]);
 
   const items = state.kind === "ready" ? state.data.items : [];
-  const options = useMemo(() => overviewOptions(items), [items]);
-  const header = (
-    <div className="crew-overview__header">
-      <p className="muted crew-overview__lead">{t.lead}</p>
-    </div>
-  );
   if (state.kind !== "ready" || items.length === 0) {
     let body: ReactNode;
     if (state.kind === "loading") body = <p className="muted">{t.loading}</p>;
@@ -75,7 +70,7 @@ export function OverviewView({ db, identity, language, navigate }: CrewScreenPro
     }
     return (
       <div className="crew-overview">
-        {header}
+        {viewSwitch && <div className="crew-overview__filters">{viewSwitch}</div>}
         {body}
       </div>
     );
@@ -89,86 +84,64 @@ export function OverviewView({ db, identity, language, navigate }: CrewScreenPro
     const target: CrewTarget = item.status === "notSubmitted" ? { section: "assignments" } : { section: "works", assignmentId: item.id };
     navigate?.(target);
   };
-  const project = projects.find((p) => p.id === filter.projectId);
-  const employee = options.employees.find((e) => e.id === filter.employeeId);
-  const active: ReactNode[] = [
-    ...(filter.projectId === null ? [] : [project?.label ?? filter.projectId]),
-    ...(filter.employeeId === null ? [] : [<EmployeeName key="employee" name={employee?.displayName ?? filter.employeeId} language={language} />]),
-    ...(filter.workTypeId === null ? [] : [workTypeLabel(filter.workTypeId, language)]),
-    ...(filter.attentionOnly ? [t.filterAttention] : []),
-  ];
+  const toggle = (s: WorkStatus, showAll: boolean) =>
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (showAll) next.delete(s);
+      else next.add(s);
+      return next;
+    });
+  // 欄底的按鈕：待驗收「另 N 件」切到清單、已通過「全部」到「紀錄」；其他欄是「顯示全部」（#202）
+  const more = (s: WorkStatus, total: number): ReactNode => {
+    if (total <= columnLimit(s)) return null;
+    if (s === "awaiting" || s === "done") {
+      if (!navigate) return null;
+      const target: CrewTarget = s === "awaiting" ? { section: "works" } : { section: "records" };
+      return (
+        <button type="button" className="ui-btn ui-btn--sm crew-overview__more" onClick={() => navigate(target)}>
+          {s === "awaiting" ? fill(t.moreAwaiting, { count: total - columnLimit(s) }, language) : t.allDone}
+        </button>
+      );
+    }
+    const showAll = expanded.has(s);
+    return (
+      <button type="button" className="ui-btn ui-btn--sm crew-overview__more" aria-expanded={showAll} onClick={() => toggle(s, showAll)}>
+        {showAll ? t.showLess : fill(t.showAll, { count: total }, language)}
+      </button>
+    );
+  };
 
   return (
     <div className="crew-overview">
-      {header}
-      <section className="crew-overview__projects" aria-label={t.projectsLabel}>
-        <p className="visually-hidden">{t.projectSelectHint}</p>
-        {projects.map((p) => (
-          <ProjectCard
-            key={p.id}
-            project={p}
-            selected={filter.projectId === p.id}
-            onSelect={() => update({ projectId: filter.projectId === p.id ? null : p.id })}
-            t={t}
-            language={language}
-          />
-        ))}
-      </section>
-
       <div className="crew-overview__filters">
-        <label className="crew-overview__filter">
-          <span className="muted">{t.filterProject}</span>
-          <select value={filter.projectId ?? ""} onChange={(e) => update({ projectId: e.target.value === "" ? null : e.target.value })}>
-            <option value="">{t.filterAll}</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
+        {viewSwitch}
+        <label className="visually-hidden" htmlFor="crew-overview-project">
+          {t.filterProject}
         </label>
-        <label className="crew-overview__filter">
-          <span className="muted">{t.filterEmployee}</span>
-          <select value={filter.employeeId ?? ""} onChange={(e) => update({ employeeId: e.target.value === "" ? null : e.target.value })}>
-            <option value="">{t.filterAll}</option>
-            {options.employees.map((e) => (
-              <option key={e.id} value={e.id}>
-                {employeeOptionText(e.displayName, language)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="crew-overview__filter">
-          <span className="muted">{t.filterWorkType}</span>
-          <select value={filter.workTypeId ?? ""} onChange={(e) => update({ workTypeId: e.target.value === "" ? null : e.target.value })}>
-            <option value="">{t.filterAll}</option>
-            {options.workTypes.map((w) => (
-              <option key={w} value={w}>
-                {workTypeLabel(w, language)}
-              </option>
-            ))}
-          </select>
-        </label>
+        <select
+          id="crew-overview-project"
+          className="crew-overview__select"
+          value={filter.projectId ?? ""}
+          onChange={(e) => update({ projectId: e.target.value === "" ? null : e.target.value })}
+        >
+          <option value="">{t.filterAll}</option>
+          {projects.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.label}
+            </option>
+          ))}
+        </select>
         <label className="crew-overview__check">
           <input type="checkbox" checked={filter.attentionOnly} onChange={(e) => update({ attentionOnly: e.target.checked })} />
           <span>{t.filterAttention}</span>
         </label>
+        <span className="crew-overview__spacer" />
+        <span className="muted crew-overview__progress-list">
+          {projects.map((p) => (
+            <ProjectProgress key={p.id} project={p} t={t} language={language} />
+          ))}
+        </span>
       </div>
-      {isFiltered(filter) && (
-        <div className="crew-overview__active">
-          <p className="crew-overview__active-text">
-            <span className="muted">{t.activeFilter}</span>
-            {active.map((item, i) => (
-              <span key={i} className="badge crew-overview__active-item">
-                {item}
-              </span>
-            ))}
-          </p>
-          <button type="button" className="secondary" onClick={() => setFilter(NO_FILTER)}>
-            {t.clearFilter}
-          </button>
-        </div>
-      )}
 
       <section className="crew-overview__board" aria-label={t.boardLabel}>
         {/* 手機：依狀態切換的分段按鈕（桌機隱藏，四欄並排） */}
@@ -188,15 +161,14 @@ export function OverviewView({ db, identity, language, navigate }: CrewScreenPro
         <div className="crew-overview__columns" hidden={shownCount === 0}>
           {WORK_STATUSES.map((s) => {
             const all = columns[s];
-            const limit = columnLimit(s);
-            const showAll = expanded.has(s);
-            const shown = showAll ? all : all.slice(0, limit);
+            // 待驗收與已通過不展開（按鈕切到清單或「紀錄」）
+            const shown = expanded.has(s) ? all : all.slice(0, columnLimit(s));
             const headingId = `crew-overview-column-${s}`;
             return (
               <section key={s} className="crew-overview__column" data-status={s} data-current={mobileStatus === s || undefined} aria-labelledby={headingId}>
                 <h2 id={headingId} className="crew-overview__column-title">
                   {t[STATUS_KEY[s]]}
-                  <span className="muted crew-overview__column-count">{fill(t.columnCount, { count: all.length }, language)}</span>
+                  <span className={s === "awaiting" ? "ui-count ui-count--you" : "ui-count"}>{all.length}</span>
                 </h2>
                 {all.length === 0 ? (
                   <p className="muted crew-overview__column-empty">{t.columnEmpty}</p>
@@ -209,23 +181,7 @@ export function OverviewView({ db, identity, language, navigate }: CrewScreenPro
                     ))}
                   </ul>
                 )}
-                {all.length > limit && (
-                  <button
-                    type="button"
-                    className="secondary crew-overview__more"
-                    aria-expanded={showAll}
-                    onClick={() =>
-                      setExpanded((prev) => {
-                        const next = new Set(prev);
-                        if (showAll) next.delete(s);
-                        else next.add(s);
-                        return next;
-                      })
-                    }
-                  >
-                    {showAll ? t.showLess : fill(t.showAll, { count: all.length }, language)}
-                  </button>
-                )}
+                {more(s, all.length)}
               </section>
             );
           })}
@@ -235,77 +191,48 @@ export function OverviewView({ db, identity, language, navigate }: CrewScreenPro
   );
 }
 
-interface ProjectCardProps {
-  project: ProjectSummary;
-  selected: boolean;
-  onSelect: () => void;
-  t: CrewTexts<"overview">;
-  language: LanguageCode;
-}
-
-function ProjectCard({ project: p, selected, onSelect, t, language }: ProjectCardProps) {
-  const done = p.counts.done;
-  const percent = p.total === 0 ? 0 : Math.round((done / p.total) * 100);
-  const flags = [
-    { key: "overdue", text: fill(t.flagOverdue, { count: p.attention.overdue }, language), count: p.attention.overdue },
-    { key: "soon", text: fill(t.flagSoon, { count: p.attention.soon }, language), count: p.attention.soon },
-    { key: "stalled", text: fill(t.flagStalled, { count: p.attention.stalled }, language), count: p.attention.stalled },
-  ];
+// 專案進度（#202）：「{專案名} {已通過}/{全部}」＋進度條（role="img"，aria-label 讀出完成件數）
+function ProjectProgress({ project: p, t, language }: { project: ProjectSummary; t: Texts; language: LanguageCode }) {
+  const percent = p.total === 0 ? 0 : Math.round((p.done / p.total) * 100);
   return (
-    <button type="button" className="crew-overview__project" aria-pressed={selected} onClick={onSelect}>
-      <span className="crew-overview__project-name">{p.label}</span>
-      <span className="muted crew-overview__project-sources">{fill(t.projectSources, { sources: p.sources.join(t.separator) }, language)}</span>
-      <span className="crew-overview__progress-text">{fill(t.projectProgress, { done, total: p.total }, language)}</span>
-      <span className="crew-overview__progress" aria-hidden="true">
+    <span className="crew-overview__progress-item" data-project={p.id}>
+      <strong className="crew-overview__progress-name">{p.label}</strong>
+      <span aria-hidden="true">{fill(t.projectProgress, { done: p.done, total: p.total }, language)}</span>
+      <span className="crew-overview__progress" role="img" aria-label={fill(t.projectProgressLabel, { project: p.label, done: p.done, total: p.total }, language)}>
         <span className="crew-overview__progress-bar" style={{ width: `${percent}%` }} />
       </span>
-      <span className="crew-overview__counts">
-        {WORK_STATUSES.map((s) => (
-          <span key={s} className="crew-overview__count" data-status={s}>
-            {fill(t.statusCount, { status: t[STATUS_KEY[s]], count: p.counts[s] }, language)}
-          </span>
-        ))}
-      </span>
-      <span className="crew-overview__flags">
-        {flags.map((f) => (
-          <span key={f.key} className="crew-overview__flag" data-flag={f.key} data-zero={f.count === 0 || undefined}>
-            {f.text}
-          </span>
-        ))}
-      </span>
-      <span className="muted crew-overview__knowledge">{fill(t.projectKnowledge, { count: p.knowledge }, language)}</span>
-      {/* 現在生效的守則（#153 第 7 點）；0 條也顯示 */}
-      <span className="muted crew-overview__knowledge crew-overview__guidelines">{fill(t.projectGuidelines, { count: p.guidelines }, language)}</span>
-    </button>
+    </span>
   );
 }
 
 interface WorkCardProps {
   item: OverviewItem;
   onOpen: () => void;
-  t: CrewTexts<"overview">;
+  t: Texts;
   language: LanguageCode;
 }
 
+// 卡片（#202）：標題、AI 員工、一個狀態（cardStatus()）
 function WorkCard({ item, onOpen, t, language }: WorkCardProps) {
+  const status = cardStatus(item);
   return (
     <button type="button" className="crew-overview__work" data-status={item.status} onClick={onOpen}>
       <span className="crew-overview__work-title">{item.title}</span>
-      <span className="crew-overview__work-meta">
+      <span className="muted crew-overview__work-meta">
         <EmployeeName name={item.employee.displayName} language={language} />
-        <span className="muted">{workTypeLabel(item.workTypeId, language)}</span>
       </span>
-      <span className="crew-overview__work-tags">
-        <PriorityTag priority={item.priority} language={language} />
-        <DueTag due={item.due} language={language} />
-        {item.flags.stalled && <span className="badge crew-overview__stalled">{t.stalled}</span>}
-        {item.checkFailed && <span className="crew-overview__check-failed">{t.checkFailed}</span>}
-        {item.status === "revising" && item.round !== null && (
-          <span className="crew-overview__round">{fill(t.revisingRound, { round: item.round }, language)}</span>
-        )}
-      </span>
-      {item.stayDays !== null && <span className="muted crew-overview__stay">{fill(t.stayDays, { count: item.stayDays }, language)}</span>}
-      {item.status === "notSubmitted" && <span className="muted crew-overview__hint">{t.notSubmittedHint}</span>}
+      {status?.kind === "due" && <DueTag due={status.due} language={language} />}
+      {status?.kind === "checkFail" && (
+        <span className="crew-overview__check-failed">
+          {status.due === null
+            ? fill(t.cardCheckFail, { check: checkLabel(status.name, language) }, language)
+            : fill(
+                t.cardCheckFailDue,
+                { check: checkLabel(status.name, language), due: status.due.kind === "overdue" ? t.cardOverdueShort : (relativeDueText(status.due, language) ?? "") },
+                language,
+              )}
+        </span>
+      )}
     </button>
   );
 }

@@ -181,7 +181,15 @@ export function LedgerView({ db, identity, language, ledgerFilter, navigate }: C
       );
     }
     // 層級改變是員工 × 工作類型的事，不屬於某一件工作（設計稿寫 —）
-    return e.assignment && tone !== "level" ? e.assignment.title : <span className="muted">{t.noAssignment}</span>;
+    if (!e.assignment || tone === "level") return <span className="muted">{t.noAssignment}</span>;
+    // 看板的已通過只列最近 2 件、「全部」到這裡（#202）：工作名稱連到那一件，已驗收的面板照常打開
+    return navigate ? (
+      <button type="button" className="link" onClick={() => navigate({ section: "works", assignmentId: e.assignment!.id })}>
+        {e.assignment.title}
+      </button>
+    ) : (
+      e.assignment.title
+    );
   };
   const actorCell = (e: LedgerEvent): ReactNode => {
     const actor = actorName(clientConfig.access, options.employees, e.actor, language);

@@ -138,15 +138,16 @@ export async function openWork(page: Page, id: string): Promise<Locator> {
   return panel;
 }
 
-// 已驗收的工作不在清單上（#202）：從看板的「已完成」或「修正中」欄點進去，面板照常打開
+// 已驗收的工作不在清單上（#202）：從看板的「退回，等重交」或「已通過」欄點進去，面板照常打開；
+// 已通過只列最近 2 件（「全部」到「紀錄」），不在看板上時從「紀錄」的工作名稱打開（openFromRecords）
 const escapeRe = (s: string) => s.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");
 export async function openReviewedWork(page: Page, id: string): Promise<Locator> {
   await gotoWorksBoard(page);
   const board = crewContent(page).getByRole("region", { name: ct.overview.boardLabel, exact: true });
   const picker = board.getByRole("group", { name: ct.overview.statusPicker });
   const showAll = new RegExp(`^${escapeRe(ct.overview.showAll.split(/[（(]/)[0].trim())}`);
-  // 已通過或退回後等重交：依序找兩欄（窄螢幕一次一欄，以分段按鈕切換）
-  for (const status of [ct.overview.statusDone, ct.overview.statusRevising]) {
+  // 依序找兩欄（窄螢幕一次一欄，以分段按鈕切換）
+  for (const status of [ct.overview.statusRevising, ct.overview.statusDone]) {
     const label = new RegExp(`^${escapeRe(status)}`);
     if (await picker.isVisible()) await picker.getByRole("button", { name: label }).click();
     const column = board.getByRole("region", { name: label });
@@ -160,7 +161,25 @@ export async function openReviewedWork(page: Page, id: string): Promise<Locator>
     await expect(panel).toBeVisible();
     return panel;
   }
-  throw new Error(`看板上找不到已驗收的工作 ${id}`);
+  return openFromRecords(page, id);
+}
+
+// 「紀錄」的事件表：工作名稱連到那一件（#202）；不在前幾頁時按「載入更早的紀錄」
+export async function openFromRecords(page: Page, id: string): Promise<Locator> {
+  await gotoCrewSection(page, ct.common.sectionRecords);
+  const rows = page.getByRole("table", { name: ct.ledger.listLabel }).locator("tbody").getByRole("row");
+  await expect(rows.first()).toBeVisible();
+  const link = rows.getByRole("button", { name: assignmentTitle(id), exact: true }).first();
+  const more = crewContent(page).getByRole("button", { name: ct.ledger.loadMore, exact: true });
+  while ((await link.count()) === 0 && (await more.count()) > 0) {
+    const shown = await rows.count();
+    await more.click();
+    await expect(rows).not.toHaveCount(shown);
+  }
+  await link.click();
+  const panel = reviewPanel(page, assignmentTitle(id));
+  await expect(panel).toBeVisible();
+  return panel;
 }
 
 // 「紀錄」的「看統計」（#191：統計＝原本信任頁上方的總表）
