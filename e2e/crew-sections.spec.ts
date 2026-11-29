@@ -5,6 +5,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { gotoView, openApp, switchIdentity } from "./support/app";
 import {
   assignmentTitle,
+  backToList,
   crewContent,
   crewSections,
   ct,
@@ -73,9 +74,11 @@ for (const viewport of [
       const picker = awaiting.getByRole("group", { name: ct.overview.statusPicker });
       if (await picker.isVisible()) await picker.getByRole("button", { name: new RegExp(`^${ct.overview.statusAwaiting}`) }).click();
       await awaiting.getByRole("button").filter({ hasText: assignmentTitle("c12") }).click();
-      await expect(list).toHaveAttribute("aria-pressed", "true");
       await expect(reviewPanel(page, assignmentTitle("c12"))).toBeVisible();
-      await expect(workList(page).getByRole("button").filter({ hasText: assignmentTitle("c12") })).toHaveAttribute("aria-current", "true");
+      // 窄螢幕打開面板時只顯示面板（#202）：「← 待驗收」回到清單後看得到選取的列
+      if (await backToList(page).isVisible()) await backToList(page).click();
+      await expect(list).toHaveAttribute("aria-pressed", "true");
+      await expect(workList(page).getByRole("button").filter({ hasText: assignmentTitle("c12") })).toBeVisible();
     });
 
     test("員工頁有審查方式：Sorrel 的卡內可同意改為只看標記處，再收回", async ({ page }) => {

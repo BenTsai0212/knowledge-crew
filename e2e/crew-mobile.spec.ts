@@ -2,9 +2,9 @@
 // 驗收的決定列固定在底部分頁列之上，不蓋住內容的最後一段，退回原因可以正常選擇；桌機的子導覽仍是頁籤。
 // 只在有 crew/demo.json 的客戶執行；/api/ask 是假的回應（openApp）。
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { openApp, switchIdentity } from "./support/app";
+import { gotoView, openApp, switchIdentity } from "./support/app";
 import { language, readClientJson } from "./support/client";
-import { crewSections, ct, gotoCrewSection, hasCrewDemo, openCrew, returnDialog, reviewPanel } from "./support/crew";
+import { backToList, crewContent, crewSections, ct, gotoCrewSection, hasCrewDemo, homeToday, openCrew, returnDialog, reviewPanel } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 
@@ -12,8 +12,8 @@ const noHorizontalScroll = (page: Page) => page.evaluate(() => document.document
 const sectionButton = (page: Page, label: string) => crewSections(page).getByRole("button", { name: label, exact: true });
 const countOf = (button: Locator) => button.locator(".ui-count");
 const reviewList = (page: Page) => page.getByRole("navigation", { name: ct.review.listLabel });
-// 「工作與驗收」清單的第一組（待驗收）
-const awaitingItems = (page: Page) => reviewList(page).locator("section").first().getByRole("listitem");
+// 「工作」的清單（#202 起只有待驗收）
+const awaitingItems = (page: Page) => reviewList(page).locator(".ui-list > li");
 const decisionBar = (page: Page) => page.locator(".crew-review__decision");
 const tabbar = (page: Page) => page.locator(".mobile-tabbar");
 // 看重點的件（#102）：Linden 的 k13
@@ -74,8 +74,9 @@ test.describe("手機 390", () => {
 
   test("主管：決定列固定在底部分頁列之上，捲到最後不蓋住內容；退回對話框可以選擇與確定", async ({ page }) => {
     await openCrewAs(page, "manager");
-    // 預設是「總覽」（#134），明確切到「工作與驗收」
+    // #202：手機進到「工作」只顯示清單，點第一件（s14）後只顯示面板
     await gotoCrewSection(page, ct.common.sectionWorks);
+    await awaitingItems(page).first().getByRole("button").click();
     const bar = decisionBar(page);
     await expect(bar).toBeVisible();
     await expect(bar.getByRole("button", { name: ct.review.accept, exact: true })).toBeVisible();
@@ -118,14 +119,14 @@ test.describe("手機 390", () => {
       return el.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2));
     })).toBe(true);
     await confirm.click();
-    await expect(reviewList(page).getByText(ct.review.verdictReturned, { exact: true }).first()).toBeVisible();
+    await expect(crewContent(page).getByRole("article").getByText(ct.review.verdictReturned, { exact: true }).first()).toBeVisible();
     expect(await noHorizontalScroll(page)).toBe(true);
   });
 
   test("主管：看重點的件（#102 的 k13）決定列仍固定在分頁列之上；展開收起的欄位與變更後，捲到最後決定列回到原位", async ({ page }) => {
     await openCrewAs(page, "manager");
     await gotoCrewSection(page, ct.common.sectionWorks);
-    await reviewList(page).getByRole("button").filter({ hasText: k13Title }).click();
+    await awaitingItems(page).getByRole("button").filter({ hasText: k13Title }).click();
     const panel = reviewPanel(page, k13Title);
     await expect(panel.getByRole("group", { name: ct.review.wayLabel, exact: true })).toBeVisible();
     const bar = panel.locator(".crew-review__decision");
@@ -158,6 +159,36 @@ test.describe("手機 390", () => {
     expect(await noHorizontalScroll(page)).toBe(true);
   });
 
+  // #202（取代 #50 的面板在上）：先看清單；點一件後只顯示面板，「← 待驗收」回到清單、焦點回到那一列；從其他地方帶著工作進來時直接顯示面板
+  test("主管：手機先看清單，點一件只顯示面板，「← 待驗收」回到清單", async ({ page }) => {
+    await openCrewAs(page, "manager");
+    await gotoCrewSection(page, ct.common.sectionWorks);
+    await expect(reviewList(page)).toBeVisible();
+    await expect(crewContent(page).getByRole("article")).toHaveCount(0);
+    await expect(page.locator(".crew-review__hint")).toBeHidden();
+    const row = awaitingItems(page).nth(1).getByRole("button");
+    const title = (await row.locator(".ui-row__title").textContent())!;
+    await row.click();
+    const panel = reviewPanel(page, title);
+    await expect(panel).toBeVisible();
+    await expect(reviewList(page)).toBeHidden();
+    const back = backToList(page);
+    await expect(back).toBeVisible();
+    expect((await box(back)).y).toBeLessThan((await box(panel)).y);
+    await back.click();
+    await expect(reviewList(page)).toBeVisible();
+    await expect(crewContent(page).getByRole("article")).toHaveCount(0);
+    await expect(awaitingItems(page).nth(1).getByRole("button")).toBeFocused();
+    expect(await noHorizontalScroll(page)).toBe(true);
+
+    // 首頁的「開始驗收」帶著工作進來：直接顯示面板
+    expect(await gotoView(page, "home")).toBe(true);
+    await homeToday(page).getByRole("button", { name: new RegExp(`^${ct.home.actionReview}`) }).first().click();
+    await expect(page.locator(".crew-review__panel")).toBeVisible();
+    await expect(reviewList(page)).toBeHidden();
+    await expect(backToList(page)).toBeVisible();
+  });
+
   for (const role of ["staff", "guest"]) {
     test(`${role}：沒有固定的決定列，子導覽沒有數字`, async ({ page }) => {
       await openCrewAs(page, role);
@@ -185,8 +216,25 @@ test.describe("桌機 1280", () => {
       return { radius: s.borderTopLeftRadius, top: s.borderTopWidth, bottom: s.borderBottomWidth };
     });
     expect(style).toEqual({ radius: "0px", top: "0px", bottom: "2px" });
+    await expect(awaitingItems(page).first()).toBeVisible();
     await expect(countOf(works)).toHaveText(String(await awaitingItems(page).count()));
     const bar = await decisionBar(page).evaluate((el) => ({ position: getComputedStyle(el).position, bottom: getComputedStyle(el).bottom }));
     expect(bar).toEqual({ position: "sticky", bottom: "0px" });
+    // 桌機沒有「← 待驗收」（清單與面板並排）
+    await expect(backToList(page)).toBeHidden();
+  });
+
+  // #202：桌機沒有選取時（例如從手機寬度放大），右側是「選一件開始驗收」＋「有問題的排在前面。」
+  test("沒有選取時右側是「選一件開始驗收」", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openCrewAs(page, "manager");
+    await gotoCrewSection(page, ct.common.sectionWorks);
+    await expect(reviewList(page)).toBeVisible();
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const hint = page.locator(".crew-review__hint");
+    await expect(hint).toBeVisible();
+    await expect(hint.locator("strong")).toHaveText(ct.review.pickTitle);
+    await expect(hint).toContainText(ct.review.pickHint);
+    await expect(reviewList(page).locator('[aria-current="true"]')).toHaveCount(0);
   });
 });

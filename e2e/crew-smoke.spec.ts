@@ -17,6 +17,7 @@ import {
   trustRow,
   workTypeName,
   gotoRecordsStats,
+  reviewPanel,
 } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
@@ -163,7 +164,7 @@ test.describe("權限（桌機）", () => {
     const empty: [string, string][] = [
       [ct.common.sectionEmployees, ct.employees.empty],
       [ct.common.sectionAssignments, ct.assign.empty],
-      [ct.common.sectionWorks, ct.review.empty],
+      [ct.common.sectionWorks, ct.review.awaitingEmpty],
       [ct.common.sectionRecords, ct.ledger.empty],
     ];
     for (const [section, text] of empty) {
@@ -184,11 +185,13 @@ test.describe("手機", () => {
   test("從「更多」進入 crew，在「工作與驗收」選一筆後面板標題在畫面上", async ({ page }) => {
     await openCrewAs(page, "manager");
     await gotoCrewSection(page, ct.common.sectionWorks);
-    // 選最後一筆（最近驗收過，不是預設選取的那一筆）；窄螢幕的清單在面板之下
-    const item = page.getByRole("navigation", { name: ct.review.listLabel }).getByRole("button").last();
+    // 選最後一筆（#202：窄螢幕先只顯示清單，點一件後只顯示面板）
+    const item = page.getByRole("navigation", { name: ct.review.listLabel }).getByRole("listitem").last().getByRole("button");
     await item.scrollIntoViewIfNeeded();
+    const title = (await item.locator(".ui-row__title").textContent())!;
     await item.click();
-    await expect(item).toHaveAttribute("aria-current", "true");
+    await expect(reviewPanel(page, title)).toBeVisible();
+    await expect(page.getByRole("navigation", { name: ct.review.listLabel })).toBeHidden();
     await expect(crewContent(page).getByRole("article").getByRole("heading", { level: 2 }).first()).toBeInViewport();
   });
 });

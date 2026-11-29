@@ -6,7 +6,7 @@ import { crewMigrations } from "../db/migrate";
 import { DEMO_RAW } from "../demo/load";
 import { demoSeed } from "../demo/seed";
 import { crewStrings } from "../i18n";
-import { readWorkList } from "./review";
+import { readReviewPanel } from "./review";
 import {
   dialogPlace,
   inView,
@@ -39,6 +39,10 @@ describe("TOUR_STEPS", () => {
     const correction = TOUR_STEPS.find((s) => s.id === "correction")!;
     expect(correction.go).toEqual({ kind: "crew", target: { section: "works", assignmentId: "k01" } });
     expect(correction.targets).toEqual([".crew-review__correction", ".crew-review__panel"]);
+  });
+
+  it("驗收與退回的步驟打開 demo 的 s14（#202：手機進到「工作」不自動打開）", () => {
+    for (const id of ["review", "return"]) expect(TOUR_STEPS.find((s) => s.id === id)!.go).toEqual({ kind: "crew", target: { section: "works", assignmentId: "s14" } });
   });
 
   it("入口小卡寫的步數與步驟數相同（#171）", () => {
@@ -166,14 +170,12 @@ describe.skipIf(DEMO_RAW === null)("readTourFlowback：匯入虛構資料後", (
 
   const reviewer = clientConfig.access.roles.find((r) => r.canReview)!.id;
 
-  it("能驗收的身分：最近驗收過的清單中最新一件已回流的知識庫工作", async () => {
-    const id = await readTourFlowback(db, reviewer, lang);
+  it("能驗收的身分：最新一件已回流的知識庫工作（最新一輪通過；#202 起不經清單）", async () => {
+    const id = await readTourFlowback(db, reviewer);
     expect(id).not.toBeNull();
-    const { recent } = await readWorkList(db, reviewer, lang);
-    const item = recent.find((i) => i.id === id)!;
-    expect(item.verdict).toBe("accepted");
-    expect(item.workTypeId).toBe("knowledge");
-    // 清單上排在它之前的知識庫工作都沒有回流（或沒有）
-    expect(recent.slice(0, recent.indexOf(item)).filter((i) => i.workTypeId === "knowledge" && i.verdict === "accepted")).toEqual([]);
+    const p = (await readReviewPanel(db, reviewer, lang, id!, true))!;
+    expect(p.item.verdict).toBe("accepted");
+    expect(p.item.workTypeId).toBe("knowledge");
+    expect(p.knowledgePassage).not.toBeNull();
   }, DB_TIMEOUT);
 });

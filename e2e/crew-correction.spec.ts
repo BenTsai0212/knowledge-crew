@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from "@playwrigh
 import type { DemoFile } from "../app/src/crew/demo/types";
 import { openApp, switchIdentity } from "./support/app";
 import { language, readClientJson } from "./support/client";
-import { assignmentTitle, crewContent, crewFill, ct, gotoCrewSection, hasCrewDemo, openCrew, reviewPanel, shortDay, trustRow } from "./support/crew";
+import { assignmentTitle, crewContent, crewFill, ct, gotoCrewSection, hasCrewDemo, openCrew, openWork, reviewPanel, shortDay, trustRow } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 
@@ -30,14 +30,6 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   await testInfo.attach(`correction-${name}-${page.viewportSize()!.width}px.png`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 }
 
-async function openWork(page: Page, id: string): Promise<Locator> {
-  await gotoCrewSection(page, ct.common.sectionWorks);
-  const title = assignmentTitle(id);
-  await page.getByRole("navigation", { name: ct.review.listLabel }).getByRole("button").filter({ hasText: title }).click();
-  const panel = reviewPanel(page, title);
-  await expect(panel).toBeVisible();
-  return panel;
-}
 
 test.beforeEach(async ({ page }) => {
   await openApp(page);

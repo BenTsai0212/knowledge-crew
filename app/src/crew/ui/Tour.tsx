@@ -112,7 +112,7 @@ export function CrewTour({ db, identity, language, step, go, onNext, onEnd }: To
     if (dest.kind === "home") go(dest);
     else if (dest.kind === "crew") go(dest);
     else
-      readTourFlowback(db, identity, language).then(
+      readTourFlowback(db, identity).then(
         (assignmentId) => alive && go({ kind: "crew", target: assignmentId === null ? { section: "works" } : { section: "works", assignmentId } }),
         () => alive && go({ kind: "crew", target: { section: "works" } }),
       );

@@ -291,7 +291,7 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/RecentChanges.css`、`ui/RecentChanges.tsx`：外框的接入點（`NavProps` 的 `bell`）：「最近的變化」的鈴鐺（不顯示數字）與面板（桌機與平板在鈴鐺旁，手機是底部面板；打開時才讀取）
 - `ui/RecordsView.tsx`：「紀錄」子頁（#191）：事件是 `LedgerView.tsx`，「看統計」切換成總覽報表（`TrustReport.tsx`）；報表的數字切回事件並套用篩選
 - `ui/refs.ts`：工作來源與外部編號的顯示（`assignmentRef()`、`workRef()`：repo 類是 `<repo>#<Issue>`、`PR #<編號>`，其他類型是來源名稱與編號，沒有編號時只有來源名稱；文字在 `common` 的 `ref*`）
-- `ui/review.ts`：「工作與驗收」的資料整理（`readWorkList()`：待驗收與最近驗收過；`readReviewPanel()`：依 `reviewFocus()` 的驗收面板與前幾輪，另有全文的解析結果、交件的種類、依照的守則與等確認的守則數（#147）；已驗收時的當時審查方式（`levelAt()`，#197）；`initialSelection()`；測試在 `review.test.ts`）
+- `ui/review.ts`：「工作與驗收」的資料整理（`readWorkList()`：待驗收，有問題的排在前面（`sortAwaiting()`）、列的狀態（`rowStatus()`），#202 起不列已驗收的；`readReviewPanel()`：依 `reviewFocus()` 的驗收面板與前幾輪，另有全文的解析結果、交件的種類、依照的守則與等確認的守則數（#147）；已驗收時的當時審查方式（`levelAt()`，#197）；`initialSelection()`；測試在 `review.test.ts`）
 - `ui/review/BodyView.tsx`：驗收面板 v3 的重點卡與交件本身：依區塊列出內容，左側欄放名稱與「已修改」，重點畫底線＋上標編號；不能標出重點時退回純文字（測試在 `BodyView.test.ts`）
 - `ui/review/conclusion.ts`：驗收面板的文案規則（`deliverableOf()`：工作類型 → 交件的種類；`verdictOf()`：結論（#195）；`decisionQuestion()`：決定列的問句；`pointPlaces()`：重點在內容中的位置；測試在 `conclusion.test.ts`）
 - `ui/review/Correction.tsx`：已驗收的工作（#197，設計規格 v5 的 13d、13e）：「通過後發現錯誤？」按鈕與補記錯誤對話框（發現什麼錯、錯在沒標記的地方、記成守則、後果；寫入沿用事後更正，#164，crew ADR 0008），補記後的「經過」（退回、通過・當時的審查方式、補記錯誤，依時間排列）
@@ -302,14 +302,14 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/review/marked.ts`：驗收面板 v3 的重點標記（`segments()`：依標記切片段；`canMark()`：能不能在內容中標出重點；測試在 `marked.test.ts`）
 - `ui/review/parts.tsx`：驗收面板 v3 的交件內容共用的小元件（上標的重點編號、依標記切開的內容、區塊的名稱欄與內容；四種交件與一般的寫法共用）
 - `ui/review/ReviewPanel.tsx`：驗收面板的少字版（#195，設計規格 v5）：標題列（標題＋審查方式徽章＋「?」；抽查是「抽查：這次全部看」徽章，只看標記處是「只看標記處｜這次全部看」兩格）、一行說明＋「詳細」、結論、「請你確認」（重點＋照守則，#147；逐條回饋，#168）與「系統檢查」兩區、交件本身、前幾輪、決定列（依交件種類的問句、三張退回原因卡、「做錯了」時的「沒被標成重點」、「記成 ○○ 的守則」，#145、#168；手機展開退回原因時捲進畫面，#103）；已驗收時顯示當時的狀態（#197）
-- `ui/ReviewView.css`：「工作與驗收」畫面的清單與驗收面板（寬螢幕兩欄，窄螢幕清單在上；手機的決定列固定在底部分頁列之上，#103）
-- `ui/ReviewView.tsx`：「工作與驗收」畫面：呈現 `review.ts` 的清單，面板交給 `review/ReviewPanel.tsx`；進入時選取待驗收的第一筆（從原文的來源或首頁的今天的工作切過來時選那一件，#92、#96）；已回流的工作在一行說明顯示「已收進知識庫」（按下打開原文，#197），沒有上傳權限而沒有回流時註明原因；「通過」「退回」只給能驗收的身分，寫入後重新讀取（並通知 App 更新首頁與側欄的待驗收件數，#96）
+- `ui/ReviewView.css`：「工作」的清單與驗收面板（寬螢幕兩欄，900px 以下清單在上；719px 以下只顯示清單或面板其中之一，#202；手機的決定列固定在底部分頁列之上，#103）
+- `ui/ReviewView.tsx`：「工作與驗收」畫面：呈現 `review.ts` 的清單（標題列放 `WorksView` 的切換、底部連到「紀錄」），面板交給 `review/ReviewPanel.tsx`；桌機進入時選取第一筆，手機只顯示清單或面板（#202）；從其他地方切過來時選那一件（#92、#96）；已回流的在一行說明顯示「已收進知識庫」（#197）；「通過」「退回」只給能驗收的身分，寫入後重新讀取並通知 App 更新待驗收件數（#96）
 - `ui/section-counts.ts`：子導覽的數字（`sectionCounts()`：「工作」是待驗收件數，「員工」是等你決定的件數＝看重點的建議＋等確認的守則（#191），只給能驗收的身分；測試在 `section-counts.test.ts`，#103）
 - `ui/sections.ts`：子導覽的位置與名稱的鍵（工作、員工、交辦、紀錄，#191）、預設位置（`DEFAULT_CREW_SECTION`：工作）、舊的 id（總覽、信任、工作帳本）對應到新位置的 `resolveCrewTarget()`、畫面元件的 props（`ledgerFilter`、`view`：看板或統計；測試在 `sections.test.ts`）
 - `ui/SourceOrigin.css`：原文面板的「這條知識經過的把關」區塊（#147）與「這條守則的來歷」區塊（#149：已收回時淡色底與左側色條）
 - `ui/SourceOrigin.tsx`：原文的接入點：回流的文件在原文面板（`ui/SourcePanel.tsx`、`ui/SourceSheet.tsx` 的 `origin`）顯示「這條知識經過的把關」（#147：「{員工} 整理・{驗收者} 驗收通過（日期）」與當時的審查層級、退回次數、自動檢查、依照的守則），「看這次驗收」切到「工作與驗收」的那一件（`App.tsx` 經 `CrewPage` 的 `request`；測試在 `SourceOrigin.test.ts`）；守則的文件顯示「這條守則的來歷」（#149）
 - `ui/today.ts`：今天的工作的資料整理（`readToday()`：待驗收、進行中、建議改看重點、等確認的守則（#145）；首頁的「今天的工作」使用，AI 員工頁籤內沒有「今天」子頁（#100）；測試在 `today.test.ts`）
-- `ui/tour-steps.ts`：第一次來的導覽（#122）的步驟與目標區塊、看過的紀錄（`localStorage`，讀寫包在 try/catch，讀不到時當成沒看過）、對話框的位置、回流那一步的工作（`readTourFlowback()`；測試在 `tour-steps.test.ts`）
+- `ui/tour-steps.ts`：第一次來的導覽（#122）的步驟與目標區塊、看過的紀錄（`localStorage`，讀寫包在 try/catch，讀不到時當成沒看過）、對話框的位置、驗收與退回的步驟打開 demo 的 s14（#202）、回流那一步的工作（`readTourFlowback()`；測試在 `tour-steps.test.ts`）
 - `ui/Tour.css`：第一次來的導覽的入口小卡、「重新看導覽」、導覽對話框與標出區塊的外框（只用 theme 的 CSS 變數）
 - `ui/Tour.tsx`：第一次來的導覽：首頁 `todayCard` 插槽的入口小卡（`CrewTourCard`，不自動彈出）與逐步切到首頁或 crew 頁、標出區塊的對話框（`CrewTour`，`App.tsx` 提供切換畫面；`Esc` 結束）
 - `ui/trust-report.ts`：信任頁的總覽報表（#121）：`trustReport()` 以 `readTrust()` 的列與工作帳本的事件整理每個「員工 × 工作類型」的驗收次數、第一次就通過、三種退回原因、目前層級與層級變化（純函式；測試在 `trust-report.test.ts`）
@@ -317,7 +317,7 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/TrustReport.tsx`：審查方式的總覽報表（#121；#191 起在「紀錄」的「看統計」）：點一列切到紀錄並篩選成該員工＋該工作類型，點退回的數字再篩選成退回
 - `ui/TrustView.css`：審查方式（原本的「信任」畫面）的說明、總覽報表（手機時每列一張卡片）、每列與時間軸（事件、圓點與日期、層級帶三列共用欄數；三種結果以符號與文字區分）
 - `ui/TrustView.tsx`：審查方式（時間軸，設計規格 v3 第 6.4 節）：`useTrust()`（讀取與寫入）、`TrustIntro`（說明與圖例）、`TrustRowCard`（每個「員工 × 工作類型」一列）；#191 起放在「員工」子頁的員工卡內；同意與收回只給能驗收的身分
-- `ui/WorksView.tsx`：「工作」子頁（#191）：「清單｜看板」切換（`ui-seg`、`aria-pressed`）；清單是 `ReviewView.tsx`、看板是 `OverviewView.tsx`，點看板的工作切回清單並選取那件
+- `ui/WorksView.tsx`：「工作」子頁（#191）：「清單｜看板」切換（`ui-seg`、`aria-pressed`；清單時在清單卡的標題列，看板時在上方，切換後焦點留在按下的按鈕，#202）；清單是 `ReviewView.tsx`、看板是 `OverviewView.tsx`，點看板的工作切回清單並選取那件
 - `work/body.ts`：交件全文的結構與「要看的重點」標記：`parseWorkBody()`、`toPlainText()`（格式見 `docs/crew/work-body-format.md`；測試在 `body.test.ts`）
 - `work/due.ts`：交辦的到期狀態（#133）：`dueStatus()`（逾期／3 天內到期／還早／沒有到期日）、`relativeDue()`（相對期限：逾期 N 天／今天／明天／N 天後，#193）、`shownRelativeDue()`（已通過的不顯示）、`crewToday()`（demo 的 `today` 固定，沒有時用目前的日期；測試在 `due.test.ts`）
 - `work/status.ts`：工作狀態與需注意的標記（#134）：`workStatus()`（待交件／等驗收／修正中／已完成）、`stayDays()`、`attentionFlags()`（逾期、3 天內到期、停滯：停留超過 3 天）；測試在 `status.test.ts`

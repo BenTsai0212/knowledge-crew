@@ -4,7 +4,7 @@
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
 import { theme } from "./support/client";
-import { assignmentTitle, crewFill, ct, gotoCrewSection, gotoRecordsStats, employeeName, hasCrewDemo, openCrew, reviewPanel, trustRow } from "./support/crew";
+import { assignmentTitle, crewFill, ct, employeeName, gotoCrewSection, gotoRecordsStats, hasCrewDemo, openCrew, openWork, reviewPanel, trustRow } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 
@@ -31,12 +31,6 @@ async function shot(page: Page, testInfo: TestInfo, name: string, target?: Locat
   await testInfo.attach(`spot-${name}-${page.viewportSize()!.width}px.png`, { body, contentType: "image/png" });
 }
 
-async function openWork(page: Page, id: string): Promise<Locator> {
-  await listItem(page, id).click();
-  const panel = reviewPanel(page, assignmentTitle(id));
-  await expect(panel).toBeVisible();
-  return panel;
-}
 
 test.beforeEach(async ({ page }) => {
   await openApp(page);
@@ -50,8 +44,9 @@ for (const width of [1280, 390]) {
     test.use({ viewport: { width, height: width === 390 ? 844 : 900 } });
 
     test("k17：清單有「抽查」標籤；面板是抽查的徽章與「?」（第 5 件）、沒有關閉或收起的按鈕、內容逐項列出", async ({ page }, testInfo) => {
-      await expect(listItem(page, "k17").getByText(ct.review.spotTag, { exact: true })).toBeVisible();
-      await expect(listItem(page, "k13").getByText(ct.review.spotTag, { exact: true })).toHaveCount(0);
+      // #202：列上寫「抽查」（沒有檢查與期限的狀態時）；k13 有沒通過的檢查，不寫
+      await expect(listItem(page, "k17").getByText(ct.review.rowSpot, { exact: true })).toBeVisible();
+      await expect(listItem(page, "k13").getByText(ct.review.rowSpot, { exact: true })).toHaveCount(0);
       const panel = await openWork(page, "k17");
       const badge = panel.locator(".crew-review__spot");
       await expect(badge).toHaveText(ct.review.spotTag);
@@ -147,7 +142,8 @@ for (const width of [1280, 390]) {
     test("對 k17 按「通過」後：員工頁 Linden 出現抽查格與說明（通過 1）", async ({ page }) => {
       const panel = await openWork(page, "k17");
       await panel.getByRole("button", { name: ct.review.accept, exact: true }).click();
-      await expect(listItem(page, "k17").getByText(ct.review.spotTag, { exact: true })).toHaveCount(0);
+      // 通過後不在清單上（#202）
+      await expect(listItem(page, "k17")).toHaveCount(0);
       await gotoCrewSection(page, ct.common.sectionEmployees);
       const linden = trustRow(page, "linden", "knowledge");
       await expect(linden.locator(".crew-trust__dot[data-spot]")).toHaveCount(1);

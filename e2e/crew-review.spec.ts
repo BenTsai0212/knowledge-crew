@@ -3,7 +3,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
 import { language, readClientJson, theme } from "./support/client";
-import { crewContent, crewFill, crewSections, ct, employeeName, gotoCrewSection, hasCrewDemo, openCrew, returnDialog, reviewPanel, trustRow } from "./support/crew";
+import { backToList, crewContent, crewFill, crewSections, ct, employeeName, gotoCrewSection, hasCrewDemo, openCrew, openReviewedWork, returnDialog, reviewPanel, trustRow } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -37,6 +37,8 @@ function rgb(hex: string): string {
 
 async function openWork(page: Page, id: string): Promise<Locator> {
   const title = titles.get(id)!;
+  // 窄螢幕打開面板後只顯示面板（#202）：先回到清單
+  if (await backToList(page).isVisible()) await backToList(page).click();
   await page.getByRole("navigation", { name: ct.review.listLabel }).getByRole("button").filter({ hasText: title }).click();
   const panel = reviewPanel(page, title);
   await expect(panel).toBeVisible();
@@ -69,9 +71,8 @@ test("結論：未通過是「先別寄出：報價對不上」（18px 粗體 da
   const pending = crewFill(ct.review.conclusionPending, { checks: glossary.checkLinks });
   await expect(c11.locator(".crew-verdict[data-tone=pending]")).toHaveText(pending);
 
-  const recent = page.getByRole("navigation", { name: ct.review.listLabel }).getByRole("button").filter({ hasText: ct.review.verdictAccepted }).first();
-  await recent.click();
-  const decided = crewContent(page).getByRole("article").first();
+  // 已驗收的工作不在清單上（#202）：從看板打開已通過的 s13
+  const decided = await openReviewedWork(page, "s13");
   await expect(decided.getByText(ct.review.verdictAccepted, { exact: true })).toBeVisible();
   await expect(decided.locator(".crew-verdict")).toHaveCount(0);
   await expect(decided.getByText(ct.review.decisionReply, { exact: true })).toHaveCount(0);

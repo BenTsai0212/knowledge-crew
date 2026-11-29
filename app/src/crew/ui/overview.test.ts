@@ -28,7 +28,7 @@ import {
   type OverviewItem,
   type OverviewRow,
 } from "./overview";
-import { readWorkList, RECENT_LIMIT } from "./review";
+import { readReviewPanel, readWorkList } from "./review";
 
 const lang = clientConfig.client.defaultLanguage;
 const read = (identity: string | null, language = lang) => readOverview(db, identity, language, clientConfig.access);
@@ -209,17 +209,18 @@ describe("篩選與看板", () => {
   });
 });
 
-describe("追到工作與驗收（#134）", () => {
-  it("較早完成、不在最近驗收過的工作：pinned 時接在最後，可以選取", async () => {
+describe("追到工作與驗收（#134；#202 起清單只列待驗收）", () => {
+  it("已完成的工作不在清單上，面板照常打開", async () => {
     const { items } = await read("manager");
-    const recent = ids((await readWorkList(db, "manager", lang)).recent);
-    expect(recent).toHaveLength(RECENT_LIMIT);
-    const old = items.find((i) => i.status === "done" && !recent.includes(i.id))!;
-    const pinned = ids((await readWorkList(db, "manager", lang, undefined, old.id)).recent);
-    expect(pinned).toEqual([...recent, old.id]);
-    // 已在最近驗收過的、或還沒驗收的：清單不變
-    expect(ids((await readWorkList(db, "manager", lang, undefined, recent[0])).recent)).toEqual(recent);
-    expect(ids((await readWorkList(db, "manager", lang, undefined, "c12")).recent)).toEqual(recent);
+    const { awaiting } = await readWorkList(db, "manager", lang);
+    const done = items.filter((i) => i.status === "done");
+    expect(done.length).toBeGreaterThan(0);
+    expect(awaiting.every((i) => i.verdict === null)).toBe(true);
+    expect(ids(awaiting).some((id) => done.some((d) => d.id === id))).toBe(false);
+    const panel = await readReviewPanel(db, "manager", lang, done[0].id, true);
+    expect(panel?.item).toMatchObject({ id: done[0].id, verdict: "accepted" });
+    // 還沒驗收的仍在清單上
+    expect(ids(awaiting)).toContain("c12");
   });
 });
 

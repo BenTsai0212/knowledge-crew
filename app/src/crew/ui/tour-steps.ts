@@ -1,9 +1,7 @@
 // 第一次來的導覽（#122）：步驟、目標區塊、看過的紀錄與對話框位置的純函式；畫面在 Tour.tsx。
 // 每一步切到對應的畫面（首頁或 crew 頁的某個位置），再以 CSS 選擇器找出要標出的區塊。
 import type { Database } from "../../db/database";
-import type { LanguageCode } from "../../client/types";
 import type { CrewScreenKeys } from "../i18n";
-import { readWorkList } from "./review";
 import type { CrewTarget } from "./sections";
 
 /** 每一步要切到的畫面：首頁、crew 頁的某個位置，或最近一件已回流知識庫的工作（找不到時是「工作與驗收」） */
@@ -18,7 +16,8 @@ export interface TourStep {
   targets: readonly string[];
 }
 
-const WORKS: TourDestination = { kind: "crew", target: { section: "works" } };
+// 驗收與退回的步驟打開 s14（虛構資料中排在待驗收第一件；#202 起手機進到「工作」不自動打開，所以指定一件）
+const WORKS: TourDestination = { kind: "crew", target: { section: "works", assignmentId: "s14" } };
 
 export const TOUR_STEPS: readonly TourStep[] = [
   { id: "today", title: "todayTitle", body: "todayBody", go: { kind: "home" }, targets: [".crew-home"] },
@@ -122,20 +121,21 @@ export const inView = (target: Box, viewportHeight: number): boolean => target.t
 // ---- 回流知識庫那一步的工作 ----
 
 /**
- * 「工作與驗收」最近驗收過的清單中，最新一件已回流知識庫的工作（ReviewView 只選得到清單上的工作）；
- * 沒有或目前身分看不到時是 null（改切到「工作與驗收」的預設選取）。
+ * 最新一件已回流知識庫的工作（最新一輪通過，依驗收時間新到舊、同時間依交辦 id；#202 起清單不列已驗收的，面板照常打開）；
+ * 沒有或目前身分看不到時是 null（改切到「工作」的預設選取）。
  */
-export async function readTourFlowback(db: Database, identity: string, language: LanguageCode): Promise<string | null> {
-  const list = await readWorkList(db, identity, language);
-  const flowed = await db.withIdentity(identity, async (tx) =>
+export async function readTourFlowback(db: Database, identity: string): Promise<string | null> {
+  const rows = await db.withIdentity(identity, async (tx) =>
     (
       await tx.query<{ assignmentId: string }>(
-        `SELECT DISTINCT w.assignment_id AS "assignmentId" FROM crew.knowledge_flowbacks f
+        `SELECT w.assignment_id AS "assignmentId" FROM crew.knowledge_flowbacks f
          JOIN crew.reviews rv ON rv.id = f.review_id
-         JOIN crew.works w ON w.id = rv.work_id`,
+         JOIN crew.works w ON w.id = rv.work_id
+         WHERE rv.verdict = 'accepted' AND w.round = (SELECT max(x.round) FROM crew.works x WHERE x.assignment_id = w.assignment_id)
+         ORDER BY rv.decided_at DESC, w.assignment_id
+         LIMIT 1`,
       )
-    ).rows.map((r) => r.assignmentId),
+    ).rows,
   );
-  const set = new Set(flowed);
-  return list.recent.find((item) => item.verdict === "accepted" && set.has(item.id))?.id ?? null;
+  return rows[0]?.assignmentId ?? null;
 }

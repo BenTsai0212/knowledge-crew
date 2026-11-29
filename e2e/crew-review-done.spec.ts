@@ -5,7 +5,7 @@
 // 只在有 crew/demo.json 的客戶執行；/api/ask 一律是 page.route 的假回應（openApp）。
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
-import { assignmentTitle, crewContent, crewFill, ct, gotoCrewSection, hasCrewDemo, openCrew, reviewPanel, shortDay, trustRow } from "./support/crew";
+import { assignmentTitle, crewContent, crewFill, ct, gotoCrewSection, hasCrewDemo, openCrew, openReviewedWork, openWork, reviewPanel, shortDay, trustRow } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 
@@ -17,16 +17,8 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   await testInfo.attach(`review-done-${name}-${page.viewportSize()!.width}px.png`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
 }
 
-async function openWork(page: Page, id: string): Promise<Locator> {
-  await gotoCrewSection(page, ct.common.sectionWorks);
-  const title = assignmentTitle(id);
-  await page.getByRole("navigation", { name: ct.review.listLabel }).getByRole("button").filter({ hasText: title }).click();
-  const panel = reviewPanel(page, title);
-  await expect(panel).toBeVisible();
-  return panel;
-}
 
-/** k01 較早驗收、不在最近驗收過的清單：從工作帳本「只看退回」的「事後更正」點進去 */
+/** k01 已驗收、不在清單上（#202）：從工作帳本「只看退回」的「事後更正」點進去 */
 async function openK01(page: Page): Promise<Locator> {
   await gotoCrewSection(page, ct.common.sectionRecords);
   await crewContent(page).getByRole("combobox", { name: new RegExp(`^${ct.ledger.filterEvent}`) }).selectOption({ label: ct.ledger.eventReturned });
@@ -125,10 +117,8 @@ for (const width of [1280, 390]) {
 
 test("一般員工（不能驗收）：已通過的工作沒有「通過後發現錯誤？」", async ({ page }) => {
   await switchIdentity(page, "staff");
-  await gotoCrewSection(page, ct.common.sectionWorks);
-  const recent = page.getByRole("navigation", { name: ct.review.listLabel }).getByRole("button").filter({ hasText: ct.review.verdictAccepted }).first();
-  await recent.click();
-  const panel = crewContent(page).getByRole("article").first();
+  // 已驗收的工作不在清單上（#202）：從看板打開青翼專案已通過的 s13
+  const panel = await openReviewedWork(page, "s13");
   await expectDecidedHead(panel);
   await expect(panel.getByRole("region", { name: ct.review.paneThenLabel, exact: true })).toBeVisible();
   await expect(correctionButton(panel)).toHaveCount(0);
