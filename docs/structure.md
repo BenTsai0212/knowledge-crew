@@ -283,10 +283,10 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/labels.ts`：各畫面共用的名稱（`workTypeLabel()`：工作類型名稱，沒有翻譯時顯示 id）
 - `ui/ledger.ts`：「工作帳本」的資料整理（`readLedger()`：交辦、交件、驗收、層級決定與改回逐項看、守則的事件（#145：提出、記成、確認、修改後確認、不採用、收回，由守則與決定推得，每個事件帶當時的文字），依時間新到舊；`filterLedger()`：依員工、工作類型與事件篩選（含「只看守則」）；`truncateText()`：工作欄的守則文字；`ledgerTone()`：層級改變與退回（做錯了）的樣式；測試在 `ledger.test.ts`）
 - `ui/LedgerView.css`：「工作帳本」畫面的篩選、目前的篩選與表格（窄螢幕時表格在框內橫向捲動）
-- `ui/LedgerView.tsx`：「工作帳本」畫面：只負責呈現 `ledger.ts` 的結果（載入中、讀取失敗、空狀態、依員工與事件篩選的表格、「載入更早的紀錄」；只讀）；一開始的篩選來自信任頁的總覽報表（`ledgerFilter`），頂端顯示目前的篩選並可清除（#121）；守則的事件在工作欄顯示守則的文字，點了切到「工作與驗收」的來源交辦（#145）
-- `ui/overview.ts`：「總覽」的資料整理（#134）：`readOverview()`（看得到的專案卡片與工作，狀態與需注意的標記由 `work/status.ts` 推算）、`filterItems()`、`boardColumns()`（四欄與各欄的排序）；測試在 `overview.test.ts`
-- `ui/OverviewView.css`：「總覽」畫面的專案卡片、篩選列與看板（手機是依狀態切換的清單）
-- `ui/OverviewView.tsx`：「總覽」畫面（#134，AI 員工頁的預設分頁）：專案卡片（點卡片篩選）、篩選列（專案、員工、工作類型、只看需注意；可清除）、四欄的工作看板（點工作到「工作與驗收」，待交件到「交辦」）；只讀，不呈現績效
+- `ui/LedgerView.tsx`：「工作帳本」畫面：只負責呈現 `ledger.ts` 的結果（載入中、讀取失敗、空狀態、依員工與事件篩選的表格、「載入更早的紀錄」；只讀）；一開始的篩選來自信任頁的總覽報表（`ledgerFilter`），頂端顯示目前的篩選並可清除（#121）；守則的事件在工作欄顯示守則的文字，點了切到來源交辦（#145）；其他事件的工作名稱點了打開那一件（#202）
+- `ui/overview.ts`：看板的資料整理（#134、#202）：`readOverview()`（看得到的專案進度與工作，狀態與需注意的標記由 `work/status.ts` 推算）、`filterItems()`、`boardColumns()`（四欄的排序；待驗收與清單同序）、`cardStatus()`（卡片的一個狀態）；測試在 `overview.test.ts`
+- `ui/OverviewView.css`：看板的篩選列（含專案進度）與四欄（手機是依狀態切換的一欄）
+- `ui/OverviewView.tsx`：「工作」的看板（#134；#202 照 v5 的 10-board.html）：一行篩選列（清單｜看板、專案、只看需要注意的、專案進度）、四欄（待驗收 3 件＋「另 N 件」到清單、已通過 2 件＋「全部」到紀錄；點工作到清單，還沒交件到「交辦」）；只讀，不呈現績效
 - `ui/recent-changes.ts`：「最近的變化」的資料整理（#182，crew ADR 0009 第四節）：`recentChanges()`（從帳本事件挑出審查方式改變、等你確認的守則、抽查的結果與退回，最近 4 則，與點了到哪裡）、`readSpotReviewIds()`（被抽查的驗收，由 `spotChecks()` 推算）、`readRecentChanges()`；不另存、不記錄已讀；測試在 `recent-changes.test.ts`
 - `ui/RecentChanges.css`、`ui/RecentChanges.tsx`：外框的接入點（`NavProps` 的 `bell`）：「最近的變化」的鈴鐺（不顯示數字）與面板（桌機與平板在鈴鐺旁，手機是底部面板；打開時才讀取）
 - `ui/RecordsView.tsx`：「紀錄」子頁（#191）：事件是 `LedgerView.tsx`，「看統計」切換成總覽報表（`TrustReport.tsx`）；報表的數字切回事件並套用篩選
@@ -317,7 +317,7 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/TrustReport.tsx`：審查方式的總覽報表（#121；#191 起在「紀錄」的「看統計」）：點一列切到紀錄並篩選成該員工＋該工作類型，點退回的數字再篩選成退回
 - `ui/TrustView.css`：審查方式（原本的「信任」畫面）的說明、總覽報表（手機時每列一張卡片）、每列與時間軸（事件、圓點與日期、層級帶三列共用欄數；三種結果以符號與文字區分）
 - `ui/TrustView.tsx`：審查方式（時間軸，設計規格 v3 第 6.4 節）：`useTrust()`（讀取與寫入）、`TrustIntro`（說明與圖例）、`TrustRowCard`（每個「員工 × 工作類型」一列）；#191 起放在「員工」子頁的員工卡內；同意與收回只給能驗收的身分
-- `ui/WorksView.tsx`：「工作」子頁（#191）：「清單｜看板」切換（`ui-seg`、`aria-pressed`；清單時在清單卡的標題列，看板時在上方，切換後焦點留在按下的按鈕，#202）；清單是 `ReviewView.tsx`、看板是 `OverviewView.tsx`，點看板的工作切回清單並選取那件
+- `ui/WorksView.tsx`：「工作」子頁（#191）：「清單｜看板」切換（`ui-seg`、`aria-pressed`；清單時在清單卡的標題列，看板時在篩選列，切換後焦點留在按下的按鈕，#202）；清單是 `ReviewView.tsx`、看板是 `OverviewView.tsx`，點看板的工作切回清單並選取那件
 - `work/body.ts`：交件全文的結構與「要看的重點」標記：`parseWorkBody()`、`toPlainText()`（格式見 `docs/crew/work-body-format.md`；測試在 `body.test.ts`）
 - `work/due.ts`：交辦的到期狀態（#133）：`dueStatus()`（逾期／3 天內到期／還早／沒有到期日）、`relativeDue()`（相對期限：逾期 N 天／今天／明天／N 天後，#193）、`shownRelativeDue()`（已通過的不顯示）、`crewToday()`（demo 的 `today` 固定，沒有時用目前的日期；測試在 `due.test.ts`）
 - `work/status.ts`：工作狀態與需注意的標記（#134）：`workStatus()`（待交件／等驗收／修正中／已完成）、`stayDays()`、`attentionFlags()`（逾期、3 天內到期、停滯：停留超過 3 天）；測試在 `status.test.ts`
@@ -371,7 +371,7 @@ Playwright 的端對端測試（`*.spec.ts`）；設定在根目錄的 `playwrig
 - `access.spec.ts`：越權
 - `compare.spec.ts`：展示模式的身分對照，只在 `VITE_DEMO_COMPARE=1` 的 build 執行畫面的測試（比對文字只出現在一個答案段落的檢查不需要開關）
 - `crew-guideline-documents.spec.ts`：守則進知識庫（#149）：確認 g02 後知識庫出現文件、原文的「這條守則的來歷」（生效中、已收回）、「到員工頁」與「看那次退回」（1280 與 390），一般員工的可見範圍；只在有 `crew/demo.json` 的客戶執行
-- `crew-overview.spec.ts`：AI 員工頁的看板（#134 的「總覽」；#191 起是「工作」的「看板」）：專案卡片與篩選、點工作切回清單、員工與訪客的呈現（1280 與 390）；只在有 `crew/demo.json` 的客戶執行
+- `crew-overview.spec.ts`：AI 員工頁的看板（#134 的「總覽」；#191 起是「工作」的「看板」）：篩選列與專案進度、4 欄的標題與件數上限、「另 N 件」與「全部」的去處、拿掉的元素、點工作切回清單、員工與訪客的呈現（1280 與 390，#202）；只在有 `crew/demo.json` 的客戶執行
 - `crew-sections.spec.ts`：AI 員工的 4 個子頁（#191）：工作的「清單｜看板」、員工頁的審查方式（同意與收回）、紀錄的「事件｜統計」、從首頁「等你決定」、驗收面板與統計表的數字點過去的位置（1280 與 390）；只在有 `crew/demo.json` 的客戶執行
 - `crew-tour.spec.ts`：第一次來的導覽（#122）：入口小卡、5 步、鍵盤與 `Esc`（1280 與 390）；只在有 `crew/demo.json` 的客戶執行
 - `demo.spec.ts`：線上 demo 的設定，只在 `VITE_ONLINE_DEMO=1` 的 build 執行

@@ -63,16 +63,18 @@ export function rowStatus(item: Pick<WorkListItem, "check" | "due" | "spotCheck"
 }
 
 // 排序的組：① 有系統檢查沒通過 ② 逾期 ③ 今天或明天到期 ④ 其他
-function group(item: WorkListItem): number {
+type SortKey = Pick<WorkListItem, "check" | "due">;
+
+function group(item: SortKey): number {
   if (item.check?.status === "fail") return 0;
   if (item.due.kind === "overdue") return 1;
   return item.due.kind === "today" || item.due.kind === "tomorrow" ? 2 : 3;
 }
 
-const overdueDays = (item: WorkListItem) => (item.due.kind === "overdue" ? item.due.days : 0);
+const overdueDays = (item: SortKey) => (item.due.kind === "overdue" ? item.due.days : 0);
 
-/** 待驗收的順序（#202「有問題的排在前面」）：依 group()；①～③ 組內逾期天數多的在前，其餘維持原本的順序（交辦時間舊到新） */
-export function sortAwaiting<T extends WorkListItem>(items: readonly T[]): T[] {
+/** 待驗收的順序（#202「有問題的排在前面」）：依 group()；①～③ 組內逾期天數多的在前，其餘維持原本的順序（交辦時間舊到新）。看板的待驗收欄也用（overview.ts） */
+export function sortAwaiting<T extends SortKey>(items: readonly T[]): T[] {
   return items
     .map((item, i) => ({ item, i }))
     .sort((x, y) => group(x.item) - group(y.item) || (group(x.item) < 3 ? overdueDays(y.item) - overdueDays(x.item) : 0) || x.i - y.i)

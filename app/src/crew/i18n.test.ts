@@ -119,14 +119,14 @@ describe("crewStrings", () => {
   });
 });
 
-// #153 附錄 A：新增的字串照 Issue 原文（中英文都要有）；reportOpenLedger 已沒有使用而刪除；#186 換用詞（工作帳本 → 紀錄）
+// #153 附錄 A：新增的字串照 Issue 原文（中英文都要有）；reportOpenLedger 已沒有使用而刪除；#186 換用詞（工作帳本 → 紀錄）；
+// overview.projectGuidelines 隨看板的專案卡拿掉（#202，取代 #153 第 7 點）
 describe("可近用性的字串（#153 附錄 A）", () => {
   const APPENDIX_A: [CrewScreen, string, string, string][] = [
     ["review", "confirmReturnHint", "先選一個退回原因。", "Choose a reason first."],
     ["trust", "reportOpenLedgerHidden", "（在紀錄查看）", "(show in the records)"],
     ["trust", "historyLabel", "{employee} 的「{workType}」：建議的經過", "{employee} · “{workType}”: how the suggestion went"],
     ["employees", "guidelinesLabel", "{employee} 的守則", "{employee}’s guidelines"],
-    ["overview", "projectGuidelines", "守則 {count} 條", "{count, plural, one {# guideline} other {# guidelines}}"],
   ];
 
   it("逐字相同", () => {

@@ -1,4 +1,5 @@
-// 「總覽」的資料整理（#134）：以匯入虛構資料後的資料庫，檢查三種身分的專案卡片、狀態與需注意的標記、篩選與看板的排序。
+// 看板的資料整理（#134；#202 起照 v5 的 10-board.html）：以匯入虛構資料後的資料庫，檢查三種身分的專案進度、狀態與需注意的標記、
+// 篩選、看板的排序、件數上限與卡片的狀態。
 // demo 的今天固定（2026-11-20），狀態與標記不隨真實日期改變。
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -12,15 +13,15 @@ import { crewStrings } from "../i18n";
 import { WORK_STATUSES } from "../work/status";
 import { OverviewView } from "./OverviewView";
 import {
-  activeGuidelineCounts,
+  AWAITING_LIMIT,
   boardColumns,
+  cardStatus,
   COLUMN_LIMIT,
+  columnLimit,
   compareActive,
   DONE_LIMIT,
   filterItems,
-  isFiltered,
   NO_FILTER,
-  overviewOptions,
   readOverview,
   summarizeProjects,
   toOverviewItem,
@@ -58,10 +59,10 @@ describe("readOverview：匯入虛構資料後", () => {
     });
     expect(byStatus(o).done).toHaveLength(53);
     const item = (id: string) => o.items.find((i) => i.id === id)!;
-    // 修正中標出第幾輪退回；等驗收的 s14 有檢查沒通過（k13 也是），c11 的檢查還在進行
-    expect(item("s16").round).toBe(1);
-    expect(item("s15").round).toBeNull();
-    expect(ids(o.items.filter((i) => i.checkFailed)).sort()).toEqual(["k13", "s14"]);
+    // 待驗收的 s14 有系統檢查沒通過（k13 也是），記下第一個沒通過的檢查名稱；c11 的檢查還在進行（看板不標）
+    expect(ids(o.items.filter((i) => i.check !== null)).sort()).toEqual(["k13", "s14"]);
+    expect(item("s14").check).toEqual({ status: "fail", name: expect.any(String) });
+    expect(item("c11").check).toBeNull();
     // 已完成沒有停留天數，也不顯示相對期限（j05 的到期日 10-30 早於今天）
     expect(item("j05")).toMatchObject({ status: "done", stayDays: null, due: { kind: "none" }, flags: { overdue: false, soon: false, stalled: false } });
   });
@@ -77,31 +78,16 @@ describe("readOverview：匯入虛構資料後", () => {
     expect([item("c12").stayDays, item("k14").stayDays, item("s14").stayDays]).toEqual([7, 8, 3]);
   });
 
-  it("manager：專案卡片（名稱、來源、進度、四種狀態、需注意的件數、回流知識的筆數）", async () => {
+  it("manager：專案進度（名稱、已通過／全部），依 access.json 的順序", async () => {
     const o = await read("manager");
     const t = (id: string) => clientConfig.access.projects.find((p) => p.id === id)!.label[lang];
-    expect(o.projects.map((p) => p.id)).toEqual(["bluewing", "longpier"]);
-    const [bluewing, longpier] = o.projects;
-    expect(bluewing).toMatchObject({
-      label: t("bluewing"),
-      total: 32,
-      counts: { notSubmitted: 1, awaiting: 3, revising: 1, done: 27 },
-      attention: { overdue: 2, soon: 1, stalled: 1 },
-      knowledge: 0,
-    });
-    expect(bluewing.sources).toHaveLength(2);
-    expect(longpier).toMatchObject({
-      label: t("longpier"),
-      total: 32,
-      counts: { notSubmitted: 1, awaiting: 4, revising: 1, done: 26 },
-      attention: { overdue: 1, soon: 1, stalled: 2 },
-    });
-    expect(longpier.sources).toHaveLength(2);
-    // 回流的只有知識庫條目格式的交件（k12 與 #161 改寫的 k01-2；其他已通過的知識庫交件是一行摘要）
-    expect(longpier.knowledge).toBe(2);
+    expect(o.projects).toEqual([
+      { id: "bluewing", label: t("bluewing"), total: 32, done: 27 },
+      { id: "longpier", label: t("longpier"), total: 32, done: 26 },
+    ]);
   });
 
-  it("staff：只看到自己專案（青翼）的卡片與工作", async () => {
+  it("staff：只看到自己專案（青翼）的進度與工作", async () => {
     const o = await read("staff");
     expect(o.projects.map((p) => p.id)).toEqual(["bluewing"]);
     expect(o.items).toHaveLength(32);
@@ -121,85 +107,83 @@ describe("readOverview：匯入虛構資料後", () => {
   });
 });
 
-describe("守則 N 條（#153 第 7 點）", () => {
-  it("manager：只算現在生效的守則，依來源交辦的專案分組（青翼 g01、g03；長堤 g05；g02 待確認、g04 已收回、g06 不採用不算）", async () => {
-    const o = await read("manager");
-    const count = (id: string) => o.projects.find((p) => p.id === id)!.guidelines;
-    expect([count("bluewing"), count("longpier")]).toEqual([2, 1]);
-    // 回流知識維持原本的算法（#161 的 k01-2 也回流）
-    expect(o.projects.find((p) => p.id === "longpier")!.knowledge).toBe(2);
-  });
-
-  it("staff：只算看得到的專案", async () => {
-    const o = await read("staff");
-    expect(o.projects.map((p) => [p.id, p.guidelines])).toEqual([["bluewing", 2]]);
-  });
-
-  it("activeGuidelineCounts：等確認、不採用、已收回不算；確認後又收回不算；沒有生效的專案不出現（卡片顯示 0）", () => {
-    const at = (d: string) => `2026-11-${d}T10:00:00+08:00`;
-    const counts = activeGuidelineCounts([
-      { id: "a", projectId: "p1", decision: "confirm", revisedText: null, decidedAt: at("01") },
-      { id: "b", projectId: "p1", decision: null, revisedText: null, decidedAt: null },
-      { id: "c", projectId: "p1", decision: "reject", revisedText: null, decidedAt: at("02") },
-      { id: "d", projectId: "p2", decision: "confirm", revisedText: "x", decidedAt: at("01") },
-      { id: "d", projectId: "p2", decision: "revoke", revisedText: null, decidedAt: at("03") },
-      { id: "e", projectId: "p3", decision: "confirm", revisedText: null, decidedAt: new Date(at("04")) },
-    ]);
-    expect(Object.fromEntries(counts)).toEqual({ p1: 1, p3: 1 });
-    const [p] = summarizeProjects([{ id: "p2", label: "P", sources: [] }], [], new Map(), counts);
-    expect(p.guidelines).toBe(0);
-  });
-});
-
 describe("篩選與看板", () => {
-  it("看板四欄的排序：逾期 → 優先順序高 → 到期日近 → 停留久；已完成是最近完成的在前", async () => {
+  it("看板四欄的排序：還沒交件與退回是逾期 → 優先順序高 → 到期日近 → 停留久；已通過是最近通過的在前", async () => {
     const columns = boardColumns((await read("manager")).items);
     expect(ids(columns.notSubmitted)).toEqual(["k14", "s15"]);
-    // #161 的 k17：一般優先、12-02 到期，排在 c11（11-22）與 k13（12-04）之間
-    expect(ids(columns.awaiting)).toEqual(["c12", "s14", "j06", "j11", "c11", "k17", "k13"]);
     expect(ids(columns.revising)).toEqual(["s16", "k15"]);
     const doneAt = columns.done.map((i) => i.doneAt!);
     expect(doneAt).toEqual([...doneAt].sort().reverse());
-    expect(COLUMN_LIMIT).toBeGreaterThan(DONE_LIMIT);
+    expect(ids(columns.done.slice(0, DONE_LIMIT))).toEqual(["j15", "j14"]);
   });
 
-  it("專案、員工、工作類型與「只看需注意」可以疊加；清除後回到全部", async () => {
+  it("待驗收欄與清單同一個順序（#202「有問題的排在前面」）：檢查沒通過 → 逾期 → 今天或明天到期 → 其他", async () => {
+    const columns = boardColumns((await read("manager")).items);
+    const { awaiting } = await readWorkList(db, "manager", lang);
+    expect(ids(columns.awaiting)).toEqual(ids(awaiting));
+    // s14（檢查沒通過、逾期 2 天）→ k13（檢查沒通過）→ c12（逾期 3 天）→ j11（明天到期）→ 其他
+    expect(ids(columns.awaiting).slice(0, 4)).toEqual(["s14", "k13", "c12", "j11"]);
+  });
+
+  it("件數上限（#202）：待驗收 3 件、已通過 2 件，還沒交件與退回沿用 5 件", () => {
+    expect([AWAITING_LIMIT, DONE_LIMIT, COLUMN_LIMIT]).toEqual([3, 2, 5]);
+    expect(columnLimit("awaiting")).toBe(AWAITING_LIMIT);
+    expect(columnLimit("done")).toBe(DONE_LIMIT);
+    expect(columnLimit("notSubmitted")).toBe(COLUMN_LIMIT);
+    expect(columnLimit("revising")).toBe(COLUMN_LIMIT);
+  });
+
+  it("專案與「只看需要注意的」可以疊加（判斷不變：逾期、3 天內到期、停滯）", async () => {
     const { items } = await read("manager");
     expect(filterItems(items, NO_FILTER)).toHaveLength(items.length);
-    expect(isFiltered(NO_FILTER)).toBe(false);
     const longpier = { ...NO_FILTER, projectId: "longpier" };
     expect(filterItems(items, longpier)).toHaveLength(32);
     expect(ids(filterItems(items, { ...longpier, attentionOnly: true })).sort()).toEqual(["j11", "k14"]);
-    expect(ids(filterItems(items, { ...NO_FILTER, employeeId: "sorrel", attentionOnly: true })).sort()).toEqual(["c11", "c12"]);
-    expect(ids(filterItems(items, { ...NO_FILTER, workTypeId: "dev", attentionOnly: true }))).toEqual(["j11"]);
-    expect(isFiltered({ ...NO_FILTER, attentionOnly: true })).toBe(true);
+    expect(ids(filterItems(items, { ...NO_FILTER, attentionOnly: true })).sort()).toEqual(["c11", "c12", "j11", "k14", "s14"]);
   });
 
-  it("篩選列的選項：看板上出現過的員工與工作類型", async () => {
-    const options = overviewOptions((await read("staff")).items);
-    expect(options.employees.map((e) => e.id).sort()).toEqual(["rowan", "sorrel"]);
-    expect(options.workTypes).toEqual(["content", "support"]);
+  it("卡片的狀態（#202）：還沒交件是相對期限；待驗收是檢查沒通過（接短的期限）或逾期、今天、明天到期；退回與已通過沒有", async () => {
+    const o = await read("manager");
+    const status = (id: string) => cardStatus(o.items.find((i) => i.id === id)!);
+    expect(status("k14")).toEqual({ kind: "due", due: { kind: "overdue", days: 1 } });
+    expect(status("s15")).toEqual({ kind: "due", due: { kind: "inDays", days: 7 } });
+    expect(status("s14")).toEqual({ kind: "checkFail", name: expect.any(String), due: { kind: "overdue", days: 2 } });
+    expect(status("k13")).toMatchObject({ kind: "checkFail", due: null });
+    expect(status("c12")).toEqual({ kind: "due", due: { kind: "overdue", days: 3 } });
+    expect(status("j11")).toEqual({ kind: "due", due: { kind: "tomorrow" } });
+    // c11 是 2 天後到期：待驗收不顯示；檢查中也不標（只在清單上）
+    expect(status("c11")).toBeNull();
+    expect(status("s16")).toBeNull();
+    expect(status("j15")).toBeNull();
   });
 
-  it("沒有身分的資料列也能推算（純函式）：summarizeProjects 沒有工作的專案件數都是 0", () => {
+  it("cardStatus：還沒交件沒有到期日時沒有狀態；待驗收今天到期時接「今天到期」", () => {
+    const base = { check: null, due: { kind: "none" } } as const;
+    expect(cardStatus({ ...base, status: "notSubmitted" })).toBeNull();
+    expect(cardStatus({ status: "awaiting", check: { status: "fail", name: "x" }, due: { kind: "today" } })).toEqual({ kind: "checkFail", name: "x", due: { kind: "today" } });
+    expect(cardStatus({ status: "awaiting", check: { status: "fail", name: "x" }, due: { kind: "inDays", days: 2 } })).toEqual({ kind: "checkFail", name: "x", due: null });
+    expect(cardStatus({ status: "revising", check: null, due: { kind: "overdue", days: 1 } })).toBeNull();
+  });
+
+  it("沒有身分的資料列也能推算（純函式）：summarizeProjects 沒有工作的專案是 0／0", () => {
     const row: OverviewRow = {
-      id: "x1", title: "X", employeeId: "rowan", employeeName: "Rowan", workTypeId: "support", projectId: "bluewing",
+      id: "x1", title: "X", employeeId: "rowan", employeeName: "Rowan", projectId: "bluewing",
       assignedAt: "2026-11-01T12:00:00Z", dueAt: "2026-11-21", priority: "high",
-      latestRound: null, latestSubmittedAt: null, latestVerdict: null, latestDecidedAt: null, checkFailed: true,
+      latestRound: null, latestSubmittedAt: null, latestVerdict: null, latestDecidedAt: null, failedCheck: "quote-match",
     };
     const item = toOverviewItem(row, "2026-11-20");
-    // 待交件沒有檢查：checkFailed 只在等驗收時標出
-    expect(item).toMatchObject({ status: "notSubmitted", checkFailed: false, stayDays: 19, flags: { overdue: false, soon: true, stalled: true } });
-    const [p] = summarizeProjects([{ id: "longpier", label: "L", sources: [] }], [item], new Map());
-    expect(p).toMatchObject({ total: 0, counts: { notSubmitted: 0, awaiting: 0, revising: 0, done: 0 }, knowledge: 0, guidelines: 0 });
+    // 還沒交件沒有檢查：check 只在待驗收時標出
+    expect(item).toMatchObject({ status: "notSubmitted", check: null, stayDays: 19, flags: { overdue: false, soon: true, stalled: true } });
+    const [p] = summarizeProjects([{ id: "longpier", label: "L" }], [item]);
+    expect(p).toEqual({ id: "longpier", label: "L", total: 0, done: 0 });
   });
 
   it("compareActive：同樣逾期時優先順序高的在前，其他相同時停留久的在前", () => {
     const base = toOverviewItem(
       {
-        id: "a", title: "A", employeeId: "rowan", employeeName: "Rowan", workTypeId: "support", projectId: "bluewing",
+        id: "a", title: "A", employeeId: "rowan", employeeName: "Rowan", projectId: "bluewing",
         assignedAt: "2026-11-18T12:00:00Z", dueAt: null, priority: "normal",
-        latestRound: null, latestSubmittedAt: null, latestVerdict: null, latestDecidedAt: null, checkFailed: false,
+        latestRound: null, latestSubmittedAt: null, latestVerdict: null, latestDecidedAt: null, failedCheck: null,
       },
       "2026-11-20",
     );
@@ -228,7 +212,8 @@ describe("OverviewView", () => {
   it("一開始顯示讀取中（伺服器端產生的 HTML 不讀資料庫）", () => {
     const html = renderToStaticMarkup(createElement(OverviewView, { db: {} as never, identity: "manager", language: lang }));
     expect(html).toContain(crewStrings("overview", lang).loading);
-    expect(html).toContain(crewStrings("overview", lang).lead);
+    // 說明句拿掉了（#202）
+    expect(html).not.toContain("crew-overview__lead");
     // 子頁的主標題是 CrewPage 頁首的 h1（#179），畫面內沒有標題
     expect(html).not.toContain("<h2");
   });

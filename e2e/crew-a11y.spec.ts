@@ -101,7 +101,8 @@ async function walk(page: Page): Promise<void> {
   await openCrew(page);
   // 工作的看板（#191：原本的「總覽」）
   await gotoWorksBoard(page);
-  await expect(page.locator(".crew-overview__projects")).toBeVisible();
+  // #202：專案卡拿掉，專案進度在篩選列右側
+  await expect(page.locator(".crew-overview__progress-list")).toBeVisible();
   await scan(page, scans, "工作（看板）", CREW);
   // 員工（#191：含原本「信任」每類工作的審查方式）
   for (const [name, section] of [
@@ -154,7 +155,7 @@ async function walk(page: Page): Promise<void> {
   await scan(page, scans, "工作與驗收（退回對話框關閉）", CREW);
 
   // 已通過（#197，13e）：k12 掃一次；補記錯誤對話框打開時再掃一次（不送出）
-  // 已驗收的工作不在清單上（#202）：openWork() 從看板打開
+  // 已驗收的工作不在清單上（#202）：openWork() 從看板打開，看板的已通過只列最近 2 件時從「紀錄」打開
   await openWork(page, "k12");
   const correctionOpen = content.getByRole("button", { name: ct.review.correctionOpen, exact: true });
   await expect(correctionOpen).toBeVisible();

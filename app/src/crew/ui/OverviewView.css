@@ -1,4 +1,4 @@
-/* 「總覽」畫面（#134）。顏色與圓角只用 theme.json 的 CSS 變數（結構測試在 css.test.ts）；
+/* 「工作」的「看板」（#134；#202 起照 v5 的 10-board.html）。顏色與圓角只用 theme.json 的 CSS 變數（結構測試在 css.test.ts）；
    不用 mark 系列，warning 與 danger 只用在文字與框（規格第 3 節第 1、2 點）。手機（640px 以下）看板改成依狀態切換的清單 */
 .crew-overview {
   display: grid;
@@ -6,59 +6,53 @@
   gap: 1rem;
 }
 
-.crew-overview__header {
-  display: grid;
-  gap: 0.25rem;
+/* 篩選列（#202，一行）：清單｜看板、專案、只看需要注意的；右側每個專案的進度。窄螢幕時換行 */
+.crew-overview__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
   min-width: 0;
 }
 
-.crew-overview__lead {
-  margin: 0;
+.crew-overview__select {
+  width: auto;
+  max-width: 100%;
+  min-height: 44px;
 }
 
-/* 專案卡片：桌機並排，窄螢幕直向排列 */
-.crew-overview__projects {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-  gap: 0.75rem;
-}
-
-.crew-overview__project {
-  display: grid;
+.crew-overview__check {
+  display: inline-flex;
+  align-items: center;
   gap: 0.4rem;
-  justify-items: start;
-  min-width: 0;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-medium);
-  padding: 0.85rem 1rem;
-  background: var(--color-surface);
+  min-height: 44px;
+}
+
+.crew-overview__spacer {
+  flex: 1 1 auto;
+}
+
+.crew-overview__progress-list {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  font-size: 13px;
+}
+
+.crew-overview__progress-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.crew-overview__progress-name {
   color: var(--color-text);
-  font: inherit;
-  text-align: start;
-  cursor: pointer;
-}
-
-.crew-overview__project[aria-pressed="true"] {
-  border: 2px solid var(--color-primary);
-  padding: calc(0.85rem - 1px) calc(1rem - 1px);
-}
-
-.crew-overview__project-name {
-  font-weight: 700;
-}
-
-.crew-overview__project-sources,
-.crew-overview__knowledge {
-  font-size: 0.85rem;
-}
-
-.crew-overview__progress-text {
-  font-size: 0.9rem;
 }
 
 .crew-overview__progress {
-  display: block;
-  justify-self: stretch;
+  display: inline-block;
+  width: 80px;
   height: 8px;
   border-radius: var(--radius-pill);
   background: var(--color-surfaceRaised);
@@ -71,80 +65,8 @@
   background: var(--color-success);
 }
 
-.crew-overview__counts,
-.crew-overview__flags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  font-size: 0.85rem;
-}
-
-.crew-overview__flag {
-  font-weight: 600;
-}
-
-.crew-overview__flag[data-flag="overdue"] {
-  color: var(--color-danger);
-}
-
-.crew-overview__flag[data-flag="soon"] {
-  color: var(--color-warning);
-}
-
-.crew-overview__flag[data-zero] {
-  color: var(--color-textMuted);
-  font-weight: 400;
-}
-
-/* 篩選列（比照工作帳本） */
-.crew-overview__filters {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 0.75rem 1rem;
-}
-
-.crew-overview__filter {
-  display: grid;
-  gap: 0.25rem;
-  min-width: 0;
-  font-size: 0.85rem;
-}
-
-.crew-overview__filter select {
-  min-height: 44px;
-  max-width: 100%;
-}
-
-.crew-overview__check {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  min-height: 44px;
-}
-
-.crew-overview__active {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
-  padding: 0.5rem 0.75rem;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-medium);
-}
-
-.crew-overview__active-text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0;
-  min-width: 0;
-}
-
-.crew-overview__active button,
 .crew-overview__more {
+  justify-self: start;
   min-height: 44px;
 }
 
@@ -181,18 +103,12 @@
 
 /* 子頁的主標題是頁首的 h1（#179），欄的標題從 h3 改成 h2，大小維持原本 h3 的 0.95rem */
 .crew-overview__column-title {
-  font-size: 0.95rem;
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: 0.4rem;
   margin: 0;
   font-size: 1rem;
-}
-
-.crew-overview__column-count {
-  font-size: 0.85rem;
-  font-weight: 400;
 }
 
 .crew-overview__column-empty {
@@ -225,12 +141,11 @@
 }
 
 .crew-overview__work-title {
-  font-weight: 600;
+  font-weight: 700;
   overflow-wrap: anywhere;
 }
 
-.crew-overview__work-meta,
-.crew-overview__work-tags {
+.crew-overview__work-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -238,23 +153,11 @@
   font-size: 0.85rem;
 }
 
-.crew-overview__work-tags:empty {
-  display: none;
-}
-
-.badge.crew-overview__stalled {
-  border-color: var(--color-warning);
-  color: var(--color-warning);
-}
-
+/* 待驗收：系統檢查沒通過（#202，「✕ 報價核對・逾期」） */
 .crew-overview__check-failed {
   color: var(--color-danger);
-  font-weight: 600;
-}
-
-.crew-overview__stay,
-.crew-overview__hint {
-  font-size: 0.8rem;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 @media (max-width: 1024px) {
