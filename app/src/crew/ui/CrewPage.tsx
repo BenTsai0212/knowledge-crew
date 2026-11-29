@@ -64,6 +64,7 @@ export function CrewPage({ request = null, ...props }: Props) {
       <PageHeader
         eyebrow={t.title}
         title={t[current.label]}
+        lead={section === "employees" ? crewStrings("employees", props.language).lead : undefined}
         focusKey={section}
         tabs={<Tabs kind="nav" label={t.sectionsLabel} items={items} current={section} onSelect={(id) => setTarget({ section: id })} idPrefix="crew-section" />}
       />

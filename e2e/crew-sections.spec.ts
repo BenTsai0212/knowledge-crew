@@ -85,14 +85,15 @@ for (const viewport of [
       await openAs(page, "manager");
       await gotoCrewSection(page, ct.common.sectionEmployees);
       const row = trustRow(page, "sorrel", "content");
-      // 審查方式在 Sorrel 的員工卡內
-      await expect(employeeCard(page, "sorrel").locator(".crew-trust__row")).toHaveCount(1);
-      await row.getByRole("button", { name: ct.trust.agreeRelax, exact: true }).click();
+      const card = employeeCard(page, "sorrel");
+      // 審查方式在 Sorrel 的員工卡內；#205 起按鈕在卡的一句目前狀態旁，目前的審查方式是兩格中填色的一格
+      await expect(card.locator(".crew-trust__row")).toHaveCount(1);
+      await card.getByRole("button", { name: ct.trust.agreeRelax, exact: true }).click();
       await expect(row.locator(".crew-level-badge")).toHaveText(ct.trust.levelLight);
-      await expect(employeeCard(page, "sorrel").locator(".crew-employees__top .crew-level-badge")).toHaveText(ct.employees.levelLight);
-      await row.getByRole("button", { name: ct.trust.revoke, exact: true }).click();
+      await expect(card.locator(".ui-way__opt--mark")).toHaveText(ct.employees.levelLight);
+      await card.getByRole("button", { name: ct.trust.revoke, exact: true }).click();
       await expect(row.locator(".crew-level-badge")).toHaveText(ct.trust.levelItem);
-      await expect(row.getByRole("button", { name: ct.trust.revoke, exact: true })).toHaveCount(0);
+      await expect(card.getByRole("button", { name: ct.trust.revoke, exact: true })).toHaveCount(0);
     });
 
     test("紀錄的「事件｜統計」切換；統計表的數字切回事件並套用篩選", async ({ page }) => {
@@ -122,8 +123,10 @@ for (const viewport of [
       expect(await gotoView(page, "home")).toBe(true);
       await homeToday(page).getByRole("region", { name: ct.home.groupDecide, exact: true }).getByRole("button", { name: new RegExp(employeeName("sorrel")) }).click();
       await expect(sectionButton(page, ct.common.sectionEmployees)).toHaveAttribute("aria-current", "page");
-      await expect(trustRow(page, "sorrel", "content").getByRole("button", { name: ct.trust.agreeRelax, exact: true })).toBeVisible();
+      await expect(employeeCard(page, "sorrel").getByRole("button", { name: ct.trust.agreeRelax, exact: true })).toBeVisible();
       await expect(employeeCard(page, "sorrel").getByRole("heading", { level: 2 })).toBeInViewport();
+      // #205：捲到並聚焦該員工卡
+      await expect(employeeCard(page, "sorrel")).toBeFocused();
 
       // k13 是 Linden 的只看標記處：「?」裡的「看 Linden 的審查方式」到 Linden 的員工卡（#195：抽查的 k17 照設計沒有這個連結）
       await gotoCrewSection(page, ct.common.sectionWorks);
@@ -134,6 +137,7 @@ for (const viewport of [
       await expect(sectionButton(page, ct.common.sectionEmployees)).toHaveAttribute("aria-current", "page");
       await expect(trustRow(page, "linden", "knowledge")).toBeVisible();
       await expect(employeeCard(page, "linden").getByRole("heading", { level: 2 })).toBeInViewport();
+      await expect(employeeCard(page, "linden")).toBeFocused();
     });
   });
 }

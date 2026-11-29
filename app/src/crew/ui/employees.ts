@@ -1,33 +1,30 @@
-// 「員工」畫面的資料整理（#37；#83 改為員工卡，設計規格 v3 第 6.5 節）：看得到的員工與每類工作的目前層級、
-// 驗收次數、待驗收件數、平常的工作來源、最近的圓點與一句說明（看重點的建議或最近的層級事件）。
+// 「員工」畫面的資料整理（#37；#83 改為員工卡；#205 改為少字版，設計規格 v5 第 6 節）：看得到的員工與每類工作的
+// 審查方式、最近的圓點（含抽查）、建議（同意時寫入用）與一句目前狀態（employee-status.ts）。
 // 由 readTrust() 的結果依員工分組；沒有看得到的組合的員工也列出（workTypes 為空）。
 // 完全沒有看得到的組合時（guest：RLS 讓它看得到員工，但看不到交辦）回傳空的，畫面顯示空狀態。
 import type { LanguageCode } from "../../client/types";
 import type { Database } from "../../db/database";
-import { listAssignments, listGuidelines, type AssignmentSummary, type SourceKind, type StoredGuideline } from "../db/store";
+import { listGuidelines, type StoredGuideline } from "../db/store";
 import type { GuidelineStatus, ProposerKind } from "../guidelines/status";
 import type { Dot, ReviewLevel } from "../trust/types";
-import { assignStatus, usualOf } from "./assign";
+import { employeeStatus, type EmployeeStatus } from "./employee-status";
 import { guidelineTexts } from "./guideline-text";
-import { sourceLabel } from "./refs";
-import { readTrust, type CrewEmployee, type TimelineEvent, type Trust } from "./trust";
-
-/** 卡片的一句說明：有看重點的建議（只給能驗收的身分），或時間軸上最近的層級事件。 */
-export type EmployeeNote = { kind: "suggestion" } | { kind: "event"; event: TimelineEvent };
+import { readLedger, type LedgerEvent } from "./ledger";
+import { readTrust, type CrewEmployee, type Trust, type TrustSuggestion } from "./trust";
 
 export interface EmployeeWorkType {
   workTypeId: string;
   level: ReviewLevel;
-  reviewCount: number;
   /** 最近幾次的圓點（舊到新，與信任頁相同） */
   dots: Dot[];
   /** dots 的每一格被事後更正的時間（#164）；省略或 null 時沒有更正 */
   dotCorrections?: (string | null)[];
-  /** 待驗收件數：最新一輪已交件、還沒驗收的交辦 */
-  awaiting: number;
-  /** 平常的工作來源（該員工 × 工作類型的交辦中最常用的，名稱是目前語言）；沒有時是 null */
-  source: { label: string; kind: SourceKind } | null;
-  note: EmployeeNote | null;
+  /** dots 的每一格是不是抽查（#205）；省略時都不是 */
+  dotSpots?: boolean[];
+  /** 「只看標記處」的建議（只給能驗收的身分）；同意時以它寫入 */
+  suggestion: TrustSuggestion | null;
+  /** 一句目前狀態；都沒有時是 null */
+  status: EmployeeStatus | null;
 }
 
 /** 員工卡上的一條守則（#145，ADR 0007）；文字是目前語言（demo 以外是資料庫的原文） */
@@ -66,32 +63,15 @@ export interface EmployeeGuidelines {
 
 export type EmployeeSummary = CrewEmployee & { workTypes: EmployeeWorkType[]; guidelines: EmployeeGuidelines };
 
-type AssignmentFields = Pick<AssignmentSummary, "employeeId" | "workTypeId" | "sourceId" | "sourceKind" | "sourceName" | "latestRound" | "latestVerdict">;
-
-export function groupEmployees(
-  trust: Pick<Trust, "employees" | "rows">,
-  assignments: readonly AssignmentFields[],
-  language: LanguageCode,
-): Omit<EmployeeSummary, "guidelines">[] {
+export function groupEmployees(trust: Pick<Trust, "employees" | "rows">, events: readonly LedgerEvent[]): Omit<EmployeeSummary, "guidelines">[] {
   if (trust.rows.length === 0) return [];
   return trust.employees.map((e) => ({
     ...e,
     workTypes: trust.rows
       .filter((r) => r.employee.id === e.id)
-      .map(({ workTypeId, level, reviewCount, dots, dotCorrections, suggestion, timeline }): EmployeeWorkType => {
-        const own = assignments.filter((a) => a.employeeId === e.id && a.workTypeId === workTypeId);
-        const usual = own.find((a) => a.sourceId === usualOf(own, e.id).sourceId);
-        const event = timeline.events.at(-1)?.items.at(-1);
-        return {
-          workTypeId,
-          level,
-          reviewCount,
-          dots,
-          dotCorrections,
-          awaiting: own.filter((a) => assignStatus(a) === "awaitingReview").length,
-          source: usual ? { label: sourceLabel(usual.sourceId, usual.sourceName, language), kind: usual.sourceKind } : null,
-          note: suggestion ? { kind: "suggestion" } : event ? { kind: "event", event } : null,
-        };
+      .map((row): EmployeeWorkType => {
+        const { workTypeId, level, dots, dotCorrections, dotSpots, suggestion } = row;
+        return { workTypeId, level, dots, dotCorrections, dotSpots, suggestion, status: employeeStatus(row, events) };
       }),
   }));
 }
@@ -105,7 +85,7 @@ export async function readEmployees(
   // 看重點的建議只給能驗收的身分（與信任頁一致）
   const trust = await readTrust(db, identity, language, canReview);
   if (identity === null || trust.rows.length === 0) return [];
-  const employees = groupEmployees(trust, await listAssignments(db, identity), language);
+  const employees = groupEmployees(trust, await readLedger(db, identity, language));
   const guidelines = await listGuidelines(db, identity);
   const followed = await readFollowCounts(db, identity);
   return employees.map((e) => ({ ...e, guidelines: groupGuidelines(guidelines.filter((g) => g.employeeId === e.id), followed, language) }));
