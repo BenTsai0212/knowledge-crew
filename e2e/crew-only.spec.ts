@@ -267,6 +267,13 @@ test.describe("手機 390：首頁、圖譜、時間軸（#91）", () => {
     await expect(works.locator(".ui-count")).toBeVisible();
     // #191：子頁減為 4 個，按鈕列不一定需要橫向滑動；按鈕列本身不超出畫面
     expect(await crewSections(page).evaluate((el) => el.getBoundingClientRect().right <= window.innerWidth + 1)).toBe(true);
+    // #202：手機進到「工作」只顯示清單、不自動打開；點第一列後只顯示面板
+    const list = page.getByRole("navigation", { name: ct.review.listLabel });
+    const first = list.getByRole("listitem").first().getByRole("button");
+    await expect(first).toBeVisible();
+    await first.click();
+    await expect(crewContent(page).getByRole("article").first()).toBeVisible();
+    await expect(list).toBeHidden();
     const bar = page.locator(".crew-review__decision");
     await expect(bar).toBeVisible();
     expect(await bar.evaluate((el) => getComputedStyle(el).position)).toBe("sticky");
