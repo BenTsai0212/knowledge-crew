@@ -48,7 +48,7 @@
 - **問答**：只回答預設問題（`client/scenarios.json`），回答是預先準備的資料（`client/crew/recorded-answers.json`，讀取與判斷在 `app/src/crew/qa/recorded.ts`）。回答只根據被引用的段落寫、每一句附引用，格式與模型回答相同（`[n]` 是該題 `passages` 的第 n 段），畫面沿用現有元件（引用標號、右側原文、「回答提到」、「接著問」）。**權限照舊**：顯示前以目前身分（`readSource()`，RLS）檢查被引用的段落，有看不到的就是現有的拒答畫面，切換身分看得到差別；資料裡沒有答案的預設問題預錄成拒答（`refusal: true`）。自由輸入不送出，輸入框上方一行說明；問答頁頁首的說明換成示意的說明（crew 翻譯檔的 `qaPresetsOnly`、`qaRecorded`）。「回報有錯」等動作只寫瀏覽器內的資料庫。
 - **首頁**：恢復提問框與預設問題（常見問題）、「等你處理」；決定 6 的 `noAsk` 一行拿掉。「有更新」隨上傳一起加回。
 - **待審**：頁籤加回（只給能驗收的身分，與 knowledge-kit 相同）；核准、退回、合併只寫瀏覽器內的資料庫。
-- **上傳**（#207 PR 2）：沿用現有頁面與步驟，多一個「用範例文件試試」，範例文件的萃取用預錄的結果；其他文件照常上傳與切段，不萃取、不進待審。上傳的萃取會呼叫 `/api/*`，所以上傳頁籤在 PR 2 才加回。
+- **上傳**（#207 PR 2）：沿用現有頁面與步驟，多一個「用範例文件試試」，載入虛構的範例文件（`client/crew/sample-upload.json`，走查用的長堤專案通知）。範例文件的萃取與說法不同的比對用預錄的結果：`app/src/crew/upload/recorded.ts` 的假 transport 取代 `apiTransport()`、回覆模型格式的 JSON，所以照常經過驗證、同一份文件中的去重、直接收錄（接縫留在待審）與合併建議；萃取每批回覆前短暫等待，讓步驟列看得到進度。其他文件照常上傳與切段，不萃取、不進待審，萃取的位置顯示「示意版只對範例文件抽取人、部門、專案。」，文件留在「我的上傳」。首頁的「有更新」隨上傳一起加回（沒有 `canReview` 的身分）。
 - **維持不顯示**：評測台、展示模式、圖譜實體面板的「在問答中問」（會填入自由輸入；`entry.ts` 的 `entryPoints()` 的 `askAbout`）。
 - 頁籤是 `entry.ts` 的 `CREW_ONLY_KIT_VIEWS`（順序沿用 knowledge-kit）；含問答的線上 demo（`VITE_ONLINE_DEMO`）與一般 build 的行為不變，只有 `VITE_CREW_ONLY=1` 時用預錄資料。`crew-only.spec.ts` 仍斷言整個流程沒有 `/api/*` 請求。
-- 改到的 knowledge-kit 檔案：`app/src/App.tsx`（crew-only 時以預錄回答取代 `ask()`、問答頁頁首與輸入框的說明、圖譜以 `askAbout` 判斷）、`app/src/ui/QuestionPanel.tsx`（`presetsOnly`）、`app/src/ui/HomePage.tsx`（有 `onAsk` 時 `askNote` 傳給提問框）。
+- 改到的 knowledge-kit 檔案：`app/src/App.tsx`（crew-only 時以預錄回答取代 `ask()`、問答頁頁首與輸入框的說明、圖譜以 `askAbout` 判斷；PR 2：萃取與比對的 transport、範例以外的文件不萃取）、`app/src/ui/UploadPage.tsx`（PR 2：`sample`、`extractNote`）、`app/src/ui/QuestionPanel.tsx`（`presetsOnly`）、`app/src/ui/HomePage.tsx`（有 `onAsk` 時 `askNote` 傳給提問框）。

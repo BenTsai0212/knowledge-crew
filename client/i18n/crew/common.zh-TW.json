@@ -31,6 +31,8 @@
   "directEntry": "直接體驗",
   "qaRecorded": "示意：回答是預先準備的，線上展示不呼叫模型。",
   "qaPresetsOnly": "示意版只回答上方的預設問題；正式版會用你看得到的文件回答任何問題。",
+  "sampleTry": "用範例文件試試",
+  "sampleOnly": "示意版只對範例文件抽取人、部門、專案。",
   "dueOverdueDays": "逾期 {days} 天",
   "dueToday": "今天到期",
   "dueTomorrow": "明天到期",

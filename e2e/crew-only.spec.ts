@@ -1,10 +1,11 @@
 // 只展示 AI 員工的 build（VITE_CREW_ONLY=1，#84，crew ADR 0005）：只在這個 build 執行（playwright.config.ts）。
-// 不要求邀請碼、「直接體驗」以主管進入首頁（今天的工作在首頁，#96）、左側欄是首頁、問答、圖譜、時間軸、待審（能驗收的身分）與 AI 員工
-// （#91，RFC 0001 的 2026-11-22 修訂；#207 加回問答與待審，crew ADR 0005 的 2026-11-29 修訂）、問答是預錄的回答（只答預設問題，
-// 切到看不到的身分變成拒答）、圖譜沒有「在問答中問」、身分可切換，整個流程沒有任何 /api/* 請求。
+// 不要求邀請碼、「直接體驗」以主管進入首頁（今天的工作在首頁，#96）、左側欄是首頁、問答、圖譜、時間軸、上傳、待審（能驗收的身分）與 AI 員工
+// （#91，RFC 0001 的 2026-11-22 修訂；#207 加回問答、上傳與待審，crew ADR 0005 的 2026-11-29 修訂）、問答是預錄的回答（只答預設問題，
+// 切到看不到的身分變成拒答）、範例文件的萃取是預錄的結果（從上傳走到待審再到圖譜）、圖譜沒有「在問答中問」、身分可切換，
+// 整個流程沒有任何 /api/* 請求。
 // 部署的是 assets-only（wrangler.crew-demo.jsonc），沒有 /api/*：這裡讓 /api/* 一被呼叫就失敗並記錄下來。
 import { expect, test, type Page } from "@playwright/test";
-import { blockModelDownload, chooseAccount, EVALS_PATH, gotoView, passSameName, presetQuestions, s, signInPanel, sourcePanel, switchIdentity, userCard } from "./support/app";
+import { blockModelDownload, chooseAccount, EVALS_PATH, field, gotoView, passSameName, presetQuestions, s, signInPanel, sourcePanel, switchIdentity, userCard, waitForReview } from "./support/app";
 import { access, language, readClientJson } from "./support/client";
 import { ct, crewContent, crewSections, gotoCrewSection, gotoWorksBoard, hasCrewDemo, homeToday, openCrew, reviewPanel, tourCard, tourDialog, walkTour } from "./support/crew";
 import { toFlowbackDocument } from "../app/src/crew/knowledge/flowback";
@@ -29,8 +30,8 @@ test.afterEach(() => {
 
 const directEntry = (page: Page) => signInPanel(page).getByRole("button", { name: ct.common.directEntry, exact: true });
 const navViews = (page: Page) => page.locator(":is(.primary-tabs, .mobile-tabbar, .nav-rail) [data-view]");
-// 左側欄（手機是底部分頁列）的頁籤：knowledge-kit 的首頁、問答、圖譜、時間軸、待審（只給能驗收的身分），AI 員工接在後面（#91、#207）
-const VIEWS = (canReview = true) => (canReview ? ["home", "qa", "graph", "timeline", "review", "crew"] : ["home", "qa", "graph", "timeline", "crew"]);
+// 左側欄（手機是底部分頁列）的頁籤：knowledge-kit 的首頁、問答、圖譜、時間軸、上傳、待審（只給能驗收的身分），AI 員工接在後面（#91、#207）
+const VIEWS = (canReview = true) => (canReview ? ["home", "qa", "graph", "timeline", "upload", "review", "crew"] : ["home", "qa", "graph", "timeline", "upload", "crew"]);
 // 一開始的身分（主管，能驗收）與不能驗收也不能上傳的身分（訪客）
 const startRole = access.roles.find((r) => r.canReview) ?? access.roles[0];
 const guestRole = access.roles.find((r) => !r.canReview && !r.canUpload);
@@ -39,9 +40,7 @@ async function expectViews(page: Page, canReview = true): Promise<void> {
   const views = VIEWS(canReview);
   await expect(navViews(page)).toHaveCount(views.length);
   for (const [i, view] of views.entries()) await expect(navViews(page).nth(i)).toHaveAttribute("data-view", view);
-  for (const label of [s.tabUpload, s.tabEvals]) {
-    await expect(page.getByRole("navigation", { name: s.views }).getByRole("button", { name: new RegExp(`^${label}`) })).toHaveCount(0);
-  }
+  await expect(page.getByRole("navigation", { name: s.views }).getByRole("button", { name: new RegExp(`^${s.tabEvals}`) })).toHaveCount(0);
 }
 
 // 沒有橫向捲動（不破版）
@@ -49,14 +48,14 @@ async function expectNoOverflow(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
 
-// 首頁（#207）：提問框與常見問題回來了，上方是「只回答預設問題」的一行；能驗收的身分有「等你處理」；沒有上傳，所以沒有「有更新」
+// 首頁（#207）：提問框與常見問題回來了，上方是「只回答預設問題」的一行；能驗收的身分有「等你處理」，其他身分有「有更新」（上傳，PR 2）
 async function expectHome(page: Page, canReview = true): Promise<void> {
   await expect(page.locator(".home")).toBeVisible();
   await expect(page.getByText(ct.common.qaPresetsOnly, { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: s.questionLabel })).toBeVisible();
   await expect(page.getByRole("group", { name: s.home.commonQuestions })).toBeVisible();
   await expect(page.locator(".home__waiting")).toHaveCount(canReview ? 1 : 0);
-  await expect(page.locator(".home__updates")).toHaveCount(0);
+  await expect(page.locator(".home__updates")).toHaveCount(canReview ? 0 : 1);
   await expect(page.locator(".home__documents")).toBeVisible();
 }
 
@@ -114,7 +113,7 @@ test.describe("桌機", () => {
     await expect(page.getByText(s.demoPermissions, { exact: true }).first()).toBeVisible();
   });
 
-  test("直接體驗：以主管進入首頁，今天的工作有待驗收；左側欄是首頁、圖譜、時間軸、AI 員工，沒有「更換邀請碼」", async ({ page }) => {
+  test("直接體驗：以主管進入首頁，今天的工作有待驗收；左側欄是首頁、問答、圖譜、時間軸、上傳、待審、AI 員工，沒有「更換邀請碼」", async ({ page }) => {
     await enter(page);
     await expect(homeToday(page).getByRole("button", { name: new RegExp(`^${ct.home.actionReview}`) }).first()).toBeVisible();
     // 側欄的 AI 員工有待驗收件數
@@ -154,7 +153,7 @@ test.describe("桌機", () => {
     test.skip(guest === undefined, "沒有不能審查也不能上傳的身分");
     await enter(page);
     await switchIdentity(page, guest!.id);
-    // 訪客沒有可做的事：首頁不顯示今天的工作；有提問框（預設問題），沒有「等你處理」與「有更新」，頁籤沒有待審
+    // 訪客沒有可做的事：首頁不顯示今天的工作；有提問框（預設問題）與「有更新」，沒有「等你處理」，頁籤沒有待審
     await expect(homeToday(page)).toHaveCount(0);
     await expectHome(page, false);
     await expectViews(page, false);
@@ -199,7 +198,7 @@ test.describe("桌機", () => {
   });
 
   for (const path of [EVALS_PATH, "/?mode=presentation"]) {
-    test(`網址 ${path} 不改變畫面：頁籤仍是首頁、問答、圖譜、時間軸、待審、AI 員工`, async ({ page }) => {
+    test(`網址 ${path} 不改變畫面：頁籤仍是首頁、問答、圖譜、時間軸、上傳、待審、AI 員工`, async ({ page }) => {
       await enter(page, path);
       await expect(navViews(page)).toHaveCount(VIEWS().length);
       await expect(navViews(page).last()).toHaveAttribute("data-view", "crew");
@@ -312,16 +311,100 @@ test.describe("手機", () => {
   });
 });
 
+// 上傳與待審示意（#207 PR 2）：「用範例文件試試」載入 client/crew/sample-upload.json 的範例文件，萃取與比對用預錄的結果，
+// 照常經過去重、直接收錄（接縫留在待審）與說法不同的比對；範例以外的文件不萃取。整個過程沒有 /api/* 請求（afterEach）
+type SampleFile = { document: { title: string }; entities: { key: string; names: Record<string, string> }[] };
+const sampleUpload = readClientJson<SampleFile>("crew/sample-upload.json");
+const sampleName = (key: string) => sampleUpload.entities.find((e) => e.key === key)!.names[language];
+
+async function graphLabels(page: Page): Promise<string[]> {
+  await gotoView(page, "graph");
+  let labels: string[] = [];
+  await expect(async () => {
+    labels = await page.evaluate(() => {
+      const cy = document.querySelector<HTMLElement & { _cyreg?: { cy?: Cy } }>(".graph-page .graph-canvas")?._cyreg?.cy;
+      return cy === undefined ? [] : cy.nodes().map((n) => String(n.data("label")));
+    });
+    expect(labels.length).toBeGreaterThan(0);
+  }).toPass();
+  return labels;
+}
+
+// 上傳頁：貼上的文字或範例文件 → 預覽 → 送出；回傳確認視窗
+async function submitUpload(page: Page) {
+  await page.getByRole("button", { name: s.uploadPreview }).click();
+  const dialog = page.getByRole("dialog", { name: s.uploadConfirmTitle });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: s.uploadSubmit, exact: true }).click();
+  await expect(dialog.getByText(s.uploadDone)).toBeVisible();
+  return dialog;
+}
+
+test.describe("上傳與待審示意（#207 PR 2）", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("範例文件從上傳走到待審再到圖譜：步驟列是真實數字，接縫留在待審，核准後出現在圖譜", async ({ page }) => {
+    await enter(page);
+    // 上傳前：圖譜沒有範例文件裡新的人
+    expect(await graphLabels(page)).not.toContain(sampleName("chen"));
+
+    await gotoView(page, "upload");
+    await page.getByRole("button", { name: ct.common.sampleTry, exact: true }).click();
+    await expect(page.locator(".upload textarea")).not.toHaveValue("");
+    await expect(field(page, s.uploadDocTitle, "input")).toHaveValue(sampleUpload.document.title);
+    const dialog = await submitUpload(page);
+    // 萃取：每批一格，依序完成；送審的筆數是真實的
+    await expect(dialog.locator(".extraction-batches > li").first()).toBeVisible();
+    await expect(dialog.locator(".extraction-batches > li:not(.is-done)")).toHaveCount(0);
+    await expect(dialog.getByText(ct.common.sampleOnly, { exact: true })).toHaveCount(0);
+    await dialog.getByRole("button", { name: s.uploadAnother }).click();
+    await expect(dialog).toBeHidden();
+
+    // 待審：兩位林志明是接縫（AI 在問你），其他直接收錄；說法不同照常列出
+    await waitForReview(page, sampleName("lin"));
+    const card = page.locator("section.review-doc").filter({ hasText: sampleUpload.document.title });
+    const lin = card.locator(".review-seams .ask-card").filter({ has: page.locator(".ask-card__item strong", { hasText: sampleName("lin") }) });
+    await expect(lin).toHaveCount(1);
+    await expect(card.locator(".review-auto")).toBeVisible();
+    // 選第一個候選：接縫消失，只寫瀏覽器內的資料庫
+    await lin.locator(".refusal-ask__options button").first().click();
+    await expect(lin).toHaveCount(0);
+
+    // 圖譜：直接收錄的新的人出現
+    expect(await graphLabels(page)).toContain(sampleName("chen"));
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+
+  test("範例以外的文件照常上傳與切段，萃取的位置顯示「只對範例文件」，不進待審", async ({ page }) => {
+    await enter(page);
+    await gotoView(page, "upload");
+    await page.locator(".upload textarea").fill("E2E 的其他文件（虛構）：這份文件不是範例，只用來確認示意版不萃取。");
+    await field(page, s.uploadDocTitle, "input").fill("E2E 其他文件");
+    const dialog = await submitUpload(page);
+    await expect(dialog.getByText(ct.common.sampleOnly, { exact: true })).toBeVisible();
+    await expect(dialog.locator(".extraction-batches")).toHaveCount(0);
+    await dialog.getByRole("button", { name: s.uploadAnother }).click();
+    await gotoView(page, "review");
+    await expect(page.locator(".review-page h1")).toBeVisible();
+    await expect(page.locator("section.review-doc").filter({ hasText: "E2E 其他文件" })).toHaveCount(0);
+  });
+});
+
 test.describe("手機 390：首頁、圖譜、時間軸（#91）", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("底部分頁列是首頁、問答、圖譜、AI 員工與「更多」（時間軸、待審）；三個頁都能開，圖譜沒有「在問答中問」，不破版", async ({ page }) => {
+  test("底部分頁列是首頁、問答、圖譜、AI 員工與「更多」（時間軸、上傳、待審）；三個頁都能開，圖譜沒有「在問答中問」，不破版", async ({ page }) => {
     await enter(page);
-    // 6 個頁籤超過手機的 5 個（app/src/ui/layout.ts 的 CREW_PHONE_PRIORITY）：時間軸與待審收進「更多」（#207）
+    // 7 個頁籤超過手機的 5 個（app/src/ui/layout.ts 的 CREW_PHONE_PRIORITY）：時間軸、上傳與待審收進「更多」（#207）
     const tabbar = page.locator(".mobile-tabbar [data-view]");
     await expect(tabbar).toHaveCount(5);
     for (const [i, view] of ["home", "qa", "graph", "crew", "more"].entries()) await expect(tabbar.nth(i)).toHaveAttribute("data-view", view);
-    await expect(page.getByRole("navigation", { name: s.views }).getByRole("button", { name: new RegExp(`^${s.tabUpload}`) })).toHaveCount(0);
+    await page.locator('.mobile-tabbar [data-view="more"]').click();
+    const more = page.locator("dialog.more-sheet .more-list button");
+    await expect(more).toHaveCount(3);
+    expect(await more.evaluateAll((bs) => bs.map((b) => b.getAttribute("data-view")))).toEqual(["timeline", "upload", "review"]);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog.more-sheet")).toBeHidden();
 
     await gotoView(page, "home");
     await expectHome(page);

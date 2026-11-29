@@ -31,6 +31,8 @@
   "directEntry": "Try it now",
   "qaRecorded": "Demo: answers are prepared in advance; the online demo does not call a model.",
   "qaPresetsOnly": "This demo answers only the preset questions above; the full version answers any question from the documents you can see.",
+  "sampleTry": "Try a sample document",
+  "sampleOnly": "This demo extracts people, departments, and projects only from the sample document.",
   "dueOverdueDays": "{days, plural, one {# day} other {# days}} overdue",
   "dueToday": "Due today",
   "dueTomorrow": "Due tomorrow",

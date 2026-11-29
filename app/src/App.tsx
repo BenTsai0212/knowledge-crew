@@ -86,7 +86,7 @@ import { RecentChangesBell } from "./crew/ui/RecentChanges";
 import type { CrewTarget } from "./crew/ui/sections";
 import { SourceOrigin } from "./crew/ui/SourceOrigin";
 import { CrewTour, CrewTourCard, useCrewTour } from "./crew/ui/Tour";
-import { CREW_ONLY_ACCESS_CODE, crewDefaultView, crewDirectEntryLabel, crewOnlyMode, crewRecordedNotes, crewSeed, crewStartIdentity, entryPoints, focusWhenShown, hasCrewDemo, withCrew } from "./crew/ui/entry";
+import { CREW_ONLY_ACCESS_CODE, crewDefaultView, crewDirectEntryLabel, crewOnlyMode, crewRecordedNotes, crewSeed, crewStartIdentity, crewUploadDemo, entryPoints, focusWhenShown, hasCrewDemo, withCrew } from "./crew/ui/entry";
 import { endedExtractions, seenUploads, showsUploadDot } from "./ui/my-uploads";
 import { PresentationBar, type IdentityBump } from "./ui/PresentationBar";
 import { PageHeader } from "./ui/PageHeader";
@@ -225,6 +225,8 @@ export function App() {
   const canUpload = (access.roles.find((r) => r.id === identity)?.canUpload ?? false) && views(canReview).includes("upload");
   // 首頁與圖譜上切到問答、待審、上傳的入口：目標頁籤看不到時不顯示（crew-only，#91）
   const entries = entryPoints(views(canReview), crewOnlyMode);
+  // crew-only 的上傳示意版（#207）：範例文件與預錄的萃取；其他 build 是 null
+  const uploadDemo = crewUploadDemo(language, client.upload.passageMaxChars);
   // knowledge-crew 的今天的工作（#96）：首頁與側欄「AI 員工」的待驗收件數共用一次讀取；切換頁籤與 crew 寫入後重新讀取
   const [crewVersion, setCrewVersion] = useState(0);
   const crewToday = useCrewToday(db, identity, language, views(canReview).includes("crew"), `${view}/${crewVersion}`);
@@ -593,7 +595,7 @@ export function App() {
       return;
     }
     const final = await extractionRunner.current.run(documentId, () =>
-      runExtraction({ db, transport: apiTransport({ accessCode }), config: clientConfig }, state, save),
+      runExtraction({ db, transport: uploadDemo?.transport ?? apiTransport({ accessCode }), config: clientConfig }, state, save),
     );
     // 與問答相同：清除被拒的碼，回到輸入畫面
     if (final?.batches.some((b) => b.error === "invalid_access_code")) rejectAccessCode();
@@ -627,7 +629,7 @@ export function App() {
         save(failed);
         return failed;
       }
-      return runConflicts({ db, transport: apiTransport({ accessCode }), config: clientConfig }, planned, save);
+      return runConflicts({ db, transport: uploadDemo?.transport ?? apiTransport({ accessCode }), config: clientConfig }, planned, save);
     });
     if (final?.error === "invalid_access_code") rejectAccessCode();
   }
@@ -975,6 +977,8 @@ export function App() {
               language={language}
               onUploaded={(upload) => {
                 setUploaded((ids) => new Set(ids).add(upload.documentId));
+                // crew-only（#207）：範例以外的文件照常上傳與切段，不萃取、不進待審
+                if (uploadDemo !== null && !uploadDemo.extracts(upload.passages.map((p) => p.content))) return;
                 const state = planExtraction(clientConfig, { ...upload, uploader: identity });
                 const job = { title: upload.title, date: upload.date, state };
                 // detect() 在萃取結束後從 ref 讀取，先寫入，不等下一次 render
@@ -1006,6 +1010,8 @@ export function App() {
               canSwitchIdentity={canSwitchIdentity(signIn)}
               focus={uploadFocus}
               onFocused={() => setUploadFocus(null)}
+              sample={uploadDemo?.sample}
+              extractNote={uploadDemo?.sampleOnly}
             />
           ) : (
             <TimelinePage

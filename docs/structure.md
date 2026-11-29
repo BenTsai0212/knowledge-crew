@@ -235,7 +235,7 @@
 
 ### `app/src/crew/`
 
-knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew 的功能只放這裡。介面文字只經 `i18n.ts` 讀 `client/i18n/crew/`；knowledge-kit 檔案的接入點只限 ADR 0004 的清單（`App.tsx`、`ui/online-demo.ts`、`ui/Sidebar.tsx`、`ui/layout.ts`、`vitest.config.ts`、本文件，以及 ADR 0004 修訂加入的 `e2e/mobile.spec.ts`、`e2e/mobile-pages.spec.ts`、`e2e/tablet.spec.ts`，與 crew ADR 0005 加入的 `ui/SignInPanel.tsx`、`ui/sign-in.ts`，以及 ADR 0004 的 2026-11-22 修訂加入的原文元件 `ui/SourcePanel.tsx`、`ui/SourceSheet.tsx`，與 #96 加入的 `ui/HomePage.tsx`、`ui/app.css`（`.crew-tab-count`），與 #207 加入的 `ui/QuestionPanel.tsx`（`presetsOnly`），與 #122 加入的 `ui/access-code.test.ts`（`localStorage` 的例外加上 `crew/ui/tour-steps.ts`））。
+knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew 的功能只放這裡。介面文字只經 `i18n.ts` 讀 `client/i18n/crew/`；knowledge-kit 檔案的接入點只限 ADR 0004 的清單（`App.tsx`、`ui/online-demo.ts`、`ui/Sidebar.tsx`、`ui/layout.ts`、`vitest.config.ts`、本文件，以及 ADR 0004 修訂加入的 `e2e/mobile.spec.ts`、`e2e/mobile-pages.spec.ts`、`e2e/tablet.spec.ts`，與 crew ADR 0005 加入的 `ui/SignInPanel.tsx`、`ui/sign-in.ts`，以及 ADR 0004 的 2026-11-22 修訂加入的原文元件 `ui/SourcePanel.tsx`、`ui/SourceSheet.tsx`，與 #96 加入的 `ui/HomePage.tsx`、`ui/app.css`（`.crew-tab-count`），與 #207 加入的 `ui/QuestionPanel.tsx`（`presetsOnly`）、`ui/UploadPage.tsx`（`sample`、`extractNote`），與 #122 加入的 `ui/access-code.test.ts`（`localStorage` 的例外加上 `crew/ui/tour-steps.ts`））。
 
 - `db/constraints.test.ts`：crew migration 的 CHECK 與 UNIQUE
 - `db/migrate.ts`：crew 的 migration 清單（版本加 `crew/` 前綴，由 `openDatabase()` 的 `migrations` 選項套用；測試在 `migrate.test.ts`）
@@ -320,6 +320,7 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/TrustView.css`：審查方式（原本的「信任」畫面）的總覽報表（手機時每列一張卡片）、每列與時間軸（事件、圓點與日期、層級帶三列共用欄數；三種結果以符號與文字區分）
 - `ui/TrustView.tsx`：審查方式（時間軸，設計規格 v3 第 6.4 節）：`useTrust()`（讀取與寫入）、`TrustRowCard`（每個「員工 × 工作類型」一列：時間軸、建議的經過、抽查與補記錯誤的次數）；#191 起放在「員工」子頁的員工卡內；#205 起說明、圖例、按鈕與依據改在員工卡（`EmployeesView.tsx`）
 - `ui/WorksView.tsx`：「工作」子頁（#191）：「清單｜看板」切換（`ui-seg`、`aria-pressed`；清單時在清單卡的標題列，看板時在篩選列，切換後焦點留在按下的按鈕，#202）；清單是 `ReviewView.tsx`、看板是 `OverviewView.tsx`，點看板的工作切回清單並選取那件
+- `upload/recorded.ts`：上傳的示意版（crew-only，#207 PR 2，crew ADR 0005 的 2026-11-29 修訂）：`isSample()`（與上傳頁相同的切段）、`recordedTransport()`（取代 `apiTransport()`，回覆預錄的萃取與比對，照常經過驗證、去重與直接收錄；測試在 `recorded.test.ts` 與 `app/tests/crew/sample-upload.test.ts`）
 - `work/body.ts`：交件全文的結構與「要看的重點」標記：`parseWorkBody()`、`toPlainText()`（格式見 `docs/crew/work-body-format.md`；測試在 `body.test.ts`）
 - `work/due.ts`：交辦的到期狀態（#133）：`dueStatus()`（逾期／3 天內到期／還早／沒有到期日）、`relativeDue()`（相對期限：逾期 N 天／今天／明天／N 天後，#193）、`shownRelativeDue()`（已通過的不顯示）、`crewToday()`（demo 的 `today` 固定，沒有時用目前的日期；測試在 `due.test.ts`）
 - `work/status.ts`：工作狀態與需注意的標記（#134）：`workStatus()`（待交件／等驗收／修正中／已完成）、`stayDays()`、`attentionFlags()`（逾期、3 天內到期、停滯：停留超過 3 天）；測試在 `status.test.ts`
@@ -356,6 +357,7 @@ Cloudflare Worker（TypeScript）：`GET /api/health`、`POST /api/ask`；其他
 - `*.json`：客戶設定
 - `crew/demo.json`：crew 的虛構資料（沒有這個檔的客戶不顯示 crew 頁籤）
 - `crew/recorded-answers.json`：crew-only 問答示意版的預錄回答（#207）：每個預設問題一筆，`question` 是 `scenarios.json` 的問題 id，`passages` 是引用的段落 id，`text` 是各語言的回答（`[n]` 引用第 n 段、每一句都有引用），或 `refusal: true`（拒答）
+- `crew/sample-upload.json`：crew-only 上傳示意版的範例文件與預錄的萃取（#207 PR 2）：`document`（標題、語言、日期與內容，虛構）、`entities`（`key`、類型、各語言名稱、`quotes`：出處段落中逐字出現的文字）、`relations`（類型、`from`／`to` 是實體的 `key`、`quotes`）、`conflicts`（新段落的 `quote`、既有段落的 id 與 `existingQuote`、說明、假設與證據）；可選的 `unsure` 同模型的輸出
 - `crew/settings.json`：crew 的設定：展示公司的時區 `timeZone`（IANA 名稱，例如 `Asia/Taipei`；時間戳一律以此顯示，見 `app/src/crew/time.ts`，#153）
 - `data/`：虛構資料集
 - `evals/questions.json`：評測題庫（見 `docs/evals.md`）

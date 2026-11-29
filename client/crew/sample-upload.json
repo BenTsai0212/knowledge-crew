@@ -1,0 +1,34 @@
+{
+  "document": {
+    "title": "長堤專案第二階段啟動通知",
+    "language": "zh-TW",
+    "date": "2026-06-01",
+    "text": "長堤專案第二階段啟動通知\n\n長堤專案自 6 月起進入第二階段，繼續由營運部經理張雅婷負責，目標是在 9 月底前完成倉儲管理系統的汰換。\n\n營運部新進同仁陳柏翰加入營運部，主導長堤專案第二階段的現場導入與庫存資料轉移。\n\n黃建宏繼續參與長堤專案，負責條碼掃描流程的上線與倉儲同仁的教育訓練。\n\n林志明協助長堤專案的系統介接，介接規格會另行通知相關同仁。\n\n截至本通知發布時，長堤專案已完成約 75%，系統導入費用仍在原預算內。"
+  },
+  "entities": [
+    { "key": "longpier", "type": "project", "names": { "zh-TW": "長堤專案", "en": "Project Longpier" }, "quotes": ["長堤專案"] },
+    { "key": "ops", "type": "team", "names": { "zh-TW": "營運部", "en": "Operations" }, "quotes": ["營運部"] },
+    { "key": "zhang", "type": "person", "names": { "zh-TW": "張雅婷", "en": "Yating Chang" }, "quotes": ["張雅婷"] },
+    { "key": "chen", "type": "person", "names": { "zh-TW": "陳柏翰", "en": "Bohan Chen" }, "quotes": ["陳柏翰"] },
+    { "key": "huang", "type": "person", "names": { "zh-TW": "黃建宏", "en": "Jianhong Huang" }, "quotes": ["黃建宏"] },
+    { "key": "lin", "type": "person", "names": { "zh-TW": "林志明", "en": "Zhiming Lin" }, "quotes": ["林志明"] }
+  ],
+  "relations": [
+    { "type": "member-of", "from": "zhang", "to": "ops", "quotes": ["營運部經理張雅婷"] },
+    { "type": "leads", "from": "zhang", "to": "ops", "quotes": ["營運部經理張雅婷"] },
+    { "type": "member-of", "from": "chen", "to": "ops", "quotes": ["陳柏翰加入營運部"] },
+    { "type": "leads", "from": "chen", "to": "longpier", "quotes": ["主導長堤專案第二階段的現場導入"], "unsure": "relation_wording" },
+    { "type": "works-on", "from": "huang", "to": "longpier", "quotes": ["黃建宏繼續參與長堤專案"] },
+    { "type": "works-on", "from": "lin", "to": "longpier", "quotes": ["林志明協助長堤專案"] }
+  ],
+  "conflicts": [
+    {
+      "quote": "長堤專案已完成約 75%",
+      "existing": "longpier-progress-zh-01",
+      "existingQuote": "目前完成約 60%",
+      "summary": "長堤專案的完成度：約 60% → 約 75%",
+      "hypotheses": ["我想是後來有進展", "我想兩份的算法不同"],
+      "evidence": { "text": "截至本通知發布時", "supports": 1 }
+    }
+  ]
+}
