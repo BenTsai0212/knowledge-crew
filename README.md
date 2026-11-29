@@ -14,7 +14,7 @@ AI 員工的工作成果驗收通過後會回流到知識庫與圖譜。
 
 - **建立在 knowledge-kit 之上**：本 repo 以 [knowledge-kit](https://github.com/BenTsai0212/knowledge-kit) 為上游，連同 git 歷史匯入，保留它的全部功能與 CI，之後持續同步（[ADR 0002](docs/crew/adr/0002-knowledge-kit-upstream.md)）。
 - **與 CrewAI 框架無關**：名稱中的 crew 指「帶領一群 AI 員工」，本 repo 不使用、也不衍生自 CrewAI。
-- **線上 demo**：只展示 AI 員工（虛構資料，不呼叫模型、不需要邀請碼）；網址：<https://knowledge-crew-demo.bentsai0212.workers.dev>，部署方式見 [docs/deploy.md](docs/deploy.md#只展示-ai-員工的線上-demo)「只展示 AI 員工的線上 demo」。
+- **線上 demo**：AI 員工，加上問答的示意版（預設問題的回答是預先準備的）與待審（虛構資料，不呼叫模型、不需要邀請碼）；網址：<https://knowledge-crew-demo.bentsai0212.workers.dev>，部署方式見 [docs/deploy.md](docs/deploy.md#只展示-ai-員工的線上-demo)「只展示 AI 員工的線上 demo」。
 - 專案章程與決策紀錄：[docs/crew/rfcs/](docs/crew/rfcs/)、[docs/crew/adr/](docs/crew/adr/README.md)。knowledge-kit 的 [docs/rfcs/](docs/rfcs/)、[docs/adr/](docs/adr/README.md) 同樣有效，除非 knowledge-crew 的 ADR 另有決定。
 
 ## AI 員工
@@ -65,7 +65,7 @@ AI 員工（虛構的 Rowan、Sorrel、Linden、Juniper）各負責一種工作�
 - **一次「做錯了」就改回逐項看**：出過錯的工作寧可多看幾次。退回原因分三種，只有「做錯了」影響信任，「我想要不一樣的做法」這類偏好不算錯（[RFC 0001](docs/crew/rfcs/0001-project-charter.md)「必要功能」、設計規格第 6.2、6.4 節）。
 - **放手之後仍有退路**：看重點期間的抽查列為必要功能，不能關掉；通過後才發現的錯也算進信任。信任建議錯了是最嚴重的後果，所以放手要有持續的檢驗（[RFC 0001](docs/crew/rfcs/0001-project-charter.md)「必要功能」、[ADR 0008](docs/crew/adr/0008-letting-go.md)、[專家檢視](docs/crew/research/expert-review.md)）。
 - **建立在 knowledge-kit 之上**：知識庫、問答、圖譜與 CI 直接沿用，以 merge commit 持續同步上游；AI 員工的程式放在自己的目錄，減少同步時的衝突（[ADR 0002](docs/crew/adr/0002-knowledge-kit-upstream.md)）。
-- **線上 demo 不呼叫模型**：AI 員工全部在瀏覽器內以虛構資料執行，不需要 Worker、secret 與邀請碼，任何人都能直接體驗（[ADR 0005](docs/crew/adr/0005-crew-only-demo.md)）。
+- **線上 demo 不呼叫模型**：AI 員工全部在瀏覽器內以虛構資料執行，不需要 Worker、secret 與邀請碼，任何人都能直接體驗；問答是示意版，預設問題的回答預先準備、仍依身分檢查看得到的段落（[ADR 0005](docs/crew/adr/0005-crew-only-demo.md)）。
 
 品質怎麼把關：
 

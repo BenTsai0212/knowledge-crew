@@ -16,14 +16,18 @@ export const hasCrewDemo: boolean = DEMO_RAW !== null;
  */
 export const crewOnlyMode: boolean = crewOnly && hasCrewDemo;
 
-/** crew-only 時留下的 knowledge-kit 頁籤（RFC 0001 的 2026-11-22 修訂，#91）：不呼叫模型的首頁、圖譜、時間軸。 */
-export const CREW_ONLY_KIT_VIEWS: readonly View[] = ["home", "graph", "timeline"];
+/**
+ * crew-only 時留下的 knowledge-kit 頁籤（RFC 0001 的 2026-11-22 修訂，#91）：不呼叫模型的首頁、圖譜、時間軸；
+ * #207（crew ADR 0005 的 2026-11-29 修訂）加回問答（回答是預錄的，crew/qa/recorded.ts）與待審（只寫瀏覽器內的資料庫）。
+ * 上傳的萃取會呼叫 /api/*，等範例文件的示意版（#207 PR 2）再加回。
+ */
+export const CREW_ONLY_KIT_VIEWS: readonly View[] = ["home", "qa", "graph", "timeline", "review"];
 
 /**
  * 在 knowledge-kit 的頁籤（visibleViews() 的結果）之後接上 crew。沒有 demo.json 或展示模式時不加；
  * 身分不影響（內容由 RLS 決定），線上 demo 照常顯示（#34 的 `## 決定` 2）。
- * crew-only（#84 的 `## 決定` 3，#91 調整）：knowledge-kit 的頁籤只留首頁、圖譜、時間軸（順序沿用 knowledge-kit），AI 員工接在後面；
- * 問答、上傳、待審、評測台不顯示。
+ * crew-only（#84 的 `## 決定` 3，#91、#207 調整）：knowledge-kit 的頁籤只留 CREW_ONLY_KIT_VIEWS（順序沿用 knowledge-kit），AI 員工接在後面；
+ * 上傳與評測台不顯示。
  */
 export function withCrew(views: readonly View[], hasDemo: boolean, presentation: boolean, only = false): View[] {
   if (hasDemo && only) return [...views.filter((v) => CREW_ONLY_KIT_VIEWS.includes(v)), "crew"];
@@ -32,22 +36,25 @@ export function withCrew(views: readonly View[], hasDemo: boolean, presentation:
 
 /**
  * 首頁與圖譜上會切到其他頁籤的入口（#91）：目標頁籤不在 views 中時不顯示。一般 build 與含問答的線上 demo 的頁籤都有問答與上傳，
- * 待審只給 canReview 的身分（visibleViews()），所以行為不變；crew-only 時沒有問答（提問框、預設問題、「再問一次」、圖譜的「在問答中問」）、
- * 上傳（「有更新」）與待審（「等你處理」）的入口，提問框換成 noAskNote 的一行說明。
+ * 待審只給 canReview 的身分（visibleViews()），所以行為不變。crew-only（only）時沒有上傳（「有更新」）的入口；
+ * 問答只回答預設問題（#207），所以圖譜的「在問答中問」（askAbout，填入自由輸入）仍不顯示。
  */
 export interface EntryPoints {
   ask: boolean;
+  askAbout: boolean;
   review: boolean;
   upload: boolean;
 }
 
-export function entryPoints(views: readonly View[]): EntryPoints {
-  return { ask: views.includes("qa"), review: views.includes("review"), upload: views.includes("upload") };
+export function entryPoints(views: readonly View[], only = false): EntryPoints {
+  const ask = views.includes("qa");
+  return { ask, askAbout: ask && !only, review: views.includes("review"), upload: views.includes("upload") };
 }
 
-/** 沒有問答時首頁提問框位置的一行說明（crew-only）；客戶沒有 crew 的翻譯檔時是空字串。 */
-export function crewNoAskNote(language: LanguageCode): string {
-  return CREW_TRANSLATIONS.common?.[language]?.noAsk ?? "";
+/** crew-only 的問答示意版（#207）：問答頁頁首的說明與輸入框上方的一行；客戶沒有 crew 的翻譯檔時是空字串。 */
+export function crewRecordedNotes(language: LanguageCode): { header: string; presetsOnly: string } {
+  const common = CREW_TRANSLATIONS.common?.[language];
+  return { header: common?.qaRecorded ?? "", presetsOnly: common?.qaPresetsOnly ?? "" };
 }
 
 /** 登入後的預設頁：crew-only 時是首頁（今天的工作在首頁，#96），其他情況沿用 knowledge-kit 的預設頁。 */
@@ -64,7 +71,7 @@ export function crewStartIdentity(access: Pick<AccessFile, "roles">, only: boole
 
 /**
  * crew-only 時登入用的固定值：App 以「邀請碼不是 null」代表已登入，沿用既有的登入、身分切換流程。
- * 不是 secret，也不會送出：crew-only 的頁面（首頁、圖譜、時間軸、AI 員工）都沒有會呼叫 /api/* 的入口。
+ * 不是 secret，也不會送出：crew-only 的頁面都沒有會呼叫 /api/* 的入口（問答是預錄的回答，#207）。
  */
 export const CREW_ONLY_ACCESS_CODE = "crew-only";
 
