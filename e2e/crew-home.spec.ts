@@ -69,7 +69,7 @@ test.describe("桌機 1280", () => {
     expect(await gotoView(page, "home")).toBe(true);
     await group(page, ct.home.groupDecide).getByRole("button").first().click();
     await expect(crewSections(page).getByRole("button", { name: ct.common.sectionEmployees, exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(page.locator(".crew-trust__row").first()).toBeVisible();
+    await expect(page.locator(".crew-employees__work").first()).toBeVisible();
     // 從導覽切到 AI 員工時是「工作」（#191；#134 時是「總覽」，#100 時是「工作與驗收」，子導覽沒有「今天」）
     expect(await gotoView(page, "home")).toBe(true);
     expect(await gotoView(page, "crew")).toBe(true);

@@ -15,6 +15,7 @@ import {
   sourceOf,
   sourcesOf,
   trustRow,
+  currentWay,
   workTypeName,
   gotoRecordsStats,
   reviewPanel,
@@ -112,8 +113,9 @@ test.describe("冒煙（主管，桌機）", () => {
   test("員工的審查方式（#191：原本的「信任」）：每個員工 × 工作類型的圓點與目前層級", async ({ page }) => {
     await gotoCrewSection(page, ct.common.sectionEmployees);
     const row = trustRow(page, "linden", "knowledge");
-    await expect(row.locator(".crew-level-badge")).toHaveText(crewFill(ct.trust.levelBadge, { level: ct.trust.levelLight }));
-    await expect(row.getByRole("listitem").first()).toBeVisible();
+    await expect(currentWay(row)).toHaveText(ct.trust.levelLight);
+    // #205：圓點整排是一張圖（時間軸的清單拿掉）
+    await expect(row.locator(".crew-dots .crew-dot")).toHaveCount(10);
     await expectAiMarks(page);
   });
 

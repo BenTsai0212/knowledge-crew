@@ -52,7 +52,7 @@ test.describe("手機 390", () => {
     // 員工的數字（#191）＝「同意改看重點」的按鈕數＋等確認的守則數
     const employees = sectionButton(page, ct.common.sectionEmployees);
     await gotoCrewSection(page, ct.common.sectionEmployees);
-    await expect(page.locator(".crew-trust__row").first()).toBeVisible();
+    await expect(page.locator(".crew-employees__work").first()).toBeVisible();
     const suggestions = await page.getByRole("button", { name: ct.trust.agreeRelax, exact: true }).count();
     const pending = await page.getByRole("button", { name: ct.employees.guidelineConfirm, exact: true }).count();
     if (suggestions + pending === 0) await expect(countOf(employees)).toHaveCount(0);

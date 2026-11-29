@@ -120,11 +120,10 @@ describe("crewStrings", () => {
 });
 
 // #153 附錄 A：新增的字串照 Issue 原文（中英文都要有）；reportOpenLedger 已沒有使用而刪除；#186 換用詞（工作帳本 → 紀錄）；
-// overview.projectGuidelines 隨看板的專案卡拿掉（#202，取代 #153 第 7 點）
+// overview.projectGuidelines 隨看板的專案卡拿掉（#202，取代 #153 第 7 點）；trust.historyLabel 隨「建議的經過」拿掉（#205）
 describe("可近用性的字串（#153 附錄 A）", () => {
   const APPENDIX_A: [CrewScreen, string, string, string][] = [
     ["review", "confirmReturnHint", "先選一個退回原因。", "Choose a reason first."],
-    ["trust", "historyLabel", "{employee} 的「{workType}」：建議的經過", "{employee} · “{workType}”: how the suggestion went"],
     ["employees", "guidelinesLabel", "{employee} 的守則", "{employee}’s guidelines"],
   ];
 
@@ -136,9 +135,9 @@ describe("可近用性的字串（#153 附錄 A）", () => {
   });
 
   // #210：統計表拿掉「（在紀錄查看）」，數字本身是連結
-  it("reportOpenLedger、reportOpenLedgerHidden 已刪除", () => {
+  it("reportOpenLedger、reportOpenLedgerHidden、historyLabel 已刪除", () => {
     for (const language of ["zh-TW", "en"]) {
-      for (const key of ["reportOpenLedger", "reportOpenLedgerHidden"]) expect(Object.keys(crewStrings("trust", language))).not.toContain(key);
+      for (const key of ["reportOpenLedger", "reportOpenLedgerHidden", "historyLabel"]) expect(Object.keys(crewStrings("trust", language))).not.toContain(key);
     }
   });
 });

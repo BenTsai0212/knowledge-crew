@@ -123,8 +123,6 @@ describe("trustReport／firstPassPercent（純函式）", () => {
     lastResetSpot: false,
     nextSpot: false,
     suggestion: null,
-    timeline: { cells: [], empty: 0, events: [] },
-    note: null,
     spotChecks,
     misses,
   });

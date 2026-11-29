@@ -2,7 +2,7 @@
 // 每個 test 重新開頁，資料庫在瀏覽器記憶體中從 migration 與虛構資料重建。只在有 crew/demo.json 的客戶執行；/api/ask 是假的回應（openApp）。
 import { expect, test, type Page } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
-import { assignSimulateReturn, crewFill, ct, employeeCard, firstReplyBody, gotoCrewSection, hasCrewDemo, openCrew, returnedText, trustRow } from "./support/crew";
+import { assignSimulateReturn, crewFill, ct, currentWay, employeeCard, firstReplyBody, gotoCrewSection, hasCrewDemo, openCrew, returnedText, trustRow } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -25,10 +25,12 @@ const firstMarkedText = (body: string) =>
     .replace(/\u3014\/?\d+\u3015/g, "")
     .trim();
 
-// 層級徽章（#75：時間軸的層級帶也有「逐項看／看重點」，所以只看徽章；#186 起徽章只寫「全部看」「只看標記處」，以 .crew-level-badge 指定）
+// 審查方式（#205：員工卡的兩格，目前的一格填色；取代原本的層級徽章）
 async function expectLevel(page: Page, employee: string, workType: string, expected: string): Promise<void> {
-  await expect(trustRow(page, employee, workType).locator(".crew-level-badge")).toHaveText(crewFill(ct.trust.levelBadge, { level: expected }));
+  await expect(currentWay(trustRow(page, employee, workType))).toHaveText(expected);
 }
+// 最近 10 次的最後一個圓點（#205：時間軸拿掉，員工卡的圓點整排是一張圖，每格以 data-dot 區分）
+const lastDot = (page: Page, employee: string, workType: string) => trustRow(page, employee, workType).locator(".crew-dots .crew-dot").last();
 
 test("交辦 → 模擬交件 → 退回（做錯了）→ 員工頁的審查方式改回全部看 → 紀錄記下四筆", async ({ page }) => {
   // 開始前：Linden 的「知識庫整理」是看重點，有「收回」
@@ -63,12 +65,7 @@ test("交辦 → 模擬交件 → 退回（做錯了）→ 員工頁的審查方
 
   // 5：最後一個圓點是做錯了，層級改回逐項看，「收回」消失
   await gotoCrewSection(page, ct.common.sectionEmployees);
-  const row = trustRow(page, "linden", "knowledge");
-  // 圓點的清單（卡片內還有「建議的經過」的清單，#125）
-  await expect(row.locator(".crew-trust__dots").getByRole("listitem").last()).toHaveAttribute(
-    "aria-label",
-    crewFill(ct.trust.dotCell, { result: ct.trust.dotWrong, date: ct.trust.today }),
-  );
+  await expect(lastDot(page, "linden", "knowledge")).toHaveAttribute("data-dot", "wrong");
   await expectLevel(page, "linden", "knowledge", ct.trust.levelItem);
   // #205：一句目前狀態是「今天 做錯了，自動改回全部看」（這件不是抽查）；按鈕在它旁邊
   await expect(employeeCard(page, "linden").locator(".crew-employees__sentence")).toHaveText(crewFill(ct.employees.statusReset, { date: ct.trust.today }));
@@ -97,10 +94,7 @@ test("交辦 → 模擬交件 → 退回（做錯了）→ 員工頁的審查方
 test("對照：退回選「我想要不一樣的做法」時，Linden 的「知識庫整理」維持看重點", async ({ page }) => {
   await assignSimulateReturn(page, { title: TITLE, employee: "linden", workType: "knowledge", reason: ct.review.reasonDifferentApproach });
   await gotoCrewSection(page, ct.common.sectionEmployees);
-  await expect(trustRow(page, "linden", "knowledge").locator(".crew-trust__dots").getByRole("listitem").last()).toHaveAttribute(
-    "aria-label",
-    crewFill(ct.trust.dotCell, { result: ct.trust.dotNeutral, date: ct.trust.today }),
-  );
+  await expect(lastDot(page, "linden", "knowledge")).toHaveAttribute("data-dot", "neutral");
   await expectLevel(page, "linden", "knowledge", ct.trust.levelLight);
   await expect(employeeCard(page, "linden").getByRole("button", { name: ct.trust.revoke, exact: true })).toBeVisible();
 });

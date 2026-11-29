@@ -235,7 +235,7 @@
 
 ### `app/src/crew/`
 
-knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew 的功能只放這裡。介面文字只經 `i18n.ts` 讀 `client/i18n/crew/`；knowledge-kit 檔案的接入點只限 ADR 0004 的清單（`App.tsx`、`ui/online-demo.ts`、`ui/Sidebar.tsx`、`ui/layout.ts`、`vitest.config.ts`、本文件，以及 ADR 0004 修訂加入的 `e2e/mobile.spec.ts`、`e2e/mobile-pages.spec.ts`、`e2e/tablet.spec.ts`，與 crew ADR 0005 加入的 `ui/SignInPanel.tsx`、`ui/sign-in.ts`，以及 ADR 0004 的 2026-11-22 修訂加入的原文元件 `ui/SourcePanel.tsx`、`ui/SourceSheet.tsx`，與 #96 加入的 `ui/HomePage.tsx`、`ui/app.css`（`.crew-tab-count`），與 #122 加入的 `ui/access-code.test.ts`（`localStorage` 的例外加上 `crew/ui/tour-steps.ts`））。
+knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew 的功能只放這裡。介面文字只經 `i18n.ts` 讀 `client/i18n/crew/`；knowledge-kit 檔案的接入點只限 ADR 0004 的清單（`App.tsx`、`ui/online-demo.ts`、`ui/Sidebar.tsx`、`ui/layout.ts`、`vitest.config.ts`、本文件，以及 ADR 0004 修訂加入的 `e2e/mobile.spec.ts`、`e2e/mobile-pages.spec.ts`、`e2e/tablet.spec.ts`，與 crew ADR 0005 加入的 `ui/SignInPanel.tsx`、`ui/sign-in.ts`，以及 ADR 0004 的 2026-11-22 修訂加入的原文元件 `ui/SourcePanel.tsx`、`ui/SourceSheet.tsx`，與 #96 加入的 `ui/HomePage.tsx`、`ui/app.css`（`.crew-tab-count`），與 #207 加入的 `ui/QuestionPanel.tsx`（`presetsOnly`）、`ui/UploadPage.tsx`（`sample`、`extractNote`），與 #122 加入的 `ui/access-code.test.ts`（`localStorage` 的例外加上 `crew/ui/tour-steps.ts`））。
 
 - `db/constraints.test.ts`：crew migration 的 CHECK 與 UNIQUE
 - `db/migrate.ts`：crew 的 migration 清單（版本加 `crew/` 前綴，由 `openDatabase()` 的 `migrations` 選項套用；測試在 `migrate.test.ts`）
@@ -258,6 +258,7 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `knowledge/flowback.ts`：知識庫條目的回流：`toFlowbackDocument()`（交件全文 → 文件標題、段落與 `#owner` 的部門名稱，不是一個知識庫條目時是 null）、`flowbackDocumentId()`、`flowbackOwnerPendingId()`（測試在 `flowback.test.ts`）
 - `knowledge/guideline-document.ts`：守則進知識庫（#149，crew ADR 0007 決定 7）：`toGuidelineDocument()`（確認的守則 → 文件標題與兩段：守則的文字、來歷）、`guidelineDocumentId()`（`crew-guideline-<守則 id>`）、`reasonLabel()`、`identityName()`（測試在 `guideline-document.test.ts`）
 - `knowledge/origin.ts`：回流文件的來源與當時的把關：`readFlowbackOrigin()`（文件 → 哪位 AI 員工、誰驗收、當時的審查層級、退回次數、自動檢查、依照的守則數，#147；純函式的測試在 `origin.test.ts`）、`readFlowbackPassage()`（工作 → 回流文件的第一段）；看不到回流紀錄時是 null（測試在 `app/tests/crew/flowback-access.test.ts`）；守則的文件：`readGuidelineOrigin()`（#149）
+- `qa/recorded.ts`：問答的示意版（crew-only，#207，crew ADR 0005 的 2026-11-29 修訂）：`findRecorded()`（問題文字 → 預設問題的預錄回答）、`recordedAnswer()`（以目前身分檢查被引用的段落，看不到時拒答；格式同 `ask()`，測試在 `recorded.test.ts` 與 `app/tests/crew/recorded-access.test.ts`）
 - `time.ts`：時間戳的顯示一律用展示公司的時區（`client/crew/settings.json` 的 `timeZone`，沒有這個檔時是 UTC；不合法的時區拋錯）：`shortDate()`、`shortDateTime()`、`formatInZone()`、`isSameDay()`；只有日期的欄位（到期日、demo 的 `today`）不經過這裡（#153，測試在 `time.test.ts`）
 - `trust/demo-params.ts`：第 0 階段 demo 的虛構示範參數（第 5 階段加上抽查的 `spotEvery`，#161）
 - `trust/rules.ts`：信任規則的純函式（不讀資料庫、不產生介面文字）；事後更正在更正的時間算一次做錯了、`lightPeriods()`、`recentDotEntries()`、`reviewFocus()` 的抽查（#161）
@@ -271,11 +272,11 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/CrewPage.tsx`：crew 頁：頁首、子導覽四個位置（工作、員工、交辦、紀錄；#191，ADR 0009 第二節）；畫面在 `SCREENS` 一行登錄，沒有的位置顯示「準備中」；收到的位置經 `resolveCrewTarget()`（舊的 id 對應到新位置）；「工作」「員工」帶數字（`section-counts.ts`，只給能驗收的身分）
 - `ui/css.test.ts`：結構測試：`ui/*.css` 不寫死顏色、只用 theme.json 有的變數
 - `ui/employee-status.ts`：員工卡的一句目前狀態（#205，純函式 `employeeStatus()`：建議、只看標記處、做錯了自動改回、你改回全部看，與「?」的依據；`needsDecision()`：卡片是否排前面並加 primary 框；測試在 `employee-status.test.ts`）
-- `ui/EmployeeGuidelines.tsx`：員工卡的「守則」區塊（#145，crew ADR 0007）：摘要、等確認的守則（確認、修改後確認、不採用）、生效的守則（收回前先問）、收起的已收回與不採用、「看那次退回」；決定的按鈕只給能驗收的身分
-- `ui/employees.ts`：「員工」的資料整理（`readEmployees()`：看得到的員工與每類工作的審查方式、最近的圓點（含抽查）、建議與一句目前狀態（#205）；#145 加上每位員工的守則：等確認、生效、已收回與不採用，含來歷的日期與之後依照的次數（`groupGuidelines()`）；測試在 `employees.test.ts`）
-- `ui/EmployeesView.css`：「員工」畫面的圖例與員工卡（#191 起一欄，卡內有審查方式的時間軸；職務圖示的方框；#205 的審查方式、圓點、一句目前狀態與 primary 框）
-- `ui/EmployeesView.tsx`：「員工」畫面（#205，設計規格 v5 第 6 節）：圖例一行＋「?」；`employees.ts` 的員工卡（審查方式兩格、最近 10 次、一句目前狀態＋「?」＋最多一個按鈕、守則、「紀錄」「交辦」）；有事等你決定的卡排前面並加 primary 框；從其他畫面點進來時捲到並聚焦該員工卡
-- `ui/entry.ts`：knowledge-kit 畫面的接入點：`withCrew()`（頁籤顯示的條件）、`crewSeed()`、`crewTabLabel()`；只展示 AI 員工的 build（crew ADR 0005）：`crewOnlyMode`、`crewDefaultView()`、`crewStartIdentity()`、`CREW_ONLY_ACCESS_CODE`、`crewDirectEntryLabel()`
+- `ui/EmployeeGuidelines.tsx`：員工卡的「守則」區塊（#145，crew ADR 0007；#205 少字版）：標題「守則 N 條・新提的 N 條」、新提的守則（primary 框；採用、改寫後採用、不採用）、採用中的守則（書籤＋「?」的來歷與次數＋收回，收回前先問）、沒有守則時一句說明；已收回與不採用不列出；決定的按鈕只給能驗收的身分
+- `ui/employees.ts`：「員工」的資料整理（`readEmployees()`：看得到的員工與每類工作的審查方式、最近的圓點（含抽查）、建議與一句目前狀態（#205）；#145 加上每位員工的守則：新提的與採用中的（#205 起不含已收回與不採用），含來歷的日期與之後依照的次數（`groupGuidelines()`）；測試在 `employees.test.ts`）
+- `ui/EmployeesView.css`：「員工」畫面的圖例與員工卡（#205 起兩欄、窄時一欄；職務圖示的方框；審查方式、圓點、一句目前狀態、守則與 primary 框）
+- `ui/EmployeesView.tsx`：「員工」畫面（#205，設計規格 v5 第 6 節）：圖例一行＋「?」；兩欄的員工卡（`employees.ts`）（審查方式兩格、最近 10 次、一句目前狀態＋「?」＋最多一個按鈕、守則、「紀錄」「交辦」）；有事等你決定的卡排前面並加 primary 框；從其他畫面點進來時捲到並聚焦該員工卡
+- `ui/entry.ts`：knowledge-kit 畫面的接入點：`withCrew()`（頁籤顯示的條件）、`crewSeed()`、`crewTabLabel()`；只展示 AI 員工的 build（crew ADR 0005）：`crewOnlyMode`、`crewDefaultView()`、`crewStartIdentity()`、`CREW_ONLY_ACCESS_CODE`、`crewDirectEntryLabel()`、問答示意版的 `crewRecordedNotes()`（#207）
 - `ui/guideline-text.ts`：守則的文字換成目前語言（`proposedText()`、`revisionText()`、`guidelineTexts()`：提出的文字與確認時修改的文字；員工卡與工作帳本共用，#145）
 - `ui/guidelines.test.ts`：守則的寫入（#145）：退回時記成守則、確認、修改後確認、不採用、收回、狀態已改變，寫入後以員工卡、首頁與工作帳本的資料整理讀回
 - `ui/home-today.ts`：首頁的「今天的工作」的資料整理（#96，設計規格 v3 第 6.1 節）：`homeToday()`（分組：先處理・有檢查沒通過、待驗收、等你決定（看重點的建議與等確認的守則，#145）、進行中）、`homeSummary()`（問候下方的一句總結）、`rowStatus()`、`rowTarget()`（點了到哪裡）、`awaitingCount()`（側欄的待驗收件數）；測試在 `home-today.test.ts`
@@ -313,11 +314,11 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/Tour.css`：第一次來的導覽的入口小卡、「重新看導覽」、導覽對話框與標出區塊的外框（只用 theme 的 CSS 變數）
 - `ui/Tour.tsx`：第一次來的導覽：首頁 `todayCard` 插槽的入口小卡（`CrewTourCard`，不自動彈出）與逐步切到首頁或 crew 頁、標出區塊的對話框（`CrewTour`，`App.tsx` 提供切換畫面；`Esc` 結束）
 - `ui/trust-report.ts`：「紀錄」的統計表（#121、#210）：`trustReport()` 以 `readTrust()` 的列與紀錄的事件整理每個「員工 × 工作類型」的驗收次數、第一次就通過、三種退回原因、目前審查方式、抽查、補記錯誤與錯在沒標記的地方（純函式；測試在 `trust-report.test.ts`）
-- `ui/trust.ts`：「員工」「信任」共用的資料整理（`readTrust()`：每個「員工 × 工作類型」的圓點、層級、建議改看重點；`trustTimeline()`／`trustNote()`：信任頁的時間軸（每次驗收當時的層級與層級事件）與說明；`agreeRelax()`／`revokeRelax()` 寫入看重點的決定；測試在 `trust.test.ts`）
+- `ui/trust.ts`：「員工」與總覽報表共用的資料整理（`readTrust()`：每個「員工 × 工作類型」的圓點（含抽查與事後更正）、層級、建議改看重點、最近一次改回與下一件是否抽查；`agreeRelax()`／`revokeRelax()` 寫入看重點的決定；測試在 `trust.test.ts`）；信任頁的時間軸與說明在 #205 拿掉
 - `ui/TrustReport.tsx`：「紀錄」的統計表（#121；#210 照 v5 只留 7 欄：員工、審查方式、驗收、一次就過、做錯了、抽查、補記錯誤）：做錯了、抽查、補記錯誤大於 0 時是連結，切回事件並篩選那位員工（＋退回／補記錯誤）；「一次就過」「補記錯誤」的定義在欄名旁的「?」
-- `ui/TrustView.css`：審查方式（原本的「信任」畫面）的每列與時間軸（事件、圓點與日期、層級帶三列共用欄數；三種結果以符號與文字區分）
-- `ui/TrustView.tsx`：審查方式（時間軸，設計規格 v3 第 6.4 節）：`useTrust()`（讀取與寫入）、`TrustRowCard`（每個「員工 × 工作類型」一列：時間軸、建議的經過、抽查與補記錯誤的次數）；#191 起放在「員工」子頁的員工卡內；#205 起說明、圖例、按鈕與依據改在員工卡（`EmployeesView.tsx`）
+- `ui/TrustView.tsx`：審查方式的寫入：`useTrust()`（同意建議與收回，員工卡的按鈕用）；時間軸與「建議的經過」（`TrustRowCard`）在 #205 照設計規格 v5 拿掉
 - `ui/WorksView.tsx`：「工作」子頁（#191）：「清單｜看板」切換（`ui-seg`、`aria-pressed`；清單時在清單卡的標題列，看板時在篩選列，切換後焦點留在按下的按鈕，#202）；清單是 `ReviewView.tsx`、看板是 `OverviewView.tsx`，點看板的工作切回清單並選取那件
+- `upload/recorded.ts`：上傳的示意版（crew-only，#207 PR 2，crew ADR 0005 的 2026-11-29 修訂）：`isSample()`（與上傳頁相同的切段）、`recordedTransport()`（取代 `apiTransport()`，回覆預錄的萃取與比對，照常經過驗證、去重與直接收錄；測試在 `recorded.test.ts` 與 `app/tests/crew/sample-upload.test.ts`）
 - `work/body.ts`：交件全文的結構與「要看的重點」標記：`parseWorkBody()`、`toPlainText()`（格式見 `docs/crew/work-body-format.md`；測試在 `body.test.ts`）
 - `work/due.ts`：交辦的到期狀態（#133）：`dueStatus()`（逾期／3 天內到期／還早／沒有到期日）、`relativeDue()`（相對期限：逾期 N 天／今天／明天／N 天後，#193）、`shownRelativeDue()`（已通過的不顯示）、`crewToday()`（demo 的 `today` 固定，沒有時用目前的日期；測試在 `due.test.ts`）
 - `work/status.ts`：工作狀態與需注意的標記（#134）：`workStatus()`（待交件／等驗收／修正中／已完成）、`stayDays()`、`attentionFlags()`（逾期、3 天內到期、停滯：停留超過 3 天）；測試在 `status.test.ts`
@@ -353,6 +354,8 @@ Cloudflare Worker（TypeScript）：`GET /api/health`、`POST /api/ask`；其他
 
 - `*.json`：客戶設定
 - `crew/demo.json`：crew 的虛構資料（沒有這個檔的客戶不顯示 crew 頁籤）
+- `crew/recorded-answers.json`：crew-only 問答示意版的預錄回答（#207）：每個預設問題一筆，`question` 是 `scenarios.json` 的問題 id，`passages` 是引用的段落 id，`text` 是各語言的回答（`[n]` 引用第 n 段、每一句都有引用），或 `refusal: true`（拒答）
+- `crew/sample-upload.json`：crew-only 上傳示意版的範例文件與預錄的萃取（#207 PR 2）：`document`（標題、語言、日期與內容，虛構）、`entities`（`key`、類型、各語言名稱、`quotes`：出處段落中逐字出現的文字）、`relations`（類型、`from`／`to` 是實體的 `key`、`quotes`）、`conflicts`（新段落的 `quote`、既有段落的 id 與 `existingQuote`、說明、假設與證據）；可選的 `unsure` 同模型的輸出
 - `crew/settings.json`：crew 的設定：展示公司的時區 `timeZone`（IANA 名稱，例如 `Asia/Taipei`；時間戳一律以此顯示，見 `app/src/crew/time.ts`，#153）
 - `data/`：虛構資料集
 - `evals/questions.json`：評測題庫（見 `docs/evals.md`）

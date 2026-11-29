@@ -199,12 +199,13 @@ export async function gotoRecordsStats(page: Page): Promise<void> {
 export const employeeCard = (page: Page, id: string): Locator =>
   page.getByRole("region", { name: employeeName(id) }).filter({ has: page.locator(".crew-employees__top") });
 
-// 審查方式的一列（員工 × 工作類型；#191 起在「員工」子頁的員工卡內）
-// 原本「信任頁的一列」；列內「建議的經過」的區塊名稱也含員工與工作類型（#153），以列的頂端區分
+// 審查方式的一段（員工 × 工作類型）：#191 起在「員工」子頁的員工卡內；#205 起是卡內的審查方式、最近 10 次與一句目前狀態
+// （原本「信任頁的一列」，時間軸與「建議的經過」照 v5 拿掉）
 export const trustRow = (page: Page, employee: string, workType: string): Locator =>
-  page
-    .getByRole("region", { name: crewFill(ct.trust.rowTitle, { employee: employeeName(employee), workType: workTypeName(workType) }) })
-    .filter({ has: page.locator(".crew-trust__top") });
+  employeeCard(page, employee).locator(`.crew-employees__work[data-work-type="${workType}"]`);
+
+// 審查方式兩格的目前一格（#205：取代原本的審查方式徽章）
+export const currentWay = (row: Locator): Locator => row.locator(".ui-way__opt--all, .ui-way__opt--mark");
 
 // 交辦 → 模擬交件 → 在「工作與驗收」選這一筆並以 reason（review 的 reason* 文字）退回；beforeReturn 在退回前檢查面板。
 // 結束時停在「工作與驗收」
@@ -257,7 +258,7 @@ const TOUR = [
   { title: () => ct.tour.reviewTitle, section: () => ct.common.sectionWorks, target: ".crew-review__pane" },
   { title: () => ct.tour.returnTitle, section: () => ct.common.sectionWorks, target: ".crew-review__decision" },
   { title: () => ct.tour.guidelinesTitle, section: () => ct.common.sectionEmployees, target: ".crew-employees__guidelines[data-pending]", owner: "rowan" },
-  { title: () => ct.tour.trustTitle, section: () => ct.common.sectionEmployees, target: ".crew-trust__row" },
+  { title: () => ct.tour.trustTitle, section: () => ct.common.sectionEmployees, target: ".crew-employees__work" },
   // 抽查（k17 的「這次抽查」卡）與事後更正（k01 的更正紀錄）（#171）
   { title: () => ct.tour.spotTitle, section: () => ct.common.sectionWorks, target: ".crew-review__spot" },
   { title: () => ct.tour.correctionTitle, section: () => ct.common.sectionWorks, target: ".crew-review__correction" },
