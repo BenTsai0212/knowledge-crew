@@ -15,10 +15,10 @@ import {
   hasCrewDemo,
   homeToday,
   openCrew,
+  recordsFilter,
   reviewPanel,
   trustRow,
   currentWay,
-  workTypeName,
   worksViewSwitch,
 } from "./support/crew";
 
@@ -27,7 +27,6 @@ test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）"
 const sectionButton = (page: Page, label: string) => crewSections(page).getByRole("button", { name: label, exact: true });
 const employeeCard = (page: Page, id: string) => page.getByRole("region", { name: employeeName(id) }).filter({ has: page.locator(".crew-employees__top") });
 const workList = (page: Page) => page.getByRole("navigation", { name: ct.review.listLabel });
-const activeFilter = (page: Page) => crewContent(page).locator(".crew-ledger__active");
 
 async function openAs(page: Page, identity: string): Promise<void> {
   await openApp(page);
@@ -111,13 +110,13 @@ for (const viewport of [
       await expect(page.getByRole("table", { name: ct.ledger.listLabel })).toBeVisible();
       await expect(crewContent(page).getByRole("button", { name: ct.common.viewStats, exact: true })).toBeFocused();
 
-      // 統計表的一列：切到事件並篩選成該員工＋工作類型
+      // 統計表的數字（#210：做錯了）：切到事件並篩選成該員工＋退回
       await gotoRecordsStats(page);
-      await page.locator('.crew-trust-report tbody tr[data-employee="rowan"][data-work-type="support"]').getByRole("cell").first().click();
+      await page.getByRole("table", { name: ct.trust.reportLabel }).locator('tbody tr[data-employee="rowan"]').getByRole("cell").nth(4).getByRole("button").click();
       await expect(sectionButton(page, ct.common.sectionRecords)).toHaveAttribute("aria-current", "page");
       await expect(page.getByRole("table", { name: ct.ledger.listLabel })).toBeVisible();
-      await expect(activeFilter(page)).toContainText(employeeName("rowan"));
-      await expect(activeFilter(page)).toContainText(workTypeName("support"));
+      await expect(recordsFilter(page, ct.ledger.filterEmployee)).toHaveValue("rowan");
+      await expect(recordsFilter(page, ct.ledger.filterEvent)).toHaveValue("returned");
     });
 
     test("首頁「等你決定」與驗收面板的「看審查方式的紀錄」都到員工頁，捲到該員工", async ({ page }) => {

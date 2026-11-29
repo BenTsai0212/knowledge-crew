@@ -283,15 +283,14 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/HomeToday.css`：首頁的「今天的工作」：分組、總結與主要按鈕（列與卡片沿用首頁的 `home__*`）
 - `ui/HomeToday.tsx`：首頁的接入點（#96）：`useCrewToday()`（App 讀一次，首頁與側欄共用）、`HomeTodaySummary`、`HomeTodayCard`（不能驗收的身分沒有可看的事時不顯示）、`CrewTabCount`（側欄與手機導覽「AI 員工」的待驗收件數）
 - `ui/labels.ts`：各畫面共用的名稱（`workTypeLabel()`：工作類型名稱，沒有翻譯時顯示 id）
-- `ui/ledger.ts`：「工作帳本」的資料整理（`readLedger()`：交辦、交件、驗收、層級決定與改回逐項看、守則的事件（#145：提出、記成、確認、修改後確認、不採用、收回，由守則與決定推得，每個事件帶當時的文字），依時間新到舊；`filterLedger()`：依員工、工作類型與事件篩選（含「只看守則」）；`truncateText()`：工作欄的守則文字；`ledgerTone()`：層級改變與退回（做錯了）的樣式；測試在 `ledger.test.ts`）
-- `ui/LedgerView.css`：「工作帳本」畫面的篩選、目前的篩選與表格（窄螢幕時表格在框內橫向捲動）
-- `ui/LedgerView.tsx`：「工作帳本」畫面：只負責呈現 `ledger.ts` 的結果（載入中、讀取失敗、空狀態、依員工與事件篩選的表格、「載入更早的紀錄」；只讀）；一開始的篩選來自信任頁的總覽報表（`ledgerFilter`），頂端顯示目前的篩選並可清除（#121）；守則的事件在工作欄顯示守則的文字，點了切到來源交辦（#145）；其他事件的工作名稱點了打開那一件（#202）
+- `ui/ledger.ts`：「紀錄」的事件的資料整理（`readLedger()`：交辦、交件、驗收、層級決定與改回逐項看、守則的事件（#145：提出、記成、確認、修改後確認、不採用、收回，由守則與決定推得，每個事件帶當時的文字）、補記錯誤，依時間新到舊；交件與驗收的 `spot`（#210，由 `spotChecks()` 推得）；`filterLedger()`：依員工與事件篩選（審查方式改變、退回、守則、補記錯誤）；`ledgerEmployees()`：員工選單的選項；`ledgerTone()`：層級改變與退回（做錯了）的樣式；測試在 `ledger.test.ts`）
+- `ui/LedgerView.tsx`：「紀錄」的事件表（#210 照 v5 的 15-records.html）：日期、事件、員工、工作四欄（`ui-tbl`，手機每列一張），審查方式改變與補記錯誤是灰底列，抽查的交件與驗收有「抽查」徽章，人做的審查方式改變寫「・你」；工作名稱打開那一件（#202）；「更早的紀錄」；只讀
 - `ui/overview.ts`：看板的資料整理（#134、#202）：`readOverview()`（看得到的專案進度與工作，狀態與需注意的標記由 `work/status.ts` 推算）、`filterItems()`、`boardColumns()`（四欄的排序；待驗收與清單同序）、`cardStatus()`（卡片的一個狀態）；測試在 `overview.test.ts`
 - `ui/OverviewView.css`：看板的篩選列（含專案進度）與四欄（手機是依狀態切換的一欄）
 - `ui/OverviewView.tsx`：「工作」的看板（#134；#202 照 v5 的 10-board.html）：一行篩選列（清單｜看板、專案、只看需要注意的、專案進度）、四欄（待驗收 3 件＋「另 N 件」到清單、已通過 2 件＋「全部」到紀錄；點工作到清單，還沒交件到「交辦」）；只讀，不呈現績效
 - `ui/recent-changes.ts`：「最近的變化」的資料整理（#182，crew ADR 0009 第四節）：`recentChanges()`（從帳本事件挑出審查方式改變、等你確認的守則、抽查的結果與退回，最近 4 則，與點了到哪裡）、`readSpotReviewIds()`（被抽查的驗收，由 `spotChecks()` 推算）、`readRecentChanges()`；不另存、不記錄已讀；測試在 `recent-changes.test.ts`
 - `ui/RecentChanges.css`、`ui/RecentChanges.tsx`：外框的接入點（`NavProps` 的 `bell`）：「最近的變化」的鈴鐺（不顯示數字）與面板（桌機與平板在鈴鐺旁，手機是底部面板；打開時才讀取）
-- `ui/RecordsView.tsx`：「紀錄」子頁（#191）：事件是 `LedgerView.tsx`，「看統計」切換成總覽報表（`TrustReport.tsx`）；報表的數字切回事件並套用篩選
+- `ui/RecordsView.css`、`ui/RecordsView.tsx`：「紀錄」子頁（#191；#210 照 v5 的 15-records.html）：讀一次事件，工具列一行（「看統計｜看事件」、員工選單、事件選單（統計時不顯示），標籤只給輔助技術），下方是事件表（`LedgerView.tsx`）或統計表（`TrustReport.tsx`）；一開始的篩選來自 `ledgerFilter`（員工卡的「紀錄」等入口），統計表的數字切回事件並套用篩選
 - `ui/refs.ts`：工作來源與外部編號的顯示（`assignmentRef()`、`workRef()`：repo 類是 `<repo>#<Issue>`、`PR #<編號>`，其他類型是來源名稱與編號，沒有編號時只有來源名稱；文字在 `common` 的 `ref*`）
 - `ui/review.ts`：「工作與驗收」的資料整理（`readWorkList()`：待驗收，有問題的排在前面（`sortAwaiting()`）、列的狀態（`rowStatus()`），#202 起不列已驗收的；`readReviewPanel()`：依 `reviewFocus()` 的驗收面板與前幾輪，另有全文的解析結果、交件的種類、依照的守則與等確認的守則數（#147）；已驗收時的當時審查方式（`levelAt()`，#197）；`initialSelection()`；測試在 `review.test.ts`）
 - `ui/review/BodyView.tsx`：驗收面板 v3 的重點卡與交件本身：依區塊列出內容，左側欄放名稱與「已修改」，重點畫底線＋上標編號；不能標出重點時退回純文字（測試在 `BodyView.test.ts`）
@@ -314,10 +313,9 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/tour-steps.ts`：第一次來的導覽（#122）的步驟與目標區塊、看過的紀錄（`localStorage`，讀寫包在 try/catch，讀不到時當成沒看過）、對話框的位置、驗收與退回的步驟打開 demo 的 s14（#202）、回流那一步的工作（`readTourFlowback()`；測試在 `tour-steps.test.ts`）
 - `ui/Tour.css`：第一次來的導覽的入口小卡、「重新看導覽」、導覽對話框與標出區塊的外框（只用 theme 的 CSS 變數）
 - `ui/Tour.tsx`：第一次來的導覽：首頁 `todayCard` 插槽的入口小卡（`CrewTourCard`，不自動彈出）與逐步切到首頁或 crew 頁、標出區塊的對話框（`CrewTour`，`App.tsx` 提供切換畫面；`Esc` 結束）
-- `ui/trust-report.ts`：信任頁的總覽報表（#121）：`trustReport()` 以 `readTrust()` 的列與工作帳本的事件整理每個「員工 × 工作類型」的驗收次數、第一次就通過、三種退回原因、目前層級與層級變化（純函式；測試在 `trust-report.test.ts`）
+- `ui/trust-report.ts`：「紀錄」的統計表（#121、#210）：`trustReport()` 以 `readTrust()` 的列與紀錄的事件整理每個「員工 × 工作類型」的驗收次數、第一次就通過、三種退回原因、目前審查方式、抽查、補記錯誤與錯在沒標記的地方（純函式；測試在 `trust-report.test.ts`）
 - `ui/trust.ts`：「員工」與總覽報表共用的資料整理（`readTrust()`：每個「員工 × 工作類型」的圓點（含抽查與事後更正）、層級、建議改看重點、最近一次改回與下一件是否抽查；`agreeRelax()`／`revokeRelax()` 寫入看重點的決定；測試在 `trust.test.ts`）；信任頁的時間軸與說明在 #205 拿掉
-- `ui/TrustReport.tsx`：審查方式的總覽報表（#121；#191 起在「紀錄」的「看統計」）：點一列切到紀錄並篩選成該員工＋該工作類型，點退回的數字再篩選成退回
-- `ui/TrustView.css`：審查方式（原本的「信任」畫面）的總覽報表（手機時每列一張卡片）；時間軸的樣式在 #205 拿掉
+- `ui/TrustReport.tsx`：「紀錄」的統計表（#121；#210 照 v5 只留 7 欄：員工、審查方式、驗收、一次就過、做錯了、抽查、補記錯誤）：做錯了、抽查、補記錯誤大於 0 時是連結，切回事件並篩選那位員工（＋退回／補記錯誤）；「一次就過」「補記錯誤」的定義在欄名旁的「?」
 - `ui/TrustView.tsx`：審查方式的寫入：`useTrust()`（同意建議與收回，員工卡的按鈕用）；時間軸與「建議的經過」（`TrustRowCard`）在 #205 照設計規格 v5 拿掉
 - `ui/WorksView.tsx`：「工作」子頁（#191）：「清單｜看板」切換（`ui-seg`、`aria-pressed`；清單時在清單卡的標題列，看板時在篩選列，切換後焦點留在按下的按鈕，#202）；清單是 `ReviewView.tsx`、看板是 `OverviewView.tsx`，點看板的工作切回清單並選取那件
 - `upload/recorded.ts`：上傳的示意版（crew-only，#207 PR 2，crew ADR 0005 的 2026-11-29 修訂）：`isSample()`（與上傳頁相同的切段）、`recordedTransport()`（取代 `apiTransport()`，回覆預錄的萃取與比對，照常經過驗證、去重與直接收錄；測試在 `recorded.test.ts` 與 `app/tests/crew/sample-upload.test.ts`）

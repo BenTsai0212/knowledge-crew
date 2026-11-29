@@ -14,6 +14,7 @@ const workList = (page: Page) => page.getByRole("navigation", { name: ct.review.
 const listItem = (page: Page, id: string) => workList(page).getByRole("button").filter({ hasText: assignmentTitle(id) });
 const ledgerRows = (page: Page) => page.getByRole("table", { name: ct.ledger.listLabel }).locator("tbody").getByRole("row");
 const report = (page: Page) => page.getByRole("table", { name: ct.trust.reportLabel });
+// 欄的順序（#210）：員工、審查方式、驗收、一次就過、做錯了、抽查、補記錯誤
 const reportSpotCell = (page: Page, employee: string, workType: string) =>
   report(page).locator(`tbody tr[data-employee="${employee}"][data-work-type="${workType}"]`).getByRole("cell").nth(5);
 // 員工卡的圓點（#205：時間軸拿掉；整排是一張圖，名稱照 HTML，例如「做錯了 1（抽查時）」「抽查 1 次」）
@@ -132,10 +133,11 @@ for (const width of [1280, 390]) {
 
       // #191：報表在「紀錄」的「看統計」
       await gotoRecordsStats(page);
-      await expect(reportSpotCell(page, "rowan", "support")).toHaveText(crewFill(ct.trust.reportSpot, { count: 1, wrong: 1 }));
-      await expect(reportSpotCell(page, "juniper", "dev")).toHaveText(crewFill(ct.trust.reportSpot, { count: 1, wrong: 0 }));
-      await expect(reportSpotCell(page, "linden", "knowledge")).toHaveText(ct.trust.reportNone);
-      await expect(reportSpotCell(page, "sorrel", "content")).toHaveText(ct.trust.reportNone);
+      // #210：抽查欄只有次數（「其中做錯了」拿掉），0 也是數字、不是連結
+      await expect(reportSpotCell(page, "rowan", "support")).toHaveText("1");
+      await expect(reportSpotCell(page, "juniper", "dev")).toHaveText("1");
+      await expect(reportSpotCell(page, "linden", "knowledge")).toHaveText("0");
+      await expect(reportSpotCell(page, "sorrel", "content")).toHaveText("0");
       expect(await noHorizontalScroll(page)).toBe(true);
       await shot(page, testInfo, "report", report(page));
     });
@@ -150,7 +152,7 @@ for (const width of [1280, 390]) {
       await expect(spotDot(linden)).toHaveCount(1);
       await expect(dotsOf(linden)).toHaveAttribute("aria-label", new RegExp(escape(crewFill(ct.employees.dotsSpot, { count: 1 }))));
       await gotoRecordsStats(page);
-      await expect(reportSpotCell(page, "linden", "knowledge")).toHaveText(crewFill(ct.trust.reportSpot, { count: 1, wrong: 0 }));
+      await expect(reportSpotCell(page, "linden", "knowledge")).toHaveText("1");
       expect(await noHorizontalScroll(page)).toBe(true);
     });
   });

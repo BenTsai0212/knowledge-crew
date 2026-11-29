@@ -31,7 +31,7 @@ interface Props extends Omit<CrewScreenProps, "navigate" | "employeeId" | "assig
 const COUNT_TEXT = { employees: "sectionEmployeesCount", works: "sectionWorksCount" } as const;
 
 // 帳本的篩選不同時重新掛上畫面（#121），一開始的篩選才會套用
-const filterKey = (f: CrewTarget["ledgerFilter"]) => (f ? `${f.employeeId ?? ""}/${f.workTypeId ?? ""}/${f.event ?? "all"}` : "");
+const filterKey = (f: CrewTarget["ledgerFilter"]) => (f ? `${f.employeeId ?? ""}/${f.event ?? "all"}` : "");
 
 export function CrewPage({ request = null, ...props }: Props) {
   const t = crewStrings("common", props.language);

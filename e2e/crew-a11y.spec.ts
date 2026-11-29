@@ -205,8 +205,8 @@ async function walk(page: Page): Promise<void> {
   await gotoCrewSection(page, ct.common.sectionRecords);
   await expect(crewContent(page).first()).toBeVisible();
   await scan(page, scans, "紀錄（事件）", CREW);
-  // 已補記錯誤（#197，13d）：k01 從「只看退回」的「事後更正」點進去
-  await crewContent(page).getByRole("combobox", { name: new RegExp(`^${ct.ledger.filterEvent}`) }).selectOption({ label: ct.ledger.eventReturned });
+  // 已補記錯誤（#197，13d）：k01 從事件「補記錯誤」的那一列點進去
+  await crewContent(page).getByRole("combobox", { name: new RegExp(`^${ct.ledger.filterEvent}`) }).selectOption({ label: ct.ledger.eventCorrected });
   await page
     .getByRole("table", { name: ct.ledger.listLabel })
     .locator("tbody")
@@ -218,7 +218,7 @@ async function walk(page: Page): Promise<void> {
   await scan(page, scans, "工作與驗收（已補記錯誤）", CREW);
   await gotoCrewSection(page, ct.common.sectionRecords);
   await gotoRecordsStats(page);
-  await expect(page.locator(".crew-trust-report")).toBeVisible();
+  await expect(page.getByRole("table", { name: ct.trust.reportLabel })).toBeVisible();
   await scan(page, scans, "紀錄（統計）", CREW);
 
   // 問答（#207）：還沒提問時掃一次；點第一個預設問題、預錄的回答出現後再掃一次

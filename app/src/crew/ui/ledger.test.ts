@@ -9,7 +9,7 @@ import { demoSeed } from "../demo/seed";
 import { simulateSubmission } from "../demo/simulate";
 import type { DemoFile } from "../demo/types";
 import {
-  actorName, filterLedger, inLevelFilter, isGuidelineEvent, isLevelChange, ledgerOptions, ledgerTone, mergeLedger, readLedger, truncateText,
+  actorName, filterLedger, inLevelFilter, isGuidelineEvent, isLevelChange, ledgerEmployees, ledgerTone, mergeLedger, readLedger,
   type LedgerEvent, type LedgerGuideline, type LedgerKind,
 } from "./ledger";
 
@@ -102,6 +102,13 @@ describe("mergeLedger：排序", () => {
     expect(mergeLedger({ ...accepted, resets: [], corrections: [{ ...correction, reviewId: "unknown" }] }, lang).some((e) => e.kind === "corrected")).toBe(false);
   });
 
+  it("抽查（#210）：被抽查的交件，其交件與驗收帶 spot；其他事件與沒被抽查的沒有", () => {
+    const events = mergeLedger({ ...sources, spotWorks: ["w1"] }, lang);
+    expect(events.filter((e) => e.spot).map((e) => e.kind)).toEqual(["returned", "submitted"]);
+    expect(mergeLedger({ ...sources, spotWorks: ["other"] }, lang).some((e) => "spot" in e)).toBe(false);
+    expect(mergeLedger(sources, lang).some((e) => "spot" in e)).toBe(false);
+  });
+
   describe("守則的事件（#145）", () => {
     const T3 = "2026-10-03T00:00:00.000Z";
     const guideline = (over: Partial<LedgerGuideline>): LedgerGuideline => ({
@@ -161,19 +168,18 @@ describe("mergeLedger：排序", () => {
   });
 });
 
-describe("filterLedger 與 ledgerOptions", () => {
+describe("filterLedger 與 ledgerEmployees", () => {
   const events = [
     event("1", "assigned", "2026-10-03T00:00:00.000Z", "basil", "docs"),
     event("2", "assigned", "2026-10-02T00:00:00.000Z", "juniper", "ui"),
     event("3", "assigned", "2026-10-01T00:00:00.000Z", "basil", "ui"),
   ];
 
-  it("依員工、依工作類型、兩者並用；沒有條件時全部", () => {
+  it("依員工；沒有條件時全部（#210 起不依工作類型篩選）", () => {
     expect(filterLedger(events, {}).map((e) => e.id)).toEqual(["1", "2", "3"]);
     expect(filterLedger(events, { employeeId: "basil" }).map((e) => e.id)).toEqual(["1", "3"]);
-    expect(filterLedger(events, { workTypeId: "ui" }).map((e) => e.id)).toEqual(["2", "3"]);
-    expect(filterLedger(events, { employeeId: "basil", workTypeId: "ui" }).map((e) => e.id)).toEqual(["3"]);
-    expect(filterLedger(events, { employeeId: null, workTypeId: null })).toHaveLength(3);
+    expect(filterLedger(events, { employeeId: "juniper" }).map((e) => e.id)).toEqual(["2"]);
+    expect(filterLedger(events, { employeeId: null })).toHaveLength(3);
   });
 
   it("依事件：只看層級改變（同意改看重點、收回看重點、改回逐項看）、只看退回；all 與省略時全部（#77）", () => {
@@ -193,10 +199,11 @@ describe("filterLedger 與 ledgerOptions", () => {
     expect(filterLedger(mixed, { employeeId: "basil", event: "level" }).map((e) => e.id)).toEqual(["a", "e", "g"]);
   });
 
-  it("事後更正（#164）在「只看退回」；由更正觸發的改回逐項看在「只看層級改變」；更正是 danger 樣式", () => {
+  it("補記錯誤（#164）自成一組（#210：不在「退回」）；由它觸發的改回在「審查方式改變」；補記錯誤是 danger 樣式", () => {
     const reset = { ...event("a", "autoReset", "2026-10-05T00:00:00.000Z"), byCorrection: true as const };
     const mixed = [reset, event("b", "corrected", "2026-10-05T00:00:00.000Z"), event("c", "returned", "2026-10-04T00:00:00.000Z")];
-    expect(filterLedger(mixed, { event: "returned" }).map((e) => e.id)).toEqual(["b", "c"]);
+    expect(filterLedger(mixed, { event: "returned" }).map((e) => e.id)).toEqual(["c"]);
+    expect(filterLedger(mixed, { event: "corrected" }).map((e) => e.id)).toEqual(["b"]);
     expect(filterLedger(mixed, { event: "level" }).map((e) => e.id)).toEqual(["a"]);
     expect(filterLedger(mixed, { event: "guideline" })).toEqual([]);
     expect(ledgerTone({ kind: "corrected", reason: null })).toBe("wrong");
@@ -219,8 +226,8 @@ describe("filterLedger 與 ledgerOptions", () => {
   });
 
   it("選項只來自目前的事件", () => {
-    expect(ledgerOptions(events)).toEqual({ employees: [{ id: "basil", displayName: "basil" }, { id: "juniper", displayName: "juniper" }], workTypeIds: ["docs", "ui"] });
-    expect(ledgerOptions([])).toEqual({ employees: [], workTypeIds: [] });
+    expect(ledgerEmployees(events)).toEqual([{ id: "basil", displayName: "basil" }, { id: "juniper", displayName: "juniper" }]);
+    expect(ledgerEmployees([])).toEqual([]);
   });
 });
 
@@ -282,6 +289,14 @@ describe("readLedger：匯入虛構資料後", () => {
     expect(accepted.some((e) => e.round! > 1)).toBe(true);
   });
 
+  // #166 的 demo：s12-1 抽查時做錯了、j15 抽查通過、k17 抽查待驗收
+  it("manager：抽查的交件與驗收帶 spot（#210）", async () => {
+    const events = await readLedger(db, "manager", lang);
+    expect(events.filter((e) => e.spot).map((e) => e.id).sort()).toEqual(
+      ["returned:s12-1", "submitted:s12-w1", "accepted:j15-1", "submitted:j15-w1", "submitted:k17-w1"].sort(),
+    );
+  });
+
   it("staff：只看到青翼專案（客服信箱、官方社群帳號）的事件", async () => {
     const events = await readLedger(db, "staff", lang);
     // #134 加了青翼專案的交辦 3（s15、s16、c12）、交件 2、退回 1（s16-1）；#145 加了 Rowan、Sorrel 的守則事件 3；
@@ -339,14 +354,6 @@ describe("readLedger：匯入虛構資料後", () => {
     const staff = await readLedger(db, "staff", lang);
     expect(staff.some((e) => e.id === `relax:${d.id}`)).toBe(false);
     expect(staff).toHaveLength(staffBefore.length);
-  });
-});
-
-describe("truncateText（#145：工作欄的守則文字）", () => {
-  it("不超過時原樣；超過時截斷並加上「…」，以字元計", () => {
-    expect(truncateText("短的", 40)).toBe("短的");
-    expect(truncateText("一二三四五六", 4)).toBe("一二三…");
-    expect([...truncateText("x".repeat(50))]).toHaveLength(40);
   });
 });
 

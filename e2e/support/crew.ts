@@ -183,6 +183,12 @@ export async function openFromRecords(page: Page, id: string): Promise<Locator> 
 }
 
 // 「紀錄」的「看統計」（#191：統計＝原本信任頁上方的總表）
+// 紀錄的事件「退回・{原因}」（#210：交件不寫第幾輪，退回與原因以「・」接起來）
+export const returnedText = (reason: string): string => `${ct.ledger.kindReturned}${ct.ledger.separator}${reason}`;
+
+// 紀錄的工具列（#210）：員工選單與事件選單（名稱只給輔助技術）
+export const recordsFilter = (page: Page, label: string): Locator => crewContent(page).getByRole("combobox", { name: label, exact: true });
+
 export async function gotoRecordsStats(page: Page): Promise<void> {
   await gotoCrewSection(page, ct.common.sectionRecords);
   await crewContent(page).getByRole("button", { name: ct.common.viewStats, exact: true }).click();

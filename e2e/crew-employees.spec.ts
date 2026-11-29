@@ -5,7 +5,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
 import { language } from "./support/client";
-import { assignmentTitle, crewFill, crewSections, ct, demo, employeeCard as card, employeeName, gotoCrewSection, hasCrewDemo, openCrew, sourceOf, workTypeName } from "./support/crew";
+import { assignmentTitle, crewFill, crewSections, ct, demo, employeeCard as card, employeeName, gotoCrewSection, hasCrewDemo, openCrew, recordsFilter, sourceOf, workTypeName } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 
@@ -154,7 +154,7 @@ test.describe("員工卡（主管，桌機 1280）", () => {
   test("底部的「紀錄」切到「紀錄」並篩選成該員工", async ({ page }) => {
     await card(page, "rowan").getByRole("button", { name: te.linkRecords, exact: true }).click();
     await expect(page.getByRole("heading", { level: 1, name: ct.common.sectionRecords, exact: true })).toBeVisible();
-    await expect(page.locator(".crew-ledger__active")).toContainText(employeeName("rowan"));
+    await expect(recordsFilter(page, ct.ledger.filterEmployee)).toHaveValue("rowan");
   });
 
   test("拿掉的元素：審查方式徽章、交件、工作來源、驗收次數、一句說明、建議的依據與列下方的按鈕", async ({ page }) => {
