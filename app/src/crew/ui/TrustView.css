@@ -129,13 +129,16 @@
   color: var(--color-textMuted);
 }
 
+/* 抽查與補記錯誤的次數（#205 起說明與按鈕移到員工卡）：一行一項，由上而下 */
 .crew-trust__footer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem;
+  display: grid;
+  gap: 0.5rem;
   padding-top: 0.75rem;
   border-top: 1px solid var(--color-surfaceRaised);
+}
+
+.crew-trust__footer:empty {
+  display: none;
 }
 
 .crew-trust__note {
