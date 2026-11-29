@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fill } from "../../client/i18n";
 import { clientConfig } from "../../client/load";
 import { crewStrings } from "../i18n";
-import { AiMark, cardDotsSummary, CheckTag, CollapsedFields, DotMark, DotRow, DueTag, dueTone, employeeOptionText, LevelBadge, relativeDueText, ScheduleLine, VerdictLine, withEmployee } from "./components";
+import { AiMark, cardDotsSummary, CheckTag, CollapsedFields, DotMark, DotRow, DueTag, dueTone, employeeOptionText, LevelBadge, relativeDueText, VerdictLine, withEmployee } from "./components";
 import type { Dot } from "../trust/types";
 import { shortDate } from "../time";
 import { checkLabel, checkSentence } from "./glossary";
@@ -253,12 +253,5 @@ describe("相對期限（#193）", () => {
     expect(rule('.crew-due[data-due="soon"]')).not.toContain("font-weight");
     expect(rule('.crew-due[data-due="later"]')).toBe("");
     expect(rule(".crew-due")).toBe("");
-  });
-
-  it("ScheduleLine：沒有相對期限也不是「高」時不顯示", () => {
-    expect(html(createElement(ScheduleLine, { item: { due: { kind: "none" }, priority: "normal" }, language }))).toBe("<div></div>");
-    const out = html(createElement(ScheduleLine, { item: { due: { kind: "none" }, priority: "high" }, language }));
-    expect(out).toContain(c.priorityHigh);
-    expect(out).not.toContain("crew-due");
   });
 });

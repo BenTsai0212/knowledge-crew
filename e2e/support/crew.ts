@@ -201,6 +201,10 @@ export const trustRow = (page: Page, employee: string, workType: string): Locato
 // 審查方式兩格的目前一格（#205：取代原本的審查方式徽章）
 export const currentWay = (row: Locator): Locator => row.locator(".ui-way__opt--all, .ui-way__opt--mark");
 
+// 「交辦」的最近交辦中標題是 title 的列（#209：最近 3 件，剛交辦的在最上面）
+export const assignListItem = (page: Page, title: string): Locator =>
+  page.getByRole("region", { name: ct.assign.listTitle }).getByRole("listitem").filter({ hasText: title });
+
 // 交辦 → 模擬交件 → 在「工作與驗收」選這一筆並以 reason（review 的 reason* 文字）退回；beforeReturn 在退回前檢查面板。
 // 結束時停在「工作與驗收」
 export async function assignSimulateReturn(
@@ -211,15 +215,18 @@ export async function assignSimulateReturn(
   await gotoCrewSection(page, ct.common.sectionAssignments);
   const form = page.getByRole("form", { name: ct.assign.formTitle });
   await form.getByRole("textbox", { name: ct.assign.fieldTitle, exact: true }).fill(title);
-  // 交給誰是單選卡（#76）：選了員工後帶入他平常的來源（可改）與工作類型（唯讀）
-  await form.getByRole("group", { name: ct.assign.fieldEmployee }).getByRole("radio", { name: new RegExp(employeeName(employee)) }).check();
-  const source = form.getByLabel(new RegExp(`^${ct.assign.fieldSource}`));
+  // 交給誰是單選卡（#76）：#209 起卡上只有名字與工作類型，工作類型不再是表單欄位
+  const radio = form.getByRole("group", { name: ct.assign.fieldEmployee }).getByRole("radio", { name: new RegExp(employeeName(employee)) });
+  await radio.check();
+  await expect(radio).toHaveAccessibleName(new RegExp(workTypeName(workType)));
+  // 來源收在「選填」（#209）：展開後選這個員工 × 工作類型在虛構資料中用的來源
+  await form.getByText(ct.assign.optionalSummary, { exact: true }).click();
+  const source = form.getByLabel(ct.assign.fieldSource, { exact: true });
   await source.selectOption(sourceOf(employee, workType).id);
   await expect(source).toHaveValue(sourceOf(employee, workType).id);
-  await expect(form.getByLabel(new RegExp(`^${ct.assign.fieldWorkType}`))).toHaveValue(workTypeName(workType));
   await form.getByRole("button", { name: ct.assign.submit, exact: true }).click();
 
-  const item = page.getByRole("region", { name: ct.assign.listTitle }).getByRole("listitem").filter({ hasText: title });
+  const item = assignListItem(page, title);
   await expect(item.getByText(ct.assign.statusNotSubmitted, { exact: true })).toBeVisible();
   await item.getByRole("button", { name: ct.assign.simulate, exact: true }).click();
   await expect(item.getByText(ct.assign.statusAwaitingReview, { exact: true })).toBeVisible();

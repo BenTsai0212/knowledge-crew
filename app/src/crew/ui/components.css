@@ -139,20 +139,7 @@
   font-size: 0.85rem;
 }
 
-/* 相對期限（#193）：逾期、今天、明天用 ui.css 的 ui-due--over／ui-due--soon；3 天內是 warning（不粗體）；不做底色。優先只標「高」 */
+/* 相對期限（#193）：逾期、今天、明天用 ui.css 的 ui-due--over／ui-due--soon；3 天內是 warning（不粗體）；不做底色 */
 .crew-due[data-due="soon"] {
   color: var(--color-warning);
-}
-
-.badge.crew-priority {
-  border-color: var(--color-text);
-  color: var(--color-text);
-  font-weight: 600;
-}
-
-.crew-schedule {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.25rem 0.5rem;
 }

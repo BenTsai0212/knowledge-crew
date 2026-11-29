@@ -82,7 +82,7 @@ describe("審查方式的用詞（#128、#186）", () => {
   });
 
   it("審查方式成對：只看標記處／全部看、Check marked spots／Check everything", () => {
-    for (const screen of ["review", "trust", "employees", "assign"] as CrewScreen[]) {
+    for (const screen of ["review", "trust", "employees"] as CrewScreen[]) {
       if (CREW_TRANSLATIONS[screen]["zh-TW"]) {
         expect(CREW_TRANSLATIONS[screen]["zh-TW"].levelLight, screen).toBe("只看標記處");
         expect(CREW_TRANSLATIONS[screen]["zh-TW"].levelItem, screen).toBe("全部看");
