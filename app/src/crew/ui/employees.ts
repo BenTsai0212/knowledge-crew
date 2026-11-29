@@ -44,21 +44,16 @@ export interface EmployeeGuideline {
   returnedAt: string;
   /** 確認的時間；沒有確認時是 null */
   confirmedAt: string | null;
-  /** 收回或不採用的時間；其他狀態是 null */
-  closedAt: string | null;
   /** 之後的交件依照了幾次（員工自述，看得到的交件） */
   followed: number;
   /** 驗收的逐條回饋把這條標成「沒做到」的次數（看得到的驗收，crew ADR 0008 第 14 點） */
   notDone: number;
-  /** 「看那次退回」切到的交辦 */
-  sourceAssignmentId: string;
 }
 
-/** 員工卡的守則：等確認排最前，再來是生效的；已收回與不採用收在一起（依提出時間） */
+/** 員工卡的守則：新提的排最前，再來是採用中的（依提出時間）；已收回與不採用不列出（#205：紀錄的「守則」事件看得到） */
 export interface EmployeeGuidelines {
   pending: EmployeeGuideline[];
   active: EmployeeGuideline[];
-  closed: EmployeeGuideline[];
 }
 
 export type EmployeeSummary = CrewEmployee & { workTypes: EmployeeWorkType[]; guidelines: EmployeeGuidelines };
@@ -91,7 +86,7 @@ export async function readEmployees(
   return employees.map((e) => ({ ...e, guidelines: groupGuidelines(guidelines.filter((g) => g.employeeId === e.id), followed, language) }));
 }
 
-/** 一位員工的守則分成等確認、生效、已收回與不採用；文字以 demoText() 換成目前語言。 */
+/** 一位員工的守則分成新提的與採用中的；文字以 demoText() 換成目前語言。 */
 export function groupGuidelines(
   guidelines: readonly StoredGuideline[],
   followed: ReadonlyMap<string, number>,
@@ -101,14 +96,12 @@ export function groupGuidelines(
   return {
     pending: items.filter((g) => g.status === "pending"),
     active: items.filter((g) => g.status === "active"),
-    closed: items.filter((g) => g.status === "revoked" || g.status === "rejected"),
   };
 }
 
 function toEmployeeGuideline(g: StoredGuideline, followed: number, language: LanguageCode): EmployeeGuideline {
   const { proposed: proposedText, revised: revision } = guidelineTexts(g, language);
   const confirm = g.decisions.find((d) => d.decision === "confirm");
-  const last = g.decisions.at(-1);
   return {
     id: g.id,
     workTypeId: g.workTypeId,
@@ -120,10 +113,8 @@ function toEmployeeGuideline(g: StoredGuideline, followed: number, language: Lan
     proposedAt: g.proposedAt,
     returnedAt: g.sourceReview?.decidedAt ?? g.proposedAt,
     confirmedAt: confirm?.decidedAt ?? null,
-    closedAt: (g.status === "revoked" || g.status === "rejected") && last ? last.decidedAt : null,
     followed,
     notDone: g.notDoneCount,
-    sourceAssignmentId: g.sourceAssignmentId,
   };
 }
 

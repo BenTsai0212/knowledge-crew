@@ -17,6 +17,7 @@ import {
   openCrew,
   reviewPanel,
   trustRow,
+  currentWay,
   workTypeName,
   worksViewSwitch,
 } from "./support/crew";
@@ -87,12 +88,14 @@ for (const viewport of [
       const row = trustRow(page, "sorrel", "content");
       const card = employeeCard(page, "sorrel");
       // 審查方式在 Sorrel 的員工卡內；#205 起按鈕在卡的一句目前狀態旁，目前的審查方式是兩格中填色的一格
-      await expect(card.locator(".crew-trust__row")).toHaveCount(1);
+      // #205：時間軸（.crew-trust__row）拿掉，卡內是一段審查方式
+      await expect(card.locator(".crew-employees__work")).toHaveCount(1);
+      await expect(card.locator(".crew-trust__row")).toHaveCount(0);
       await card.getByRole("button", { name: ct.trust.agreeRelax, exact: true }).click();
-      await expect(row.locator(".crew-level-badge")).toHaveText(ct.trust.levelLight);
+      await expect(currentWay(row)).toHaveText(ct.trust.levelLight);
       await expect(card.locator(".ui-way__opt--mark")).toHaveText(ct.employees.levelLight);
       await card.getByRole("button", { name: ct.trust.revoke, exact: true }).click();
-      await expect(row.locator(".crew-level-badge")).toHaveText(ct.trust.levelItem);
+      await expect(currentWay(row)).toHaveText(ct.trust.levelItem);
       await expect(card.getByRole("button", { name: ct.trust.revoke, exact: true })).toHaveCount(0);
     });
 

@@ -1,9 +1,11 @@
 // crew 畫面的 axe 可近用性檢查（#155，#153 第 9 點）：只在只展示 AI 員工的 build（VITE_CREW_ONLY=1）執行（playwright.config.ts）。
-// 掃 crew 的畫面：登入面板、首頁的主標題與「今天的工作」、AI 員工各子頁的 .crew-page 之內；不含側欄、頁首與底部分頁列。
+// 掃 crew 的畫面：登入面板、首頁的主標題與「今天的工作」、AI 員工各子頁的 .crew-page 之內，以及 #207 加回的問答（預錄的回答）、
+// 上傳（範例文件，預錄的萃取）與待審（範例文件的接縫）；
+// 不含側欄、頁首與底部分頁列。
 // 違規數要是 0；失敗時列出每個違規的規則 id 與節點選擇器。每個視窗一個 test 依序走完（不每頁重開，避免每次重建 PGlite）。
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { blockModelDownload, signInPanel } from "./support/app";
+import { blockModelDownload, gotoView, passSameName, s, signInPanel } from "./support/app";
 import {
   assignmentTitle,
   ct,
@@ -40,6 +42,10 @@ async function scan(
 ): Promise<void> {
   for (const selector of include)
     await expect(page.locator(selector).first()).toBeVisible();
+  // 進場動畫（逐句淡入、卡片升起）播完再掃：播放中的半透明文字會被算成對比不足（#207 PR 2 起掃有內容的待審）；不等無限循環的動畫
+  await page.waitForFunction(() =>
+    document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().endTime === Infinity),
+  );
   const started = Date.now();
   let builder = new AxeBuilder({ page }).withTags(TAGS);
   for (const selector of include) builder = builder.include(selector);
@@ -215,17 +221,47 @@ async function walk(page: Page): Promise<void> {
   await expect(page.locator(".crew-trust-report")).toBeVisible();
   await scan(page, scans, "紀錄（統計）", CREW);
 
+  // 問答（#207）：還沒提問時掃一次；點第一個預設問題、預錄的回答出現後再掃一次
+  await gotoView(page, "qa");
+  const qa = ".qa-center";
+  await expect(page.getByRole("group", { name: s.presetQuestions })).toBeVisible();
+  await scan(page, scans, "問答", [qa]);
+  await page.getByRole("group", { name: s.presetQuestions }).getByRole("button").first().click();
+  const answer = page.locator("section.answer").last();
+  await passSameName(answer);
+  await expect(answer.locator("button.citation").first()).toBeVisible();
+  await scan(page, scans, "問答（預錄的回答）", [qa]);
+  // 上傳（#207 PR 2）：還沒選文件時掃一次；「用範例文件試試」上傳、萃取完成後掃確認視窗
+  await gotoView(page, "upload");
+  const upload = (page.viewportSize()?.width ?? 1280) <= 600 ? ".upload-page--phone" : ".upload-page";
+  await expect(page.locator(upload)).toBeVisible();
+  await scan(page, scans, "上傳", [upload]);
+  await page.getByRole("button", { name: ct.common.sampleTry, exact: true }).click();
+  await page.getByRole("button", { name: s.uploadPreview }).click();
+  const uploadDialog = page.getByRole("dialog", { name: s.uploadConfirmTitle });
+  await uploadDialog.getByRole("button", { name: s.uploadSubmit, exact: true }).click();
+  await expect(uploadDialog.getByText(s.uploadDone)).toBeVisible();
+  await expect(uploadDialog.locator(".extraction-batches > li:not(.is-done)")).toHaveCount(0);
+  await scan(page, scans, "上傳（範例文件萃取完成）", ["dialog.upload-dialog"]);
+  await uploadDialog.getByRole("button", { name: s.uploadAnother }).click();
+  await expect(uploadDialog).toBeHidden();
+  // 待審（#207）：範例文件的接縫；只寫瀏覽器內的資料庫
+  await gotoView(page, "review");
+  await expect(page.locator(".review-page h1")).toBeVisible();
+  await expect(page.locator(".review-seams .ask-card").first()).toBeVisible();
+  await scan(page, scans, "待審", [".review-page"]);
+
   report(scans);
 }
 
 test.describe("桌機 1280×800", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
-  test("登入、首頁與 AI 員工的 4 個子頁（含看板與統計）：axe 沒有違規", async ({ page }) =>
+  test("登入、首頁、AI 員工的 4 個子頁（含看板與統計）、問答、上傳與待審：axe 沒有違規", async ({ page }) =>
     walk(page));
 });
 
 test.describe("手機 390×844", () => {
   test.use({ viewport: { width: 390, height: 844 } });
-  test("登入、首頁與 AI 員工的 4 個子頁（含看板與統計）：axe 沒有違規", async ({ page }) =>
+  test("登入、首頁、AI 員工的 4 個子頁（含看板與統計）、問答、上傳與待審：axe 沒有違規", async ({ page }) =>
     walk(page));
 });

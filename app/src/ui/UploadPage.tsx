@@ -71,6 +71,10 @@ interface Props {
   // 首頁「有更新」的「查看進度」（#284）：打開「我的上傳」並選取這份文件；讀過後呼叫 onFocused
   focus?: string | null;
   onFocused?(): void;
+  // knowledge-crew 的上傳示意版（#207，crew ADR 0005 的 2026-11-29 修訂）：sample 是「用範例文件試試」帶入表單的範例文件；
+  // extractNote 是沒有萃取的文件（App 沒有建立萃取）在萃取的位置顯示的說明。一般 build 不傳
+  sample?: { label: string; title: string; language: string; date: string; text: string } | null;
+  extractNote?: string;
 }
 
 const { access, client, knowledgeModel } = clientConfig;
@@ -105,6 +109,8 @@ export function UploadPage({
   canSwitchIdentity,
   focus = null,
   onFocused,
+  sample = null,
+  extractNote,
 }: Props) {
   const s = strings(language);
   // 萃取的狀態，以及（開啟比對時）比對的狀態
@@ -275,6 +281,17 @@ export function UploadPage({
     setReupload(r);
     setSection("new");
   }
+
+  // 範例文件（#207）：清掉已選的檔案，帶入貼上的文字、標題、語言與日期；其他欄位照目前的選擇
+  function fillSample(x: NonNullable<Props["sample"]>) {
+    clearFile();
+    edit(setPasted)(x.text);
+    setTitle(x.title);
+    if (client.languages.includes(x.language)) setDocLanguage(x.language);
+    setDate(x.date);
+    setReupload(null);
+  }
+  const noExtraction = extractNote === undefined ? null : <Notice kind="info" title={extractNote} />;
 
   const sectionLabels: Record<Section, string> = { new: s.myUploads.tabNew, mine: s.myUploads.tabMine };
   const inProgress = docs === null ? 0 : inProgressCount(docs, extractingIds);
@@ -449,6 +466,11 @@ export function UploadPage({
         {s.uploadPaste}
         <textarea rows={4} value={pasted} placeholder={s.uploadPastePlaceholder} disabled={file !== null} onChange={(e) => edit(setPasted)(e.target.value)} />
       </label>
+      {sample !== null && (
+        <button type="button" className="secondary" onClick={() => fillSample(sample)}>
+          {sample.label}
+        </button>
+      )}
       <label>
         {s.uploadDocTitle}
         <input type="text" value={title} onChange={(e) => edit(setTitle)(e.target.value)} />
@@ -530,7 +552,7 @@ export function UploadPage({
       doc={doc}
       language={language}
       extracting={extractingIds.has(doc.id)}
-      jobStatus={job === undefined || jobDetail === undefined ? null : desktop || phonePage ? jobDetail.node : jobStatus(job)}
+      jobStatus={job === undefined || jobDetail === undefined ? noExtraction : desktop || phonePage ? jobDetail.node : jobStatus(job)}
       phase={jobDetail?.phase ?? null}
       onReupload={startReupload}
       onClose={() => setSelected(null)}
@@ -640,7 +662,7 @@ export function UploadPage({
                 />
               )}
               {/* 手機（#358）：進度只看上方的五段進度列；萃取中不顯示萃取的進度條，失敗時仍顯示錯誤（萃取或比對） */}
-              {writtenJob && (phonePage ? detailStatus(writtenJob).node : jobStatus(writtenJob))}
+              {writtenJob ? (phonePage ? detailStatus(writtenJob).node : jobStatus(writtenJob)) : noExtraction}
               <div className="dialog-actions">
                 <button type="button" onClick={() => onGoto("qa")}>
                   {s.uploadGotoQa}

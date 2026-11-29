@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fill } from "../../client/i18n";
 import { clientConfig } from "../../client/load";
 import { crewStrings } from "../i18n";
-import { AiMark, cardDotsSummary, CheckTag, CollapsedFields, DotMark, DotRow, dotsSummary, DueTag, dueTone, employeeOptionText, LevelBadge, relativeDueText, VerdictLine, withEmployee } from "./components";
+import { AiMark, cardDotsSummary, CheckTag, CollapsedFields, DotMark, DotRow, DueTag, dueTone, employeeOptionText, LevelBadge, relativeDueText, VerdictLine, withEmployee } from "./components";
 import type { Dot } from "../trust/types";
 import { shortDate } from "../time";
 import { checkLabel, checkSentence } from "./glossary";
@@ -168,15 +168,7 @@ describe("顏色規則（規格第 3 節第 1、2 點）", () => {
   });
 });
 
-describe("圓點（#83：信任頁與員工卡共用）", () => {
-  const tr = crewStrings("trust", language);
-  const count = (key: string, n: number) => key.replace("{count}", String(n));
-
-  it("摘要只列出有的結果，依通過、做錯了、其他退回的順序", () => {
-    expect(dotsSummary(["ok", "wrong", "ok"], language)).toBe([count(tr.dotsAriaOk, 2), count(tr.dotsAriaWrong, 1)].join(tr.dotsAriaSeparator));
-    expect(dotsSummary(["neutral", "ok"], language)).toBe([count(tr.dotsAriaOk, 1), count(tr.dotsAriaNeutral, 1)].join(tr.dotsAriaSeparator));
-    expect(dotsSummary([], language)).toBe("");
-  });
+describe("圓點（#83；#205 起只有員工卡）", () => {
 
   it("DotMark：做錯了是 ×，其他是空的；螢幕閱讀器不讀；可加上畫面自己的 class", () => {
     expect(html(createElement(DotMark, { dot: "wrong" }))).toContain('<span class="crew-dot" data-dot="wrong" aria-hidden="true">×</span>');

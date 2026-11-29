@@ -25,6 +25,8 @@ interface Props {
   // 桌機（#335，畫板 QA）與手機（#354，畫板 G-Mobile-QA）的問答頁：單行輸入列（輸入框與「提問」在同一個框內，Enter 送出），
   // 「每題獨立回答」的說明在頁首；手機的預設問題只留膠囊（不顯示情境與情境角色，app.css）
   line?: boolean;
+  // knowledge-crew（#207）：只回答預設問題的示意版（crew-only）。有值時在輸入框上方顯示這一行，自由輸入不送出（預設問題照常）
+  presetsOnly?: string;
 }
 
 // 輸入框的 id：「縮短問題」按下後把焦點移到這裡
@@ -34,13 +36,13 @@ const HINT_ID = "question-hint";
 const roleLabel = (id: string, language: string) => clientConfig.access.roles.find((r) => r.id === id)?.label[language] ?? id;
 
 // 固定在問答頁下方的輸入區（#195）：一行可橫向捲動的預設問題（依情境分組）、自由提問、「每題獨立回答」的說明
-export function QuestionPanel({ language, disabled, text, onText, onAsk, limit, role, presets = true, compact = false, line = false }: Props) {
+export function QuestionPanel({ language, disabled, text, onText, onAsk, limit, role, presets = true, compact = false, line = false, presetsOnly }: Props) {
   const s = strings(language);
   const scenarios = role === undefined ? clientConfig.scenarios.scenarios : roleScenarios(clientConfig.scenarios, role);
   const off = disabled || limit !== null;
   // 接近 500 字時顯示字數，超過時邊線換 danger、下方說明、停用提問（不送出所以不計次）
   const length = questionLength(text);
-  const blocked = off || text.trim() === "" || length.over;
+  const blocked = off || text.trim() === "" || length.over || Boolean(presetsOnly);
   // 預設問題（首頁是依身分的「常見問題」）：一般在輸入框上方，compact 時在下方
   const presetList = presets && (
     <div id={PRESETS_ID} className="presets" role="group" aria-label={role === undefined ? s.presetQuestions : s.home.commonQuestions}>
@@ -90,6 +92,7 @@ export function QuestionPanel({ language, disabled, text, onText, onAsk, limit, 
         </Notice>
       )}
       {!compact && presetList}
+      {presetsOnly && <p className="muted question-presets-only">{presetsOnly}</p>}
       <form
         className={compact ? "free-question free-question--compact" : "free-question"}
         onSubmit={(e) => {

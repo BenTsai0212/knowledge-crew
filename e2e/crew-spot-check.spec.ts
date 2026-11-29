@@ -1,5 +1,5 @@
 // 抽查的畫面（#166，crew ADR 0008 第 7～11 點）：k17（Linden 看重點期間的第 5 件）是虛線框徽章「抽查：這次全部看」＋「?」（#195，沒有關閉按鈕）、內容逐項列出、清單有標籤；
-// k13（第 6 件）的「這次全部看」只改這次怎麼看（不寫入、換一件後回到預設）；信任頁的抽查記號與說明、報表的抽查欄。
+// k13（第 6 件）的「這次全部看」只改這次怎麼看（不寫入、換一件後回到預設）；員工卡圓點的抽查記號、報表的抽查欄。
 // 桌機 1280 與手機 390 各跑一次，截圖附在測試報告（`spot-*.png`）。只在有 crew/demo.json 的客戶執行；/api/ask 一律是 page.route 的假回應（openApp）。
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
@@ -16,10 +16,9 @@ const ledgerRows = (page: Page) => page.getByRole("table", { name: ct.ledger.lis
 const report = (page: Page) => page.getByRole("table", { name: ct.trust.reportLabel });
 const reportSpotCell = (page: Page, employee: string, workType: string) =>
   report(page).locator(`tbody tr[data-employee="${employee}"][data-work-type="${workType}"]`).getByRole("cell").nth(5);
-const spotSummary = (s: { accepted: number; wrong: number; other: number }) =>
-  crewFill(ct.trust.spotSummary, { ...s, count: s.accepted + s.wrong + s.other });
-// 抽查格的名稱：「（原本的結果）（抽查），MM/DD」
-const spotLabel = (result: string) => new RegExp(`^${escape(crewFill(ct.trust.dotSpot, { result, date: "{date}" })).replace("\\{date\\}", ".+")}$`);
+// 員工卡的圓點（#205：時間軸拿掉；整排是一張圖，名稱照 HTML，例如「做錯了 1（抽查時）」「抽查 1 次」）
+const dotsOf = (row: Locator) => row.locator(".crew-dots");
+const spotDot = (row: Locator) => dotsOf(row).locator(".crew-dot[data-spot]");
 
 function rgb(hex: string): string {
   const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
@@ -111,22 +110,24 @@ for (const width of [1280, 390]) {
       await expect(ledgerRows(page).first()).toHaveText(newest);
     });
 
-    test("員工頁的審查方式與紀錄的統計：Rowan、Juniper 那一格有抽查記號與說明；Linden 沒有；報表的抽查欄", async ({ page }, testInfo) => {
+    test("員工頁的圓點與紀錄的統計：Rowan、Juniper 那一格有抽查記號，名稱寫出抽查；Linden 沒有；抽查次數的說明拿掉；報表的抽查欄", async ({ page }, testInfo) => {
       await gotoCrewSection(page, ct.common.sectionEmployees);
       const rowan = trustRow(page, "rowan", "support");
-      await expect(rowan.locator(".crew-trust__dot[data-spot]")).toHaveCount(1);
-      await expect(rowan.locator(".crew-trust__cell").filter({ has: page.locator(".crew-trust__dot[data-spot]") })).toHaveAttribute("aria-label", spotLabel(ct.trust.dotWrong));
-      await expect(rowan.getByText(spotSummary({ accepted: 0, wrong: 1, other: 0 }), { exact: true })).toBeVisible();
-      await expect(rowan.getByText(ct.trust.dotLegendSpot, { exact: true })).toBeVisible();
+      await expect(spotDot(rowan)).toHaveCount(1);
+      await expect(spotDot(rowan)).toHaveAttribute("data-dot", "wrong");
+      await expect(dotsOf(rowan)).toHaveAttribute("aria-label", new RegExp(escape(crewFill(ct.employees.dotsWrongSpot, { count: 1 }))));
+      // #205：「抽查 N 次：…」的說明與每列的「藍框＝抽查」拿掉（頁首的圖例一行有「抽查」）
+      await expect(page.locator(".crew-trust__spot")).toHaveCount(0);
+      await expect(rowan.locator(".crew-dots-legend")).toHaveCount(0);
       const juniper = trustRow(page, "juniper", "dev");
-      await expect(juniper.locator(".crew-trust__cell").filter({ has: page.locator(".crew-trust__dot[data-spot]") })).toHaveAttribute("aria-label", spotLabel(ct.trust.dotOk));
-      await expect(juniper.getByText(spotSummary({ accepted: 1, wrong: 0, other: 0 }), { exact: true })).toBeVisible();
+      await expect(spotDot(juniper)).toHaveAttribute("data-dot", "ok");
+      await expect(dotsOf(juniper)).toHaveAttribute("aria-label", new RegExp(escape(crewFill(ct.employees.dotsSpot, { count: 1 }))));
       const linden = trustRow(page, "linden", "knowledge");
-      await expect(linden.locator(".crew-trust__dot[data-spot]")).toHaveCount(0);
-      await expect(linden.locator(".crew-trust__spot")).toHaveCount(0);
-      await expect(linden.getByText(ct.trust.dotLegendSpot, { exact: true })).toHaveCount(0);
+      await expect(spotDot(linden)).toHaveCount(0);
+      await expect(dotsOf(linden)).not.toHaveAttribute("aria-label", new RegExp(escape(ct.employees.legendSpot)));
+      await expect(linden.locator(".crew-dots-legend")).toHaveCount(0);
       // 抽查記號是外框，不只靠顏色（名稱寫出「抽查」）；外框是 primary
-      await expect(rowan.locator(".crew-trust__dot[data-spot]")).toHaveCSS("outline-color", rgb(theme.colors.primary));
+      await expect(spotDot(rowan)).toHaveCSS("outline-color", rgb(theme.colors.primary));
       await shot(page, testInfo, "trust-rowan", rowan);
 
       // #191：報表在「紀錄」的「看統計」
@@ -139,15 +140,15 @@ for (const width of [1280, 390]) {
       await shot(page, testInfo, "report", report(page));
     });
 
-    test("對 k17 按「通過」後：員工頁 Linden 出現抽查格與說明（通過 1）", async ({ page }) => {
+    test("對 k17 按「通過」後：員工頁 Linden 出現抽查格（名稱是抽查 1 次）", async ({ page }) => {
       const panel = await openWork(page, "k17");
       await panel.getByRole("button", { name: ct.review.accept, exact: true }).click();
       // 通過後不在清單上（#202）
       await expect(listItem(page, "k17")).toHaveCount(0);
       await gotoCrewSection(page, ct.common.sectionEmployees);
       const linden = trustRow(page, "linden", "knowledge");
-      await expect(linden.locator(".crew-trust__dot[data-spot]")).toHaveCount(1);
-      await expect(linden.getByText(spotSummary({ accepted: 1, wrong: 0, other: 0 }), { exact: true })).toBeVisible();
+      await expect(spotDot(linden)).toHaveCount(1);
+      await expect(dotsOf(linden)).toHaveAttribute("aria-label", new RegExp(escape(crewFill(ct.employees.dotsSpot, { count: 1 }))));
       await gotoRecordsStats(page);
       await expect(reportSpotCell(page, "linden", "knowledge")).toHaveText(crewFill(ct.trust.reportSpot, { count: 1, wrong: 0 }));
       expect(await noHorizontalScroll(page)).toBe(true);

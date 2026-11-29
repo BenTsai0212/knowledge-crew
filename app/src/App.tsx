@@ -79,13 +79,14 @@ import { MobileNav } from "./ui/MobileNav";
 import { NavRail } from "./ui/NavRail";
 import { useLayout } from "./ui/layout";
 import { crewMigrations } from "./crew/db/migrate";
+import { findRecorded, RECORDED_ANSWERS, recordedAnswer } from "./crew/qa/recorded";
 import { CrewPage } from "./crew/ui/CrewPage";
 import { CrewTabCount, HomeTodayCard, HomeTodaySummary, useCrewToday } from "./crew/ui/HomeToday";
 import { RecentChangesBell } from "./crew/ui/RecentChanges";
 import type { CrewTarget } from "./crew/ui/sections";
 import { SourceOrigin } from "./crew/ui/SourceOrigin";
 import { CrewTour, CrewTourCard, useCrewTour } from "./crew/ui/Tour";
-import { CREW_ONLY_ACCESS_CODE, crewDefaultView, crewDirectEntryLabel, crewNoAskNote, crewOnlyMode, crewSeed, crewStartIdentity, entryPoints, focusWhenShown, hasCrewDemo, withCrew } from "./crew/ui/entry";
+import { CREW_ONLY_ACCESS_CODE, crewDefaultView, crewDirectEntryLabel, crewOnlyMode, crewRecordedNotes, crewSeed, crewStartIdentity, crewUploadDemo, entryPoints, focusWhenShown, hasCrewDemo, withCrew } from "./crew/ui/entry";
 import { endedExtractions, seenUploads, showsUploadDot } from "./ui/my-uploads";
 import { PresentationBar, type IdentityBump } from "./ui/PresentationBar";
 import { PageHeader } from "./ui/PageHeader";
@@ -223,7 +224,9 @@ export function App() {
   // 拒答的下一步是否列出上傳（#192）：能上傳、且上傳頁籤看得到（展示模式沒有上傳頁籤）
   const canUpload = (access.roles.find((r) => r.id === identity)?.canUpload ?? false) && views(canReview).includes("upload");
   // 首頁與圖譜上切到問答、待審、上傳的入口：目標頁籤看不到時不顯示（crew-only，#91）
-  const entries = entryPoints(views(canReview));
+  const entries = entryPoints(views(canReview), crewOnlyMode);
+  // crew-only 的上傳示意版（#207）：範例文件與預錄的萃取；其他 build 是 null
+  const uploadDemo = crewUploadDemo(language, client.upload.passageMaxChars);
   // knowledge-crew 的今天的工作（#96）：首頁與側欄「AI 員工」的待驗收件數共用一次讀取；切換頁籤與 crew 寫入後重新讀取
   const [crewVersion, setCrewVersion] = useState(0);
   const crewToday = useCrewToday(db, identity, language, views(canReview).includes("crew"), `${view}/${crewVersion}`);
@@ -504,6 +507,9 @@ export function App() {
   // follow：從首頁送出時，回答完成前一直捲到這一題的開頭（#411）
   async function onAsk(question: string, owner = identity, chosen?: Chosen, turnId?: string, follow = false) {
     if (retriever === null || accessCode === null || answering || limit !== null) return;
+    // crew-only 的示意版（#207）：只回答有預錄回答的預設問題，其他問題不送出（輸入框上方有說明）
+    const recorded = crewOnlyMode ? findRecorded(RECORDED_ANSWERS, clientConfig.scenarios, question) : undefined;
+    if (crewOnlyMode && recorded === undefined) return;
     const setTurns = (change: (all: readonly Turn[]) => readonly Turn[]) => setTurnsOf(owner, change);
     const created = (id: string) => follow && setFollowTurn(id);
     const remember = () => setAsked((all) => ({ ...all, [owner]: rememberQuestion(all[owner] ?? [], question, new Date().toISOString()) }));
@@ -530,12 +536,19 @@ export function App() {
       remember();
     } else update({ ...base, streaming: "" });
     const ctx = { retriever, transport: apiTransport({ accessCode }), model: client.model, displayName: client.displayName };
-    const result = await ask(
-      ctx,
-      { identityId: owner, text: chosen?.sent ?? question, language },
-      (streaming) => ticket.isCurrent() && update({ ...base, streaming }),
-      ticket.signal,
-    );
+    // crew-only：預錄的回答，以送出的身分檢查被引用的段落（RLS），不呼叫 /api/*（#207）
+    const result =
+      recorded !== undefined
+        ? await recordedAnswer(recorded, language, {
+            visible: async (id) => db !== null && (await readSource(db, owner, id).catch(() => null)) !== null,
+            retrieved: async () => (await retriever.retrieve(owner, question)).map((p) => p.id),
+          })
+        : await ask(
+            ctx,
+            { identityId: owner, text: chosen?.sent ?? question, language },
+            (streaming) => ticket.isCurrent() && update({ ...base, streaming }),
+            ticket.signal,
+          );
     if (!ticket.isCurrent()) return;
     if (result.kind === "error" && result.error === "invalid_access_code") {
       rejectAccessCode();
@@ -582,7 +595,7 @@ export function App() {
       return;
     }
     const final = await extractionRunner.current.run(documentId, () =>
-      runExtraction({ db, transport: apiTransport({ accessCode }), config: clientConfig }, state, save),
+      runExtraction({ db, transport: uploadDemo?.transport ?? apiTransport({ accessCode }), config: clientConfig }, state, save),
     );
     // 與問答相同：清除被拒的碼，回到輸入畫面
     if (final?.batches.some((b) => b.error === "invalid_access_code")) rejectAccessCode();
@@ -616,7 +629,7 @@ export function App() {
         save(failed);
         return failed;
       }
-      return runConflicts({ db, transport: apiTransport({ accessCode }), config: clientConfig }, planned, save);
+      return runConflicts({ db, transport: uploadDemo?.transport ?? apiTransport({ accessCode }), config: clientConfig }, planned, save);
     });
     if (final?.error === "invalid_access_code") rejectAccessCode();
   }
@@ -911,7 +924,7 @@ export function App() {
               language={language}
               onOpenSource={onOpenSource}
               // 在問答中問（#199）：填進輸入框並切到問答頁，不送出
-              onAskAbout={entries.ask ? (question) => (setDraft(question), setView("qa")) : undefined}
+              onAskAbout={entries.askAbout ? (question) => (setDraft(question), setView("qa")) : undefined}
               canReview={canReview}
               onRetracted={() => setReviewVersion((v) => v + 1)}
               initialSelected={graphFocus}
@@ -964,6 +977,8 @@ export function App() {
               language={language}
               onUploaded={(upload) => {
                 setUploaded((ids) => new Set(ids).add(upload.documentId));
+                // crew-only（#207）：範例以外的文件照常上傳與切段，不萃取、不進待審
+                if (uploadDemo !== null && !uploadDemo.extracts(upload.passages.map((p) => p.content))) return;
                 const state = planExtraction(clientConfig, { ...upload, uploader: identity });
                 const job = { title: upload.title, date: upload.date, state };
                 // detect() 在萃取結束後從 ref 讀取，先寫入，不等下一次 render
@@ -995,6 +1010,8 @@ export function App() {
               canSwitchIdentity={canSwitchIdentity(signIn)}
               focus={uploadFocus}
               onFocused={() => setUploadFocus(null)}
+              sample={uploadDemo?.sample}
+              extractNote={uploadDemo?.sampleOnly}
             />
           ) : (
             <TimelinePage
@@ -1058,7 +1075,7 @@ export function App() {
             onDraft={setDraft}
             // 提問與「再問一次」都切到問答頁，以現在的身分與看得到的資料回答
             onAsk={entries.ask ? (question) => (setView("qa"), void onAsk(question, identity, undefined, undefined, true)) : undefined}
-            askNote={crewNoAskNote(language)}
+            askNote={crewOnlyMode ? crewRecordedNotes(language).presetsOnly : undefined}
             onStartReview={() => setView("review")}
             viewed={viewed[identity] ?? NONE}
             onOpenDocument={(id) => (setFocusDocument(id), setView("timeline"))}
@@ -1080,7 +1097,7 @@ export function App() {
           )}
           <div className="qa-center">
             {/* 頁首（#335、#179）：每個版面都有（每頁一個 h1）；展示模式的頂端列已有頁籤，只給報讀器 */}
-            <PageHeader className={presentationBar ? "qa-header visually-hidden" : "qa-header"} title={s.tabQa} lead={s.qaHeaderNote} />
+            <PageHeader className={presentationBar ? "qa-header visually-hidden" : "qa-header"} title={s.tabQa} lead={crewOnlyMode ? crewRecordedNotes(language).header : s.qaHeaderNote} />
             {offline && <Notice kind="warning" title={s.qaProblems.offline} className="notice--offline" />}
             {db === null && <p className="card muted">{s.loading}</p>}
             {/* 線上 demo：提問會傳給模型供應商（#100 計畫第 8 項） */}
@@ -1174,6 +1191,7 @@ export function App() {
                 presets={!presentationMode}
                 // 桌機（#335，畫板 QA）、手機（#354，畫板 G-Mobile-QA）與展示模式（#349）是單行輸入列；平板照舊
                 line={desktop || phone || presentationBar}
+                presetsOnly={crewOnlyMode ? crewRecordedNotes(language).presetsOnly : undefined}
               />
             )}
           </div>
