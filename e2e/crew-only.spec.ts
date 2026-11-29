@@ -1,9 +1,10 @@
 // 只展示 AI 員工的 build（VITE_CREW_ONLY=1，#84，crew ADR 0005）：只在這個 build 執行（playwright.config.ts）。
-// 不要求邀請碼、「直接體驗」以主管進入首頁（今天的工作在首頁，#96）、左側欄是首頁、圖譜、時間軸與 AI 員工（#91，RFC 0001 的 2026-11-22 修訂）、
-// 首頁與圖譜沒有提問的入口、身分可切換，整個流程沒有任何 /api/* 請求。
+// 不要求邀請碼、「直接體驗」以主管進入首頁（今天的工作在首頁，#96）、左側欄是首頁、問答、圖譜、時間軸、待審（能驗收的身分）與 AI 員工
+// （#91，RFC 0001 的 2026-11-22 修訂；#207 加回問答與待審，crew ADR 0005 的 2026-11-29 修訂）、問答是預錄的回答（只答預設問題，
+// 切到看不到的身分變成拒答）、圖譜沒有「在問答中問」、身分可切換，整個流程沒有任何 /api/* 請求。
 // 部署的是 assets-only（wrangler.crew-demo.jsonc），沒有 /api/*：這裡讓 /api/* 一被呼叫就失敗並記錄下來。
 import { expect, test, type Page } from "@playwright/test";
-import { blockModelDownload, chooseAccount, EVALS_PATH, gotoView, s, signInPanel, switchIdentity, userCard } from "./support/app";
+import { blockModelDownload, chooseAccount, EVALS_PATH, gotoView, passSameName, presetQuestions, s, signInPanel, sourcePanel, switchIdentity, userCard } from "./support/app";
 import { access, language, readClientJson } from "./support/client";
 import { ct, crewContent, crewSections, gotoCrewSection, gotoWorksBoard, hasCrewDemo, homeToday, openCrew, reviewPanel, tourCard, tourDialog, walkTour } from "./support/crew";
 import { toFlowbackDocument } from "../app/src/crew/knowledge/flowback";
@@ -28,13 +29,17 @@ test.afterEach(() => {
 
 const directEntry = (page: Page) => signInPanel(page).getByRole("button", { name: ct.common.directEntry, exact: true });
 const navViews = (page: Page) => page.locator(":is(.primary-tabs, .mobile-tabbar, .nav-rail) [data-view]");
-// 左側欄（手機是底部分頁列）的頁籤：knowledge-kit 的首頁、圖譜、時間軸，AI 員工接在後面（#91）
-const VIEWS = ["home", "graph", "timeline", "crew"];
+// 左側欄（手機是底部分頁列）的頁籤：knowledge-kit 的首頁、問答、圖譜、時間軸、待審（只給能驗收的身分），AI 員工接在後面（#91、#207）
+const VIEWS = (canReview = true) => (canReview ? ["home", "qa", "graph", "timeline", "review", "crew"] : ["home", "qa", "graph", "timeline", "crew"]);
+// 一開始的身分（主管，能驗收）與不能驗收也不能上傳的身分（訪客）
+const startRole = access.roles.find((r) => r.canReview) ?? access.roles[0];
+const guestRole = access.roles.find((r) => !r.canReview && !r.canUpload);
 
-async function expectViews(page: Page): Promise<void> {
-  await expect(navViews(page)).toHaveCount(VIEWS.length);
-  for (const [i, view] of VIEWS.entries()) await expect(navViews(page).nth(i)).toHaveAttribute("data-view", view);
-  for (const label of [s.tabQa, s.tabUpload, s.tabReview, s.tabEvals]) {
+async function expectViews(page: Page, canReview = true): Promise<void> {
+  const views = VIEWS(canReview);
+  await expect(navViews(page)).toHaveCount(views.length);
+  for (const [i, view] of views.entries()) await expect(navViews(page).nth(i)).toHaveAttribute("data-view", view);
+  for (const label of [s.tabUpload, s.tabEvals]) {
     await expect(page.getByRole("navigation", { name: s.views }).getByRole("button", { name: new RegExp(`^${label}`) })).toHaveCount(0);
   }
 }
@@ -44,14 +49,25 @@ async function expectNoOverflow(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
 
-// 首頁：沒有提問框、預設問題與「問過的問題」，提問框的位置是一行說明
-async function expectHomeWithoutAsk(page: Page): Promise<void> {
+// 首頁（#207）：提問框與常見問題回來了，上方是「只回答預設問題」的一行；能驗收的身分有「等你處理」；沒有上傳，所以沒有「有更新」
+async function expectHome(page: Page, canReview = true): Promise<void> {
   await expect(page.locator(".home")).toBeVisible();
-  await expect(page.getByText(ct.common.noAsk, { exact: true })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: s.questionLabel })).toHaveCount(0);
-  await expect(page.getByRole("group", { name: s.home.commonQuestions })).toHaveCount(0);
-  await expect(page.locator(".home__asked, .home__waiting, .home__updates")).toHaveCount(0);
+  await expect(page.getByText(ct.common.qaPresetsOnly, { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: s.questionLabel })).toBeVisible();
+  await expect(page.getByRole("group", { name: s.home.commonQuestions })).toBeVisible();
+  await expect(page.locator(".home__waiting")).toHaveCount(canReview ? 1 : 0);
+  await expect(page.locator(".home__updates")).toHaveCount(0);
   await expect(page.locator(".home__documents")).toBeVisible();
+}
+
+// 問答頁的預設問題：點了之後等回答（同名的反問選「都想知道」），回傳這一題的回答區塊
+async function askPreset(page: Page, question: string) {
+  await page.getByRole("group", { name: s.presetQuestions }).getByRole("button", { name: question, exact: true }).click();
+  const answer = page.locator("section.answer").last();
+  await expect(answer.getByRole("heading", { name: question })).toBeVisible();
+  await passSameName(answer);
+  await expect(answer.getByText(s.answering)).toHaveCount(0);
+  return answer;
 }
 
 // 圖譜：畫布有節點；回傳一個名稱不重複的節點名稱（沒有時是 null）
@@ -103,7 +119,7 @@ test.describe("桌機", () => {
     await expect(homeToday(page).getByRole("button", { name: new RegExp(`^${ct.home.actionReview}`) }).first()).toBeVisible();
     // 側欄的 AI 員工有待驗收件數
     await expect(page.locator('.primary-tabs [data-view="crew"] .crew-tab-count')).toHaveText(/^[1-9]\d*/);
-    await expect(navViews(page)).toHaveCount(VIEWS.length);
+    await expect(navViews(page)).toHaveCount(VIEWS().length);
     await expect(navViews(page).last()).toHaveAttribute("data-view", "crew");
     await expectViews(page);
     await expect(userCard(page).getByRole("button", { name: s.changeAccessCode, exact: true })).toHaveCount(0);
@@ -138,10 +154,10 @@ test.describe("桌機", () => {
     test.skip(guest === undefined, "沒有不能審查也不能上傳的身分");
     await enter(page);
     await switchIdentity(page, guest!.id);
-    // 訪客沒有可做的事：首頁不顯示今天的工作，同樣沒有提問與「有更新」的入口
+    // 訪客沒有可做的事：首頁不顯示今天的工作；有提問框（預設問題），沒有「等你處理」與「有更新」，頁籤沒有待審
     await expect(homeToday(page)).toHaveCount(0);
-    await expectHomeWithoutAsk(page);
-    await expect(navViews(page)).toHaveCount(VIEWS.length);
+    await expectHome(page, false);
+    await expectViews(page, false);
     await openCrew(page);
     // 預設是「工作」的清單（#191）：訪客沒有資料時是空狀態；看板（原本的「總覽」）同樣是空狀態
     await expect(page.getByText(ct.review.awaitingEmpty, { exact: true })).toBeVisible();
@@ -156,7 +172,7 @@ test.describe("桌機", () => {
     await panel.getByRole("button", { name: s.signInSubmit, exact: true }).click();
     await expect(page.locator(".home")).toBeVisible();
     await expect(crewSections(page)).toHaveCount(0);
-    await expect(navViews(page)).toHaveCount(VIEWS.length);
+    await expectViews(page, access.roles[0].canReview);
   });
 
   // 回流知識庫（#92 PR 3）：驗收、寫入文件與段落、原文的來源都在瀏覽器內完成，不呼叫 /api/*（afterEach）
@@ -183,24 +199,84 @@ test.describe("桌機", () => {
   });
 
   for (const path of [EVALS_PATH, "/?mode=presentation"]) {
-    test(`網址 ${path} 不改變畫面：頁籤仍是首頁、圖譜、時間軸、AI 員工`, async ({ page }) => {
+    test(`網址 ${path} 不改變畫面：頁籤仍是首頁、問答、圖譜、時間軸、待審、AI 員工`, async ({ page }) => {
       await enter(page, path);
-      await expect(navViews(page)).toHaveCount(VIEWS.length);
+      await expect(navViews(page)).toHaveCount(VIEWS().length);
       await expect(navViews(page).last()).toHaveAttribute("data-view", "crew");
       await expectViews(page);
     });
   }
 });
 
+// 問答示意版（#207）：預設問題的回答是預錄的（client/crew/recorded-answers.json），不呼叫 /api/*（afterEach）
+// 用的題目：情境角色是一開始的身分（主管）的第一題，以主管回答、以訪客拒答（參考情境的長堤專案只有主管看得到）
+const managerPreset = presetQuestions.find((q) => q.role === startRole.id);
+
+test.describe("問答示意（#207）", () => {
+  test.use({ viewport: { width: 1440, height: 900 } });
+
+  test("頁首是示意的說明；點預設問題出現有引用的回答，點引用打開右側原文；切到看不到的身分變成拒答", async ({ page }) => {
+    test.skip(managerPreset === undefined || guestRole === undefined, "沒有主管的預設問題或沒有訪客");
+    await enter(page);
+    await gotoView(page, "qa");
+    await expect(page.locator(".qa-header").getByText(ct.common.qaRecorded, { exact: true })).toBeVisible();
+    await expect(page.locator(".qa-header").getByText(s.qaHeaderNote, { exact: true })).toHaveCount(0);
+
+    const answer = await askPreset(page, managerPreset!.text);
+    await expect(answer.locator(".answer__body")).toBeVisible();
+    await expect(answer.locator(".refusal")).toHaveCount(0);
+    const citations = answer.locator("button.citation");
+    expect(await citations.count()).toBeGreaterThan(0);
+    await citations.first().click();
+    await expect(sourcePanel(page)).toBeVisible();
+
+    // 同一題換成看不到被引用段落的身分：現有的拒答畫面（和真的問答一樣只答你看得到的）
+    await switchIdentity(page, guestRole!.id);
+    await gotoView(page, "qa");
+    const refused = await askPreset(page, managerPreset!.text);
+    await expect(refused.locator(".refusal")).toContainText(s.refusal);
+    await expect(refused.locator("button.citation")).toHaveCount(0);
+  });
+
+  test("自由輸入不送出：輸入框上方是「只回答預設問題」的說明，按 Enter 不會多一題", async ({ page }) => {
+    await enter(page);
+    await gotoView(page, "qa");
+    await expect(page.getByText(ct.common.qaPresetsOnly, { exact: true })).toBeVisible();
+    const input = page.getByPlaceholder(s.questionPlaceholder);
+    await input.fill("E2E 示意版的自由輸入");
+    await expect(page.getByRole("button", { name: s.askButton, exact: true })).toBeDisabled();
+    await input.press("Enter");
+    await expect(page.locator("section.answer")).toHaveCount(0);
+    await expect(input).toHaveValue("E2E 示意版的自由輸入");
+  });
+
+  test("首頁的常見問題切到問答並回答；待審頁能開", async ({ page }) => {
+    await enter(page);
+    const home = page.getByRole("group", { name: s.home.commonQuestions });
+    const first = home.getByRole("button").first();
+    const question = (await first.innerText()).trim();
+    await first.click();
+    await expect(page.locator('[data-view="qa"][aria-current="page"]')).toHaveCount(1);
+    const answer = page.locator("section.answer").last();
+    await expect(answer.getByRole("heading", { name: question })).toBeVisible();
+    await passSameName(answer);
+    await expect(answer.locator("button.citation").first()).toBeVisible();
+
+    await gotoView(page, "review");
+    await expect(page.locator(".review-page").getByRole("heading", { level: 1, name: s.tabReview })).toBeVisible();
+    await expect(page.getByRole("alert")).toHaveCount(0);
+  });
+});
+
 test.describe("桌機 1280：首頁、圖譜、時間軸（#91）", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("三個頁都能開，沒有提問的入口，不破版", async ({ page }) => {
+  test("三個頁都能開，圖譜沒有「在問答中問」，不破版", async ({ page }) => {
     await enter(page);
     await expectViews(page);
 
     await gotoView(page, "home");
-    await expectHomeWithoutAsk(page);
+    await expectHome(page);
     await expectNoOverflow(page);
 
     const name = await openGraph(page);
@@ -239,13 +315,16 @@ test.describe("手機", () => {
 test.describe("手機 390：首頁、圖譜、時間軸（#91）", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("底部分頁列是首頁、圖譜、時間軸、AI 員工；三個頁都能開，沒有提問的入口，不破版", async ({ page }) => {
+  test("底部分頁列是首頁、問答、圖譜、AI 員工與「更多」（時間軸、待審）；三個頁都能開，圖譜沒有「在問答中問」，不破版", async ({ page }) => {
     await enter(page);
-    await expectViews(page);
-    await expect(page.locator('.mobile-tabbar [data-view="more"]')).toHaveCount(0);
+    // 6 個頁籤超過手機的 5 個（app/src/ui/layout.ts 的 CREW_PHONE_PRIORITY）：時間軸與待審收進「更多」（#207）
+    const tabbar = page.locator(".mobile-tabbar [data-view]");
+    await expect(tabbar).toHaveCount(5);
+    for (const [i, view] of ["home", "qa", "graph", "crew", "more"].entries()) await expect(tabbar.nth(i)).toHaveAttribute("data-view", view);
+    await expect(page.getByRole("navigation", { name: s.views }).getByRole("button", { name: new RegExp(`^${s.tabUpload}`) })).toHaveCount(0);
 
     await gotoView(page, "home");
-    await expectHomeWithoutAsk(page);
+    await expectHome(page);
     await expectNoOverflow(page);
 
     await openGraph(page);
@@ -253,6 +332,15 @@ test.describe("手機 390：首頁、圖譜、時間軸（#91）", () => {
     await expectNoOverflow(page);
 
     await expectTimeline(page);
+    await expectNoOverflow(page);
+  });
+
+  test("問答（#207）：點預設問題出現有引用的回答，不破版", async ({ page }) => {
+    test.skip(managerPreset === undefined, "沒有主管的預設問題");
+    await enter(page);
+    await gotoView(page, "qa");
+    const answer = await askPreset(page, managerPreset!.text);
+    await expect(answer.locator("button.citation").first()).toBeVisible();
     await expectNoOverflow(page);
   });
 
