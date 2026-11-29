@@ -5,7 +5,8 @@ import { crewMigrations } from "../db/migrate";
 import { DEMO_RAW } from "../demo/load";
 import { CREW_TRANSLATIONS } from "../i18n";
 import { visibleViews, type View } from "../../ui/online-demo";
-import { CREW_ONLY_ACCESS_CODE, CREW_ONLY_KIT_VIEWS, crewDefaultView, crewDirectEntryLabel, crewOnlyMode, crewRecordedNotes, crewSeed, crewStartIdentity, crewTabLabel, entryPoints, hasCrewDemo, withCrew } from "./entry";
+import { chunk } from "../../upload/chunk";
+import { CREW_ONLY_ACCESS_CODE, CREW_ONLY_KIT_VIEWS, crewDefaultView, crewDirectEntryLabel, crewOnlyMode, crewRecordedNotes, crewSeed, crewStartIdentity, crewTabLabel, crewUploadDemo, entryPoints, hasCrewDemo, withCrew } from "./entry";
 import { CREW_SECTIONS, DEFAULT_CREW_SECTION } from "./sections";
 
 const off = { enabled: false };
@@ -38,26 +39,26 @@ describe("withCrew：crew 頁籤顯示的條件", () => {
 });
 
 describe("crew-only（VITE_CREW_ONLY=1，#84）", () => {
-  it("首頁、問答、圖譜、時間軸、待審（只給 canReview）與 AI 員工（#91、#207）：線上 demo、評測台都不影響；上傳、評測台不顯示", () => {
+  it("首頁、問答、圖譜、時間軸、上傳、待審（只給 canReview）與 AI 員工（#91、#207）：線上 demo、評測台都不影響；評測台不顯示", () => {
     for (const canReview of [true, false])
       for (const enabled of [true, false])
         for (const evals of [true, false]) {
           const views = withCrew(visibleViews(canReview, { enabled }, false, evals), true, false, true);
-          expect(views).toEqual(canReview ? ["home", "qa", "graph", "timeline", "review", "crew"] : ["home", "qa", "graph", "timeline", "crew"]);
-          for (const hidden of ["upload", "evals"] satisfies View[]) expect(views).not.toContain(hidden);
+          expect(views).toEqual(canReview ? ["home", "qa", "graph", "timeline", "upload", "review", "crew"] : ["home", "qa", "graph", "timeline", "upload", "crew"]);
+          expect(views).not.toContain("evals" satisfies View);
         }
   });
 
   it("knowledge-kit 的頁籤順序沿用 visibleViews()，AI 員工接在後面", () => {
-    expect(CREW_ONLY_KIT_VIEWS).toEqual(["home", "qa", "graph", "timeline", "review"]);
-    expect(withCrew(["timeline", "upload", "qa", "graph", "home"] satisfies View[], true, false, true)).toEqual(["timeline", "qa", "graph", "home", "crew"]);
+    expect(CREW_ONLY_KIT_VIEWS).toEqual(["home", "qa", "graph", "timeline", "upload", "review"]);
+    expect(withCrew(["timeline", "upload", "evals", "qa", "graph", "home"] satisfies View[], true, false, true)).toEqual(["timeline", "upload", "qa", "graph", "home", "crew"]);
     // 展示模式在 crew-only 時一律關閉（online-demo.ts）；即使傳入展示模式的頁籤，也只留看得到的 knowledge-kit 頁籤
     expect(withCrew(visibleViews(true, off, true, false), true, true, true)).toEqual(["qa", "graph", "crew"]);
   });
 
-  it("入口：crew-only 有問答（預設問題）與待審，沒有上傳與圖譜的「在問答中問」（#207）；一般 build 與含問答的線上 demo 不變", () => {
+  it("入口：crew-only 有問答（預設問題）、上傳與待審，沒有圖譜的「在問答中問」（#207）；一般 build 與含問答的線上 demo 不變", () => {
     for (const canReview of [true, false]) {
-      expect(entryPoints(withCrew(visibleViews(canReview, off, false, false), true, false, true), true)).toEqual({ ask: true, askAbout: false, review: canReview, upload: false });
+      expect(entryPoints(withCrew(visibleViews(canReview, off, false, false), true, false, true), true)).toEqual({ ask: true, askAbout: false, review: canReview, upload: true });
       expect(entryPoints(withCrew(visibleViews(canReview, off, false, false), true, false))).toEqual({ ask: true, askAbout: true, review: canReview, upload: true });
       expect(entryPoints(withCrew(visibleViews(canReview, { enabled: true }, false, false), true, false))).toEqual({ ask: true, askAbout: true, review: canReview, upload: true });
     }
@@ -69,6 +70,23 @@ describe("crew-only（VITE_CREW_ONLY=1，#84）", () => {
       expect(crewRecordedNotes(language).presetsOnly).not.toBe("");
     }
     expect(crewRecordedNotes("xx")).toEqual({ header: "", presetsOnly: "" });
+  });
+
+  it("上傳示意版（#207 PR 2）：crew-only 時才有；範例文件與說明每個語言都有，只有範例文件萃取", () => {
+    const max = clientConfig.client.upload.passageMaxChars;
+    expect(crewUploadDemo("zh-TW", max, false)).toBeNull();
+    for (const language of clientConfig.client.languages) {
+      const demo = crewUploadDemo(language, max, true)!;
+      expect(demo.sample?.label).not.toBe("");
+      expect(demo.sampleOnly).not.toBe("");
+      expect(demo.extracts(["其他文件的段落"])).toBe(false);
+    }
+    const demo = crewUploadDemo("zh-TW", max, true)!;
+    expect(demo.extracts(chunk(demo.sample!.text, max))).toBe(true);
+    // 沒有範例文件的客戶：沒有按鈕，所有文件都不萃取
+    const none = crewUploadDemo("zh-TW", max, true, null)!;
+    expect(none.sample).toBeNull();
+    expect(none.extracts(["任何段落"])).toBe(false);
   });
 
   it("沒有 demo.json 的客戶不生效，沿用 knowledge-kit 的頁籤", () => {
