@@ -42,10 +42,10 @@ function firstScreenText(panel: Locator): Promise<string> {
   });
 }
 
-/** k01 已驗收、不在清單上（#202）：從工作帳本「只看退回」的「事後更正」點進去（與 crew-correction.spec.ts 相同） */
+/** k01 已驗收、不在清單上（#202）：從「紀錄」事件「補記錯誤」的那一列點進去（與 crew-correction.spec.ts 相同） */
 async function openFromLedger(page: Page, id: string): Promise<Locator> {
   await gotoCrewSection(page, ct.common.sectionRecords);
-  await crewContent(page).getByRole("combobox", { name: new RegExp(`^${ct.ledger.filterEvent}`) }).selectOption({ label: ct.ledger.eventReturned });
+  await crewContent(page).getByRole("combobox", { name: new RegExp(`^${ct.ledger.filterEvent}`) }).selectOption({ label: ct.ledger.eventCorrected });
   const row = page.getByRole("table", { name: ct.ledger.listLabel }).locator("tbody").getByRole("row").filter({ hasText: ct.ledger.kindCorrected });
   await row.getByRole("button", { name: assignmentTitle(id), exact: true }).click();
   const panel = reviewPanel(page, assignmentTitle(id));

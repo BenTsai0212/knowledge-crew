@@ -1,5 +1,5 @@
 // 審查方式的時間軸（#75，設計規格 v3 第 6.4 節；#191 起在「員工」子頁的員工卡內）：四位員工 demo 開始時的狀態、staff 看到的文字，與手機 390 不破版。
-// 總覽報表（#121；#191 起是「紀錄」的「看統計」）：欄位、點一列或退回的數字追到紀錄並套用篩選、清除篩選，與三種身分、手機 390 的卡片。
+// 紀錄的統計表（#121；#210 起 7 欄）的測試在 crew-ledger.spec.ts。
 // 每個 test 重新開頁，資料庫在瀏覽器記憶體中從 migration 與虛構資料重建。只在有 crew/demo.json 的客戶執行。
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
@@ -13,11 +13,10 @@ import {
   employeeCard,
   employeeName,
   gotoCrewSection,
-  gotoRecordsStats,
   hasCrewDemo,
   openCrew,
+  recordsFilter,
   trustRow,
-  workTypeName,
   reviewPanel,
 } from "./support/crew";
 
@@ -28,14 +27,6 @@ async function openTrustAs(page: Page, identity: string): Promise<void> {
   await switchIdentity(page, identity);
   await openCrew(page);
   await gotoCrewSection(page, ct.common.sectionEmployees);
-}
-
-// 總覽報表在「紀錄」的「看統計」（#191）
-async function openReportAs(page: Page, identity: string): Promise<void> {
-  await openApp(page);
-  await switchIdentity(page, identity);
-  await openCrew(page);
-  await gotoRecordsStats(page);
 }
 
 // 圓點的清單（aria-label 是摘要，例如「通過 9、做錯了 1」）
@@ -159,11 +150,12 @@ test.describe("信任：四種狀態（主管，桌機 1280）", () => {
     await expect(historySteps(row).first()).toHaveText(crewFill(ct.trust.historyProposed, { date: "10/21", count: 10, from: "09/04", to: "10/21" }));
     await card.getByRole("button", { name: ct.employees.linkRecords, exact: true }).click();
     await expect(crewSections(page).getByRole("button", { name: ct.common.sectionRecords, exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(activeFilter(page)).toContainText(employeeName("sorrel"));
-    await expect(activeFilter(page)).not.toContainText(workTypeName("content"));
+    // #210：篩選是工具列的員工選單（只篩員工、事件是全部）
+    await expect(recordsFilter(page, ct.ledger.filterEmployee)).toHaveValue("sorrel");
+    await expect(recordsFilter(page, ct.ledger.filterEvent)).toHaveValue("all");
     await expect(ledgerRows(page).first()).toBeVisible();
     const n = await ledgerRows(page).count();
-    for (let i = 0; i < n; i++) await expect(ledgerRows(page).nth(i)).toContainText(rowMeta("sorrel", "content"));
+    for (let i = 0; i < n; i++) await expect(ledgerRows(page).nth(i).getByRole("cell").nth(2)).toContainText(employeeName("sorrel"));
     for (const id of ["c10", "c09"]) await expect(ledgerRows(page).filter({ hasText: assignmentTitle(id) }).first()).toBeVisible();
     await expect(ledgerRows(page).filter({ hasText: ct.ledger.kindProposed })).toHaveCount(1);
   });
@@ -230,133 +222,5 @@ test("手機 390：只有一格的「看重點」看得到短名，不是空框�
   expect(await narrow.evaluate((b) => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight)).toBe(true);
 });
 
-// ---- 總覽報表（#121） ----
-const report = (page: Page) => page.getByRole("table", { name: ct.trust.reportLabel });
-const reportRows = (page: Page) => report(page).locator("tbody").getByRole("row");
-const reportRow = (page: Page, employee: string, workType: string) =>
-  report(page).locator(`tbody tr[data-employee="${employee}"][data-work-type="${workType}"]`);
+// 紀錄的事件表（統計表的測試在 crew-ledger.spec.ts，#210）
 const ledgerRows = (page: Page) => page.getByRole("table", { name: ct.ledger.listLabel }).locator("tbody").getByRole("row");
-const rowMeta = (employee: string, workType: string) => crewFill(ct.ledger.eventMeta, { employee: employeeName(employee), workType: workTypeName(workType) });
-// 紀錄（原本的工作帳本）頂端的「目前的篩選」
-const activeFilter = (page: Page) => crewContent(page).locator(".crew-ledger__active");
-const noHorizontalScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-
-test.describe("總覽報表（主管，桌機 1280）", () => {
-  test.use({ viewport: { width: 1280, height: 900 } });
-  test.beforeEach(async ({ page }) => openReportAs(page, "manager"));
-
-  test("在「紀錄」的「看統計」；欄位與 Rowan 的數字（三種退回原因分開）", async ({ page }) => {
-    const headers = [
-      ct.trust.reportColumnRow,
-      ct.trust.reportColumnReviews,
-      ct.trust.reportColumnFirstPass,
-      ct.trust.reportHeadWrong,
-      ct.trust.reportHeadDifferent,
-      ct.trust.reportHeadProcess,
-      ct.trust.reportHeadSpot,
-      ct.trust.reportHeadNotInPoints,
-      ct.trust.reportColumnLevel,
-      ct.trust.reportColumnChanges,
-    ];
-    // 退回原因的欄名前有圓點（做錯了是 ×），所以比對包含；表頭是短名，完整的名稱是無障礙名稱與 title（#131）
-    await expect(report(page).locator("thead th")).toContainText(headers);
-    await expect(report(page).locator("thead th")).toHaveCount(headers.length);
-    for (const full of [ct.trust.reportColumnWrong, ct.trust.reportColumnDifferent, ct.trust.reportColumnProcess]) {
-      await expect(report(page).getByRole("columnheader", { name: full, exact: true })).toHaveAttribute("title", full);
-    }
-    // 「第一次就通過」以交辦計：說明在報表上看得到，也是表頭的 title（#131）
-    await expect(report(page).locator("xpath=ancestor::section[1]").getByText(ct.trust.reportFirstPassNote, { exact: true })).toBeVisible();
-    await expect(report(page).getByRole("columnheader", { name: ct.trust.reportColumnFirstPass, exact: true })).toHaveAttribute("title", ct.trust.reportFirstPassNote);
-    // 1280 時表頭不超過兩行，員工・工作類型欄不超過兩行（#131）
-    const lines = (el: Locator) =>
-      el.evaluate((node) => {
-        const range = document.createRange();
-        range.selectNodeContents(node);
-        const style = getComputedStyle(node as Element);
-        const line = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.2;
-        return Math.round(range.getBoundingClientRect().height / line);
-      });
-    for (const th of await report(page).locator("thead th").all()) expect(await lines(th)).toBeLessThanOrEqual(2);
-    for (const name of await report(page).locator("tbody th").all()) expect(await lines(name)).toBeLessThanOrEqual(2);
-    await expect(reportRows(page)).toHaveCount(4);
-    // #191：報表在「紀錄」，時間軸不在同一頁（原本比較報表在時間軸上方）
-    await expect(crewSections(page).getByRole("button", { name: ct.common.sectionRecords, exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(trustRow(page, "rowan", "support")).toHaveCount(0);
-    const rowan = reportRow(page, "rowan", "support");
-    await expect(rowan.getByRole("cell")).toHaveText([
-      // #134：s16 的退回（我想要不一樣的做法）加了一次驗收；#161 加了 s17～s20 四次通過
-      "20",
-      crewFill(ct.trust.reportFirstPass, { percent: 83, passed: 15, total: 18 }),
-      "1",
-      "2",
-      "0",
-      // #166：s12-1 是抽查時做錯了
-      crewFill(ct.trust.reportSpot, { count: 1, wrong: 1 }),
-      // #168：s12-1 退回時勾了「沒被標成重點」
-      "1",
-      ct.trust.levelItem,
-      /.+/,
-    ]);
-    await expect(rowan).toContainText(crewFill(ct.trust.reportLastChange, { date: "10/15", change: ct.trust.reportChangeAutoReset }));
-    expect(await noHorizontalScroll(page)).toBe(true);
-  });
-
-  test("點一列 → 工作帳本篩選成該員工＋該工作類型；清除後回到全部", async ({ page }) => {
-    await reportRow(page, "rowan", "support").getByRole("cell").first().click();
-    await expect(crewSections(page).getByRole("button", { name: ct.common.sectionRecords, exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(activeFilter(page)).toContainText(ct.ledger.activeFilter);
-    await expect(activeFilter(page)).toContainText(employeeName("rowan"));
-    await expect(activeFilter(page)).toContainText(workTypeName("support"));
-    await expect(ledgerRows(page).first()).toBeVisible();
-    const n = await ledgerRows(page).count();
-    for (let i = 0; i < n; i++) await expect(ledgerRows(page).nth(i)).toContainText(rowMeta("rowan", "support"));
-    await crewContent(page).getByRole("button", { name: ct.ledger.clearFilter, exact: true }).click();
-    await expect(activeFilter(page)).toHaveCount(0);
-    await expect(ledgerRows(page).filter({ hasNotText: rowMeta("rowan", "support") }).first()).toBeVisible();
-  });
-
-  test("點退回的數字 → 只看該員工＋該工作類型的退回，筆數與報表相同", async ({ page }) => {
-    const sorrel = reportRow(page, "sorrel", "content");
-    const wrong = sorrel.getByRole("cell").nth(2);
-    const process = sorrel.getByRole("cell").nth(4);
-    const total = Number(await wrong.innerText()) + Number(await process.innerText()) + Number(await sorrel.getByRole("cell").nth(3).innerText());
-    await wrong.getByRole("button").click();
-    await expect(activeFilter(page)).toContainText(ct.ledger.eventReturned);
-    await expect(ledgerRows(page)).toHaveCount(total);
-    for (let i = 0; i < total; i++) {
-      await expect(ledgerRows(page).nth(i)).toHaveAttribute("data-kind", "returned");
-      await expect(ledgerRows(page).nth(i)).toContainText(rowMeta("sorrel", "content"));
-    }
-  });
-});
-
-test("總覽報表：staff 只有自己專案的兩列", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await openReportAs(page, "staff");
-  await expect(reportRows(page)).toHaveCount(2);
-  await expect(reportRow(page, "rowan", "support")).toBeVisible();
-  await expect(reportRow(page, "sorrel", "content")).toBeVisible();
-});
-
-test("總覽報表：guest 是空狀態，沒有報表", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await openReportAs(page, "guest");
-  await expect(page.getByText(ct.trust.empty, { exact: true })).toBeVisible();
-  await expect(report(page)).toHaveCount(0);
-});
-
-test("總覽報表：手機 390 每列一張卡片，沒有水平捲動；點卡片追到工作帳本", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await openReportAs(page, "manager");
-  await expect(reportRows(page)).toHaveCount(4);
-  expect(await noHorizontalScroll(page)).toBe(true);
-  const table = (await report(page).boundingBox())!;
-  for (const row of await reportRows(page).all()) {
-    const box = (await row.boundingBox())!;
-    expect(box.x).toBeGreaterThanOrEqual(table.x);
-    expect(box.x + box.width).toBeLessThanOrEqual(table.x + table.width + 0.5);
-  }
-  await reportRow(page, "linden", "knowledge").getByRole("cell").first().click();
-  await expect(ledgerRows(page).first()).toContainText(rowMeta("linden", "knowledge"));
-  expect(await noHorizontalScroll(page)).toBe(true);
-});

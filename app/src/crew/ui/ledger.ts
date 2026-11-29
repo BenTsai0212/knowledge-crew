@@ -3,6 +3,7 @@
 // #125 加上「提出看重點的建議」：由 relaxProposals()（suggestion-history.ts）推得，同樣不另存。
 // #145 加上守則的事件（提出、記成、確認、修改後確認、不採用、收回）：由守則與其決定推得，同樣不另存。
 // #164 加上事後更正（crew ADR 0008）：更正本身是一個事件，由它觸發的改回逐項看標出 `byCorrection`。
+// #210 交件與驗收標出抽查（`spot`，由 spotChecks() 推得，同樣不另存）；事件的篩選加上「補記錯誤」。
 import type { Transaction } from "@electric-sql/pglite";
 import { clientConfig } from "../../client/load";
 import type { AccessFile, LanguageCode } from "../../client/types";
@@ -14,6 +15,7 @@ import { demoText } from "../demo/texts";
 import { proposedText, revisionText } from "./guideline-text";
 import { sourceLabel } from "./refs";
 import { autoResets } from "../trust/rules";
+import { spotChecks } from "../trust/spot-check";
 import { relaxProposals } from "./suggestion-history";
 import { DEMO_PARAMS } from "../trust/demo-params";
 import type { LevelDecisionKind, ReturnReason, TrustParams } from "../trust/types";
@@ -66,14 +68,15 @@ export interface LedgerEvent {
   note?: string;
   /** 由事後更正觸發的改回逐項看（autoReset）；其他沒有 */
   byCorrection?: true;
+  /** 交件與驗收（submitted、accepted、returned）的那份交件被抽查（#210）；其他沒有 */
+  spot?: true;
 }
 
-/** 事件的篩選（設計規格 v3 第 6.7 節）：全部／只看層級改變／只看退回／只看守則（#145） */
-export type LedgerEventFilter = "all" | "level" | "returned" | "guideline";
+/** 事件的篩選（設計規格 v3 第 6.7 節；v5 的 15-records.html）：全部／審查方式改變／退回／守則（#145）／補記錯誤（#210） */
+export type LedgerEventFilter = "all" | "level" | "returned" | "guideline" | "corrected";
 
 export interface LedgerFilter {
   employeeId?: string | null;
-  workTypeId?: string | null;
   event?: LedgerEventFilter;
 }
 
@@ -126,6 +129,8 @@ export interface LedgerSources {
   proposals?: { reviewId: string; at: string; basis: string[] }[];
   /** 守則與其決定（#145）；省略時沒有 */
   guidelines?: LedgerGuideline[];
+  /** 被抽查的交件 id（#210）；省略時沒有 */
+  spotWorks?: string[];
 }
 
 /** 帳本用的守則：store.ts 的守則；text 是提出時的文字、revisedText 是修改後的文字，都已換成目前語言 */
@@ -224,6 +229,8 @@ export function mergeLedger(sources: LedgerSources, language: LanguageCode): Led
   const works = new Map(sources.works.map((w) => [w.id, w]));
   const reviews = new Map(sources.reviews.map((r) => [r.id, r]));
   const visiblePairs = new Set(sources.assignments.map((a) => pairKey(a.employeeId, a.workTypeId)));
+  const spotWorks = new Set(sources.spotWorks ?? []);
+  const spot = (workId: string) => (spotWorks.has(workId) ? { spot: true as const } : {});
 
   const toAssignment = (a: AssignmentSummary): LedgerAssignment => ({
     id: a.id,
@@ -252,13 +259,13 @@ export function mergeLedger(sources: LedgerSources, language: LanguageCode): Led
   for (const w of sources.works) {
     const a = assignments.get(w.assignmentId);
     if (!a) continue;
-    events.push({ ...base(a), id: `submitted:${w.id}`, kind: "submitted", at: w.submittedAt, actor: a.employeeId, round: w.round });
+    events.push({ ...base(a), id: `submitted:${w.id}`, kind: "submitted", at: w.submittedAt, actor: a.employeeId, round: w.round, ...spot(w.id) });
   }
   for (const r of sources.reviews) {
     const a = assignmentOfReview(r.id);
     if (!a) continue;
     const round = works.get(r.workId)?.round ?? null;
-    events.push({ ...base(a), id: `${r.verdict}:${r.id}`, kind: r.verdict, at: r.decidedAt, actor: r.decidedBy, round, reason: r.reason });
+    events.push({ ...base(a), id: `${r.verdict}:${r.id}`, kind: r.verdict, at: r.decidedAt, actor: r.decidedBy, round, reason: r.reason, ...spot(r.workId) });
   }
   for (const d of sources.decisions) {
     // RLS 已於 crew/0003 收緊到同一員工 × 同一工作類型（#49）；這裡的過濾保留，作為雙重保護
@@ -338,39 +345,24 @@ function guidelineEvents(
   return events;
 }
 
-/** 工作欄的守則文字：超過 max 個字元時截斷並加上「…」 */
-export function truncateText(text: string, max = 40): string {
-  const chars = [...text];
-  return chars.length <= max ? text : `${chars.slice(0, max - 1).join("").trimEnd()}…`;
-}
-
 const matchesEvent = (kind: LedgerKind, event: LedgerEventFilter = "all"): boolean => {
   if (event === "all") return true;
   if (event === "level") return inLevelFilter(kind);
   if (event === "guideline") return isGuidelineEvent(kind);
-  // 事後更正（#164）與退回同一組
-  return kind === "returned" || kind === "corrected";
+  // 補記錯誤自成一組（#210；原本與退回同一組）
+  return kind === event;
 };
 
-/** 依員工、工作類型與事件篩選；沒有指定（null、省略或 "all"）的條件不篩選。 */
+/** 依員工與事件篩選；沒有指定（null、省略或 "all"）的條件不篩選。 */
 export function filterLedger(events: readonly LedgerEvent[], filter: LedgerFilter): LedgerEvent[] {
-  return events.filter(
-    (e) =>
-      (filter.employeeId == null || e.employee.id === filter.employeeId) &&
-      (filter.workTypeId == null || e.workTypeId === filter.workTypeId) &&
-      matchesEvent(e.kind, filter.event),
-  );
+  return events.filter((e) => (filter.employeeId == null || e.employee.id === filter.employeeId) && matchesEvent(e.kind, filter.event));
 }
 
-/** 篩選的選項：只來自目前的事件，依出現的先後（id 去重）。 */
-export function ledgerOptions(events: readonly LedgerEvent[]): { employees: { id: string; displayName: string }[]; workTypeIds: string[] } {
+/** 員工選單的選項：只來自目前的事件，依出現的先後（id 去重）。 */
+export function ledgerEmployees(events: readonly LedgerEvent[]): { id: string; displayName: string }[] {
   const employees = new Map<string, { id: string; displayName: string }>();
-  const workTypeIds = new Set<string>();
-  for (const e of events) {
-    if (!employees.has(e.employee.id)) employees.set(e.employee.id, e.employee);
-    workTypeIds.add(e.workTypeId);
-  }
-  return { employees: [...employees.values()], workTypeIds: [...workTypeIds] };
+  for (const e of events) if (!employees.has(e.employee.id)) employees.set(e.employee.id, e.employee);
+  return [...employees.values()];
 }
 
 /** 誰做的：身分用 client/access.json 角色的名稱（目前語言），找不到時顯示 id；員工用顯示名稱。null（依規則自動）回傳 null。 */
@@ -393,7 +385,9 @@ export async function readLedgerSources(
   params: TrustParams = DEMO_PARAMS,
 ): Promise<LedgerSources> {
   // 沒有身分時比照 guest：不讀取（同 today.ts）
-  if (identity === null) return { assignments: [], employees: [], works: [], reviews: [], decisions: [], resets: [], corrections: [], proposals: [], guidelines: [] };
+  if (identity === null) {
+    return { assignments: [], employees: [], works: [], reviews: [], decisions: [], resets: [], corrections: [], proposals: [], guidelines: [], spotWorks: [] };
+  }
   const assignments = await listAssignments(db, identity);
   const employees = await listEmployees(db, identity);
   const works = await readWorks(db, identity);
@@ -401,6 +395,7 @@ export async function readLedgerSources(
   const decisions = await readDecisions(db, identity);
   const resets: LedgerSources["resets"] = [];
   const proposals: NonNullable<LedgerSources["proposals"]> = [];
+  const spotWorks: string[] = [];
   const pairs = new Map(assignments.map((a) => [pairKey(a.employeeId, a.workTypeId), a]));
   for (const { employeeId, workTypeId } of pairs.values()) {
     const inputs = await getTrustInputs(db, identity, employeeId, workTypeId);
@@ -410,6 +405,7 @@ export async function readLedgerSources(
     for (const p of relaxProposals(inputs.reviews, inputs.decisions, params, inputs.corrections)) {
       proposals.push({ reviewId: p.review.id, at: p.at, basis: p.basis.map((r) => r.id) });
     }
+    spotWorks.push(...spotChecks(inputs.works, inputs.reviews, inputs.decisions, inputs.corrections, params).keys());
   }
   return {
     assignments,
@@ -421,6 +417,7 @@ export async function readLedgerSources(
     corrections: await readCorrections(db, identity),
     proposals,
     guidelines: (await listGuidelines(db, identity)).map((g) => toLedgerGuideline(g, language)),
+    spotWorks,
   };
 }
 

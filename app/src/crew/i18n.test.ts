@@ -124,7 +124,6 @@ describe("crewStrings", () => {
 describe("可近用性的字串（#153 附錄 A）", () => {
   const APPENDIX_A: [CrewScreen, string, string, string][] = [
     ["review", "confirmReturnHint", "先選一個退回原因。", "Choose a reason first."],
-    ["trust", "reportOpenLedgerHidden", "（在紀錄查看）", "(show in the records)"],
     ["trust", "historyLabel", "{employee} 的「{workType}」：建議的經過", "{employee} · “{workType}”: how the suggestion went"],
     ["employees", "guidelinesLabel", "{employee} 的守則", "{employee}’s guidelines"],
   ];
@@ -136,7 +135,10 @@ describe("可近用性的字串（#153 附錄 A）", () => {
     }
   });
 
-  it("reportOpenLedger 已刪除", () => {
-    for (const language of ["zh-TW", "en"]) expect(Object.keys(crewStrings("trust", language))).not.toContain("reportOpenLedger");
+  // #210：統計表拿掉「（在紀錄查看）」，數字本身是連結
+  it("reportOpenLedger、reportOpenLedgerHidden 已刪除", () => {
+    for (const language of ["zh-TW", "en"]) {
+      for (const key of ["reportOpenLedger", "reportOpenLedgerHidden"]) expect(Object.keys(crewStrings("trust", language))).not.toContain(key);
+    }
   });
 });

@@ -81,9 +81,9 @@ test.describe("桌機", () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: shotPath("spot-check") });
 
-    // k01 已驗收、不在清單上（#202）：從工作帳本的「事後更正」點進去
+    // k01 已驗收、不在清單上（#202）：從「紀錄」事件「補記錯誤」的那一列點進去
     await gotoCrewSection(page, ct.common.sectionRecords);
-    await crewContent(page).getByRole("combobox", { name: new RegExp(`^${ct.ledger.filterEvent}`) }).selectOption({ label: ct.ledger.eventReturned });
+    await crewContent(page).getByRole("combobox", { name: new RegExp(`^${ct.ledger.filterEvent}`) }).selectOption({ label: ct.ledger.eventCorrected });
     const row = page.getByRole("table", { name: ct.ledger.listLabel }).locator("tbody").getByRole("row").filter({ hasText: ct.ledger.kindCorrected });
     await row.getByRole("button", { name: demoTitle("k01"), exact: true }).click();
     await expect(reviewPanel(page, demoTitle("k01"))).toBeVisible();

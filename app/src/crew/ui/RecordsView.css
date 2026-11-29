@@ -1,0 +1,103 @@
+/* 「紀錄」子頁（#210，v5 的 15-records.html）：工具列一行、事件表與統計表。表格是 ui.css 的 ui-tbl（720px 以下每列一張）；
+   顏色與圓角只用 theme.json 的 CSS 變數（結構測試在 css.test.ts）；danger、success 只用在文字 */
+.crew-records__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  min-width: 0;
+}
+
+.crew-records__select {
+  width: auto;
+  max-width: 100%;
+  min-height: 36px;
+}
+
+@media (pointer: coarse) {
+  .crew-records__select {
+    min-height: 44px;
+  }
+}
+
+.crew-records__card {
+  min-width: 0;
+  padding: 0.5rem 1.25rem 0.75rem;
+}
+
+/* 表頭可換行（英文較長；7 欄在窄的桌機也不撐出頁面） */
+.crew-records__table th {
+  white-space: normal;
+}
+
+.crew-records__date-col {
+  width: 64px;
+}
+
+.crew-records__date {
+  color: var(--color-textMuted);
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.crew-records__event {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 0.1rem;
+}
+
+.crew-records__icon {
+  flex: none;
+  vertical-align: -2px;
+}
+
+.crew-records__bad {
+  color: var(--color-danger);
+}
+
+.crew-records__light {
+  color: var(--color-success);
+}
+
+/* 審查方式改變與補記錯誤：灰底列（手機時整張卡） */
+.crew-records__table tr.crew-records__hl,
+.crew-records__table tr.crew-records__hl td {
+  background: var(--color-surfaceRaised);
+}
+
+.crew-records__num {
+  font-family: var(--font-mono);
+}
+
+.crew-records__count {
+  min-width: 24px;
+  min-height: 24px;
+  font-weight: 700;
+  text-align: end;
+}
+
+/* 欄名＋「?」 */
+.crew-records__head {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.crew-records__more {
+  display: flex;
+  justify-content: center;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--color-border);
+}
+
+@media (max-width: 719px) {
+  .crew-records__card {
+    padding: 0.25rem 1rem 0.75rem;
+  }
+
+  .crew-records__count {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}

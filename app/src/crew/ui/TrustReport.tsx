@@ -1,157 +1,85 @@
-// 信任頁的總覽報表（#121）：每個看得到的「員工 × 工作類型」一列。點一列切到工作帳本並篩選成該員工＋該工作類型，
-// 點退回原因的數字再篩選成「退回」。資料整理在 trust-report.ts；手機時每列改成一張卡片（TrustView.css）。
+// 「紀錄」的統計表（#121；#210 起照 v5 的 15-records.html）：每個看得到的「員工 × 工作類型」一列，七欄：
+// 員工、審查方式、驗收、一次就過、做錯了、抽查、補記錯誤。做錯了、抽查、補記錯誤大於 0 時是連結，切回事件表並篩選那位員工。
+// 數字的定義在欄名旁的「?」。資料整理在 trust-report.ts；手機時每列一張（ui-tbl）。
 import type { ReactNode } from "react";
 import { fill } from "../../client/i18n";
 import type { LanguageCode } from "../../client/types";
-import type { ReturnReason } from "../trust/types";
-import { crewStrings, type CrewTexts } from "../i18n";
-import { DotMark, employeeOptionText, LevelBadge, withEmployee } from "./components";
-import { workTypeLabel } from "./labels";
+import { Qmark } from "../../ui/Qmark";
+import { crewStrings } from "../i18n";
+import { EmployeeName, employeeOptionText } from "./components";
 import type { LedgerFilter } from "./ledger";
-import { shortDate } from "./trust";
-import { firstPassPercent, type LevelChangeKind, type TrustReportRow } from "./trust-report";
-
-type T = CrewTexts<"trust">;
-
-// 表頭用短名（桌機 1280 時表頭不超過兩行，#131）；完整的名稱是表頭的 title 與無障礙名稱，也是手機卡片的欄名
-const REASONS: {
-  reason: ReturnReason;
-  key: "reportColumnWrong" | "reportColumnDifferent" | "reportColumnProcess";
-  head: "reportHeadWrong" | "reportHeadDifferent" | "reportHeadProcess";
-  dot: "wrong" | "neutral";
-}[] = [
-  { reason: "wrong", key: "reportColumnWrong", head: "reportHeadWrong", dot: "wrong" },
-  { reason: "different_approach", key: "reportColumnDifferent", head: "reportHeadDifferent", dot: "neutral" },
-  { reason: "process", key: "reportColumnProcess", head: "reportHeadProcess", dot: "neutral" },
-];
-
-const CHANGE_TEXT = {
-  relax: "reportChangeRelax",
-  revoke: "reportChangeRevoke",
-  autoReset: "reportChangeAutoReset",
-} as const satisfies Record<LevelChangeKind, keyof T>;
-
-/** 最近一次層級變化的文字：由事後更正觸發的改回逐項看另用一句（#168） */
-const changeText = (change: NonNullable<TrustReportRow["lastChange"]>, t: T): string =>
-  change.kind === "autoReset" && change.byCorrection ? t.reportChangeAutoResetCorrection : t[CHANGE_TEXT[change.kind]];
+import { firstPassPercent, type TrustReportRow } from "./trust-report";
 
 interface Props {
   rows: readonly TrustReportRow[];
   language: LanguageCode;
-  /** 切到工作帳本並套用篩選；沒有時（單獨使用畫面）列不能點 */
-  openLedger?: (filter: LedgerFilter) => void;
+  /** 切回事件表並套用篩選；沒有時數字不是連結 */
+  openEvents?: (filter: LedgerFilter) => void;
 }
 
-export function TrustReport({ rows, language, openLedger }: Props) {
+export function TrustReport({ rows, language, openEvents }: Props) {
   const t = crewStrings("trust", language);
-  const levelText = (row: TrustReportRow) => (row.level === "light" ? t.levelLight : t.levelItem);
+  // 「其中錯在沒標記的地方 N 次」：表上各列的合計（每列的數字是 readTrust() 的 misses.notInPoints）
+  const notInPoints = rows.reduce((sum, r) => sum + r.notInPoints, 0);
+  const head = (text: string, tip?: { label: string; body: string }) => (
+    <th scope="col" className="num">
+      {tip ? (
+        <span className="crew-records__head">
+          {text}
+          <Qmark label={tip.label} align="right">
+            {tip.body}
+          </Qmark>
+        </span>
+      ) : (
+        text
+      )}
+    </th>
+  );
   return (
-    <section className="card crew-trust-report" aria-labelledby="crew-trust-report-title">
-      <div className="crew-trust-report__heading">
-        <h2 id="crew-trust-report-title">{t.reportTitle}</h2>
-        <p className="muted">{t.reportIntro}</p>
-        <p className="muted crew-trust-report__note">{t.reportFirstPassNote}</p>
-      </div>
-      <table className="crew-trust-report__table" aria-label={t.reportLabel}>
+    <section className="ui-card ui-card--flush crew-records__card">
+      <table className="ui-tbl crew-records__table" aria-label={t.reportLabel}>
         <thead>
           <tr>
-            <th scope="col">{t.reportColumnRow}</th>
-            <th scope="col" className="crew-trust-report__num">{t.reportColumnReviews}</th>
-            <th scope="col" className="crew-trust-report__num" title={t.reportFirstPassNote}>
-              {t.reportColumnFirstPass}
-            </th>
-            {REASONS.map((r) => (
-              <th key={r.reason} scope="col" className="crew-trust-report__num" title={t[r.key]} aria-label={t[r.key]}>
-                <span className="crew-trust-report__reason">
-                  <DotMark dot={r.dot} className="crew-trust__dot" />
-                  {t[r.head]}
-                </span>
-              </th>
-            ))}
-            <th scope="col" className="crew-trust-report__num" title={t.reportColumnSpot} aria-label={t.reportColumnSpot}>
-              {t.reportHeadSpot}
-            </th>
-            <th scope="col" className="crew-trust-report__num" title={t.reportColumnNotInPoints} aria-label={t.reportColumnNotInPoints}>
-              {t.reportHeadNotInPoints}
-            </th>
+            <th scope="col">{t.reportColumnEmployee}</th>
             <th scope="col">{t.reportColumnLevel}</th>
-            <th scope="col">{t.reportColumnChanges}</th>
+            {head(t.reportColumnReviews)}
+            {head(t.reportColumnFirstPass, { label: t.reportFirstPassTipLabel, body: t.reportFirstPassTip })}
+            {head(t.reportColumnWrong)}
+            {head(t.reportColumnSpot)}
+            {head(t.reportColumnCorrections, { label: t.reportCorrectionsTipLabel, body: fill(t.reportCorrectionsTip, { count: notInPoints }, language) })}
           </tr>
         </thead>
         <tbody>
           {rows.map((row) => {
-            const pair = { employeeId: row.employee.id, workTypeId: row.workTypeId };
-            const names = { employee: employeeOptionText(row.employee.displayName, language), workType: workTypeLabel(row.workTypeId, language) };
             const percent = firstPassPercent(row.firstPass);
-            const title = withEmployee(t.reportRow, { workType: names.workType }, row.employee.displayName, language);
+            const employee = employeeOptionText(row.employee.displayName, language);
+            // 大於 0 時是連結：切回事件表並篩選那位員工（＋事件）
+            const count = (value: number, label: string, event?: LedgerFilter["event"]): ReactNode =>
+              openEvents && value > 0 ? (
+                <button
+                  type="button"
+                  className="link crew-records__count"
+                  aria-label={fill(label, { count: value, employee }, language)}
+                  onClick={() => openEvents({ employeeId: row.employee.id, ...(event ? { event } : {}) })}
+                >
+                  {value}
+                </button>
+              ) : (
+                value
+              );
             return (
-              <tr
-                key={`${row.employee.id}/${row.workTypeId}`}
-                className="crew-trust-report__row"
-                data-employee={row.employee.id}
-                data-work-type={row.workTypeId}
-                // 列的任何地方都可以點；鍵盤與螢幕閱讀器用第一格的按鈕
-                onClick={openLedger && (() => openLedger(pair))}
-              >
-                <th scope="row" className="crew-trust-report__name">
-                  {openLedger ? (
-                    // 名稱是看得到的標題＋隱藏的「在工作帳本查看」（#153 第 4 點，WCAG 2.5.3）
-                    <button type="button" className="link">
-                      {title} <span className="visually-hidden">{t.reportOpenLedgerHidden}</span>
-                    </button>
-                  ) : (
-                    title
-                  )}
-                </th>
-                <Cell label={t.reportColumnReviews} num>
-                  {row.reviews}
-                </Cell>
-                <Cell label={t.reportColumnFirstPass} num>
-                  {percent === null ? t.reportNone : fill(t.reportFirstPass, { percent, ...row.firstPass })}
-                </Cell>
-                {REASONS.map((r) => {
-                  const count = row.returns[r.reason];
-                  return (
-                    <Cell key={r.reason} label={t[r.key]} num>
-                      {openLedger && count > 0 ? (
-                        <button
-                          type="button"
-                          className="link crew-trust-report__count"
-                          aria-label={fill(t.reportOpenReturned, { ...names, reason: t[r.key], count }, language)}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            openLedger({ ...pair, event: "returned" });
-                          }}
-                        >
-                          {count}
-                        </button>
-                      ) : (
-                        count
-                      )}
-                    </Cell>
-                  );
-                })}
-                {/* 抽查（#166）：已驗收的抽查次數（其中做錯了） */}
-                <Cell label={t.reportColumnSpot} num>
-                  {row.spot === null ? t.reportNone : fill(t.reportSpot, row.spot)}
-                </Cell>
-                {/* 錯在沒標成重點的地方（#168）：0 也顯示，比照退回原因 */}
-                <Cell label={t.reportColumnNotInPoints} num>
-                  {row.notInPoints}
-                </Cell>
-                <Cell label={t.reportColumnLevel}>
-                  <LevelBadge level={row.level}>{levelText(row)}</LevelBadge>
-                </Cell>
-                <Cell label={t.reportColumnChanges}>
-                  <span className="crew-trust-report__changes">
-                    <span>{fill(t.reportChanges, { count: row.levelChanges }, language)}</span>
-                    <span className="muted">
-                      {row.lastChange === null
-                        ? t.reportNoChange
-                        : fill(t.reportLastChange, { date: shortDate(row.lastChange.at, language), change: changeText(row.lastChange, t) })}
-                    </span>
-                  </span>
-                </Cell>
+              <tr key={`${row.employee.id}/${row.workTypeId}`} data-employee={row.employee.id} data-work-type={row.workTypeId}>
+                <td data-label={t.reportColumnEmployee}>
+                  <EmployeeName name={row.employee.displayName} language={language} />
+                </td>
+                <td data-label={t.reportColumnLevel}>
+                  {row.level === "light" ? <strong className="crew-records__light">{t.levelLight}</strong> : t.levelItem}
+                </td>
+                <Num label={t.reportColumnReviews}>{row.reviews}</Num>
+                <Num label={t.reportColumnFirstPass}>{percent === null ? t.reportNone : fill(t.reportFirstPass, { percent })}</Num>
+                <Num label={t.reportColumnWrong}>{count(row.returns.wrong, t.reportOpenWrong, "returned")}</Num>
+                <Num label={t.reportColumnSpot}>{count(row.spot?.count ?? 0, t.reportOpenSpot)}</Num>
+                <Num label={t.reportColumnCorrections}>{count(row.corrections, t.reportOpenCorrections, "corrected")}</Num>
               </tr>
             );
           })}
@@ -161,10 +89,10 @@ export function TrustReport({ rows, language, openLedger }: Props) {
   );
 }
 
-/** 一格：手機改成卡片時，欄名由 data-label 顯示在數值前（CSS 的 ::before）。 */
-function Cell({ label, num = false, children }: { label: string; num?: boolean; children: ReactNode }) {
+/** 數字格：右對齊、等寬；手機時欄名由 data-label 顯示在數值前（ui.css）。 */
+function Num({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <td className={num ? "crew-trust-report__num" : undefined} data-label={label}>
+    <td className="num crew-records__num" data-label={label}>
       {children}
     </td>
   );

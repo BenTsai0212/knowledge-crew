@@ -45,10 +45,11 @@ test.describe("桌機 1280", () => {
     const date = shortDay(k01Correction!.correctedAt);
     const note = firstClause(k01Correction!.note![language]);
     await gotoCrewSection(page, ct.common.sectionRecords);
-    await crewContent(page).getByRole("combobox", { name: new RegExp(`^${ct.ledger.filterEvent}`) }).selectOption({ label: ct.ledger.eventReturned });
+    await crewContent(page).getByRole("combobox", { name: new RegExp(`^${ct.ledger.filterEvent}`) }).selectOption({ label: ct.ledger.eventCorrected });
     const row = rows(page).filter({ hasText: ct.ledger.kindCorrected });
     await expect(row).toHaveCount(1);
-    await expect(row).toContainText(note);
+    // #210：紀錄的事件表不再列備註（備註在驗收面板的經過）
+    await expect(row).not.toContainText(note);
     await row.getByRole("button", { name: assignmentTitle("k01"), exact: true }).click();
 
     const panel = reviewPanel(page, assignmentTitle("k01"));
@@ -120,11 +121,11 @@ for (const width of [1280, 390]) {
     // 手機的原文是 dialog，關閉後才切子頁；桌機的原文欄不擋操作
     await page.keyboard.press("Escape");
 
-    // 帳本：最新兩筆是「因事後更正改回逐項看」與「事後更正」（備註在工作欄）
+    // 紀錄：最新兩筆是「補記錯誤後自動改回全部看」與「補記錯誤」（#210：都是灰底列，不列備註）
     await gotoCrewSection(page, ct.common.sectionRecords);
     await expect(rows(page).nth(0)).toContainText(ct.ledger.kindAutoResetCorrection);
     await expect(rows(page).nth(1)).toContainText(ct.ledger.kindCorrected);
-    await expect(rows(page).nth(1)).toContainText("Cutoff is 15:00, not 17:00");
+    await expect(rows(page).nth(1)).not.toContainText("Cutoff is 15:00, not 17:00");
     expect(await noHorizontalScroll(page)).toBe(true);
     await shot(page, testInfo, "ledger");
 

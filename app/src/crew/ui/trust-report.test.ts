@@ -1,4 +1,4 @@
-// 信任頁的總覽報表（#121）：匯入虛構資料後與工作帳本的事件一致、三種身分的結果，以及純函式的計數。
+// 「紀錄」的統計表（#121；#210 起 7 欄）：匯入虛構資料後與紀錄的事件一致、三種身分的結果，以及純函式的計數。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { clientConfig } from "../../client/load";
 import { openDatabase, type Database } from "../../db/database";
@@ -40,49 +40,41 @@ describe("trustReport：匯入虛構資料後", () => {
     expect(report).toHaveLength(4);
   });
 
-  it("manager：每一列都與工作帳本的事件一致（驗收、三種退回、層級變化與最近一次）", async () => {
+  it("manager：每一列都與紀錄的事件一致（驗收、三種退回、補記錯誤）", async () => {
     const { trust, events, report } = await read("manager");
     for (const row of report) {
       const pair = { employeeId: row.employee.id, workTypeId: row.workTypeId };
-      const all = filterLedger(events, pair);
-      // 「只看退回」也含事後更正（#164），退回次數不算它
-      const returned = filterLedger(events, { ...pair, event: "returned" }).filter((e) => e.kind === "returned");
-      // 「只看層級改變」也含提出看重點的建議（#125），層級變化不算它
-      const level = filterLedger(events, { ...pair, event: "level" }).filter((e) => e.kind !== "proposed");
+      const all = filterLedger(events, { employeeId: pair.employeeId }).filter((e) => e.workTypeId === pair.workTypeId);
+      // 「退回」不再含補記錯誤（#210：補記錯誤自成一組）
+      const returned = all.filter((e) => e.kind === "returned");
+      expect(filterLedger(all, { event: "returned" })).toEqual(returned);
       expect(row.reviews).toBe(all.filter((e) => e.kind === "accepted" || e.kind === "returned").length);
       expect(row.reviews).toBe(trust.rows.find((r) => r.employee.id === pair.employeeId && r.workTypeId === pair.workTypeId)!.reviewCount);
       for (const reason of REASONS) expect(row.returns[reason]).toBe(returned.filter((e) => e.reason === reason).length);
       expect(REASONS.reduce((sum, reason) => sum + row.returns[reason], 0)).toBe(returned.length);
-      expect(row.levelChanges).toBe(level.length);
-      expect(row.lastChange).toEqual(level[0] ? { kind: level[0].kind, at: level[0].at, ...(level[0].byCorrection ? { byCorrection: true } : {}) } : null);
+      expect(row.corrections).toBe(filterLedger(all, { event: "corrected" }).length);
     }
   });
 
   // #134 加了 s16-1（第 1 輪以不一樣的做法退回）；#161 加了 s17～s20（第一次就通過）
-  it("manager：Rowan × 客戶回覆：20 次驗收、做錯了 1／不一樣的做法 2／流程 0，逐項看，層級變化 2 次、最近一次是自動改回", async () => {
+  it("manager：Rowan × 客戶回覆：20 次驗收、做錯了 1／不一樣的做法 2／流程 0，全部看，沒有補記錯誤", async () => {
     const row = find((await read("manager")).report, "rowan", "support");
     expect(row.reviews).toBe(20);
     expect(row.returns).toEqual({ wrong: 1, different_approach: 2, process: 0 });
     expect(row.level).toBe("item");
-    expect(row.levelChanges).toBe(2);
-    expect(row.lastChange).toEqual({ kind: "autoReset", at: "2026-10-15T07:00:00.000Z" });
+    expect(row.corrections).toBe(0);
     // #134 的 s16 第 1 輪退回：第一次就通過 11／14；#161 的 s17～s20 都是第一次就通過：15／18
     expect(row.firstPass).toEqual({ passed: 15, total: 18 });
     expect(firstPassPercent(row.firstPass)).toBe(83);
   });
 
-  it("manager：Linden 是看重點、最近一次是同意改看重點；Sorrel 沒有層級變化、Juniper 同意後收回；三種退回原因分開計數", async () => {
+  it("manager：Linden 是只看標記處、補記錯誤 1 次；Sorrel、Juniper 是全部看；三種退回原因分開計數", async () => {
     const { report } = await read("manager");
     const linden = find(report, "linden", "knowledge");
     expect(linden.level).toBe("light");
-    expect(linden.lastChange).toEqual({ kind: "relax", at: "2026-10-13T02:00:00.000Z" });
-    expect(find(report, "sorrel", "content")).toMatchObject({ reviews: 12, levelChanges: 0, lastChange: null, returns: { wrong: 1, different_approach: 0, process: 1 } });
-    expect(find(report, "juniper", "dev")).toMatchObject({
-      reviews: 15,
-      levelChanges: 2,
-      lastChange: { kind: "revoke", at: "2026-11-10T02:00:00.000Z" },
-      returns: { wrong: 0, different_approach: 1, process: 1 },
-    });
+    expect(linden.corrections).toBe(1);
+    expect(find(report, "sorrel", "content")).toMatchObject({ reviews: 12, level: "item", corrections: 0, returns: { wrong: 1, different_approach: 0, process: 1 } });
+    expect(find(report, "juniper", "dev")).toMatchObject({ reviews: 15, level: "item", corrections: 0, returns: { wrong: 0, different_approach: 1, process: 1 } });
   });
 
   // 抽查（#166）：s12-1 抽查時做錯了、j15 抽查通過；Linden 的 k17 抽查還沒驗收；Sorrel 沒有看重點過
@@ -139,7 +131,7 @@ describe("trustReport／firstPassPercent（純函式）", () => {
   const event = (
     kind: LedgerKind,
     at: string,
-    extra: Partial<Pick<LedgerEvent, "round" | "reason" | "byCorrection">> & { assignmentId?: string; employeeId?: string; workTypeId?: string } = {},
+    extra: Partial<Pick<LedgerEvent, "round" | "reason">> & { assignmentId?: string; employeeId?: string; workTypeId?: string } = {},
   ): LedgerEvent => ({
     id: `${kind}:${at}`,
     kind,
@@ -152,7 +144,6 @@ describe("trustReport／firstPassPercent（純函式）", () => {
     actor: null,
     round: extra.round ?? null,
     reason: extra.reason ?? null,
-    ...(extra.byCorrection ? { byCorrection: true as const } : {}),
   });
 
   it("第一次就通過只看第 1 輪；之後的輪次通過不算；其他組合的事件不算", () => {
@@ -171,15 +162,16 @@ describe("trustReport／firstPassPercent（純函式）", () => {
     expect(firstPassPercent(row.firstPass)).toBe(50);
   });
 
-  it("層級變化：三種都算，最近一次是最新的那一筆", () => {
+  it("審查方式改變與補記錯誤的事件不算驗收", () => {
     const events = [
       event("revoke", "2026-10-03T00:00:00.000Z"),
       event("autoReset", "2026-10-02T00:00:00.000Z"),
+      event("corrected", "2026-10-01T12:00:00.000Z", { assignmentId: "a1", round: 1 }),
       event("relax", "2026-10-01T00:00:00.000Z"),
     ];
     const [row] = trustReport([trustRow("basil", "docs")], events);
-    expect(row.levelChanges).toBe(3);
-    expect(row.lastChange).toEqual({ kind: "revoke", at: "2026-10-03T00:00:00.000Z" });
+    expect(row.reviews).toBe(0);
+    expect(row.firstPass).toEqual({ passed: 0, total: 0 });
   });
 
   it("抽查欄只算已驗收的抽查（還沒驗收的不算），做錯了另外計數", () => {
@@ -189,25 +181,14 @@ describe("trustReport／firstPassPercent（純函式）", () => {
     expect(some.spot).toEqual({ count: 4, wrong: 1 });
   });
 
-  // #168：由事後更正觸發的改回逐項看另外標出；報表的文字是 reportChangeAutoResetCorrection
-  it("層級變化：最近一次是由事後更正觸發的改回時帶 byCorrection，一般做錯了沒有", () => {
-    const corrected = trustReport([trustRow("basil", "docs")], [
-      event("autoReset", "2026-10-03T00:00:00.000Z", { byCorrection: true }),
-      event("autoReset", "2026-10-02T00:00:00.000Z"),
-    ])[0];
-    expect(corrected.lastChange).toEqual({ kind: "autoReset", at: "2026-10-03T00:00:00.000Z", byCorrection: true });
-    const plain = trustReport([trustRow("basil", "docs")], [event("autoReset", "2026-10-02T00:00:00.000Z")])[0];
-    expect(plain.lastChange).toEqual({ kind: "autoReset", at: "2026-10-02T00:00:00.000Z" });
-  });
-
-  it("錯在沒標成重點的地方：取自 readTrust() 的列，0 也是數字", () => {
-    expect(trustReport([trustRow("basil", "docs")], [])[0].notInPoints).toBe(0);
-    expect(trustReport([trustRow("basil", "docs", undefined, { corrections: 2, notInPoints: 3 })], [])[0].notInPoints).toBe(3);
+  it("補記錯誤與錯在沒標成重點的地方：取自 readTrust() 的列，0 也是數字", () => {
+    expect(trustReport([trustRow("basil", "docs")], [])[0]).toMatchObject({ corrections: 0, notInPoints: 0 });
+    expect(trustReport([trustRow("basil", "docs", undefined, { corrections: 2, notInPoints: 3 })], [])[0]).toMatchObject({ corrections: 2, notInPoints: 3 });
   });
 
   it("沒有事件：全部是 0，比例是 null", () => {
     const [row] = trustReport([trustRow("basil", "docs")], []);
-    expect(row).toMatchObject({ reviews: 0, firstPass: { passed: 0, total: 0 }, levelChanges: 0, lastChange: null });
+    expect(row).toMatchObject({ reviews: 0, firstPass: { passed: 0, total: 0 }, corrections: 0 });
     expect(firstPassPercent(row.firstPass)).toBeNull();
   });
 });

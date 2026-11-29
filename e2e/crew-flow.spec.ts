@@ -2,7 +2,7 @@
 // 每個 test 重新開頁，資料庫在瀏覽器記憶體中從 migration 與虛構資料重建。只在有 crew/demo.json 的客戶執行；/api/ask 是假的回應（openApp）。
 import { expect, test, type Page } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
-import { assignSimulateReturn, crewFill, ct, employeeCard, firstReplyBody, gotoCrewSection, hasCrewDemo, openCrew, trustRow } from "./support/crew";
+import { assignSimulateReturn, crewFill, ct, employeeCard, firstReplyBody, gotoCrewSection, hasCrewDemo, openCrew, returnedText, trustRow } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -80,8 +80,8 @@ test("交辦 → 模擬交件 → 退回（做錯了）→ 員工頁的審查方
   await expect(items.first()).toBeVisible();
   const kinds = [
     ct.ledger.kindAssigned,
-    crewFill(ct.ledger.kindSubmitted, { round: 1 }),
-    crewFill(ct.ledger.kindReturned, { reason: ct.ledger.reasonWrong }),
+    ct.ledger.kindSubmitted,
+    returnedText(ct.ledger.reasonWrong),
     ct.ledger.kindAutoReset,
   ];
   const found: string[] = [];
