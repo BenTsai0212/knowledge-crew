@@ -1,9 +1,10 @@
 // 「員工」的員工卡（#83；#205 改為少字版，docs/crew/design/v5/screens/11-employees.html）：頁首的一句說明、圖例一行＋「?」、
 // 兩欄且有事等你決定的卡排前面並加 primary 框；每張卡的標題、審查方式（兩格，不能點）、最近 10 次的圓點、一句目前狀態＋按鈕＋「?」、
-// 底部的「紀錄」「交辦」；拿掉的元素不存在；只能查看的身分沒有按鈕與「交辦」；手機 390 不破版。
+// 守則的三種樣子、每張卡 80 字內；底部的「紀錄」「交辦」；拿掉的元素不存在；只能查看的身分沒有按鈕與「交辦」；手機 390 不破版。
 // 每個 test 重新開頁，資料庫在瀏覽器記憶體中從 migration 與虛構資料重建。
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
+import { language } from "./support/client";
 import { assignmentTitle, crewFill, crewSections, ct, demo, employeeCard as card, employeeName, gotoCrewSection, hasCrewDemo, openCrew, sourceOf, workTypeName } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
@@ -63,10 +64,10 @@ test.describe("員工卡（主管，桌機 1280）", () => {
       );
     }
     for (const id of ["juniper", "linden"]) await expect(card(page, id)).not.toHaveAttribute("data-decide", /.*/);
-    // 卡內仍有審查方式的時間軸，暫時維持一欄；兩欄在 #205 的第 2 個 PR 拿掉時間軸時改
+    // 兩欄（#205 PR 2）：排前面的兩張並排在第一列，第一張在左
     const [a, b] = await Promise.all([card(page, ids[0]).boundingBox(), card(page, ids[1]).boundingBox()]);
-    expect(b!.y).toBeGreaterThan(a!.y);
-    expect(Math.round(b!.x)).toBe(Math.round(a!.x));
+    expect(Math.round(b!.y)).toBe(Math.round(a!.y));
+    expect(b!.x).toBeGreaterThan(a!.x);
   });
 
   test("標題與審查方式：名字是 h2、工作類型小字；兩格只是狀態顯示，不能點", async ({ page }) => {
@@ -162,6 +163,76 @@ test.describe("員工卡（主管，桌機 1280）", () => {
     await expect(page.locator(".crew-trust__basis, .crew-trust__footer button")).toHaveCount(0);
     // 底部只有「紀錄」「交辦」兩個
     await expect(rowan.locator(".crew-employees__links button")).toHaveText([te.linkRecords, te.linkAssign]);
+  });
+
+  test("兩欄：Rowan、Sorrel 在第一列，Juniper、Linden 在第二列", async ({ page }) => {
+    const boxes = await Promise.all(["rowan", "sorrel", "juniper", "linden"].map((id) => card(page, id).boundingBox()));
+    const [rowan, sorrel, juniper, linden] = boxes.map((b) => b!);
+    const firstLeft = Math.min(rowan.x, sorrel.x);
+    expect(Math.round(rowan.y)).toBe(Math.round(sorrel.y));
+    expect(Math.round(juniper.y)).toBe(Math.round(linden.y));
+    expect(juniper.y).toBeGreaterThan(rowan.y);
+    expect(Math.round(juniper.x)).toBe(Math.round(firstLeft));
+    // 一張卡至少 440px（minmax(min(100%,440px),1fr)）
+    for (const b of boxes) expect(b!.width).toBeGreaterThanOrEqual(440);
+  });
+
+  // 80 字是介面文字：不算守則的文字（使用者寫的內容，HTML 的 Rowan 卡含守則也超過 80 字）與只給螢幕閱讀器的文字（visually-hidden）
+  test("每張卡的可見文字 80 字內（innerText，不含「?」收起的內容、守則的文字與空白）", async ({ page }) => {
+    test.skip(language !== "zh-TW", "80 字是中文的字數");
+    for (const id of ["rowan", "sorrel", "juniper", "linden"]) {
+      const text = await card(page, id).evaluate((el) => {
+        const hide = [...el.querySelectorAll<HTMLElement>(".visually-hidden, .crew-employees__guideline-text")];
+        for (const h of hide) h.style.display = "none";
+        const out = (el as HTMLElement).innerText.replace(/\s/g, "");
+        for (const h of hide) h.style.display = "";
+        return out;
+      });
+      expect(text.length, `${id}：${text}`).toBeLessThanOrEqual(80);
+    }
+  });
+
+  test("守則的三種樣子：新提的（primary 框＋三個按鈕）、採用中的（書籤＋「?」＋收回）、沒有守則（一句說明）", async ({ page }) => {
+    const guidelines = (id: string) => card(page, id).locator(".crew-employees__guidelines");
+    const heading = (id: string) => guidelines(id).locator(".crew-employees__guidelines-title");
+    // Rowan：守則 1 條・新提的 1 條（primary 字色）
+    await expect(heading("rowan")).toHaveText(crewFill(te.guidelinesActive, { count: 1 }) + te.guidelinesSeparator + crewFill(te.guidelinesNew, { count: 1 }));
+    const primary = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--color-primary").trim());
+    const color = (value: string) =>
+      page.evaluate((c) => {
+        const probe = document.createElement("span");
+        probe.style.color = c;
+        document.body.append(probe);
+        const out = getComputedStyle(probe).color;
+        probe.remove();
+        return out;
+      }, value);
+    await expect(heading("rowan").locator(".crew-employees__guidelines-new")).toHaveCSS("color", await color(primary));
+    const pending = guidelines("rowan").locator('.crew-employees__guideline[data-status="pending"]');
+    await expect(pending).toHaveCSS("border-top-color", await color(primary));
+    await expect(pending.getByRole("button")).toHaveText([te.guidelineConfirm, te.guidelineEditConfirm, te.guidelineDecline]);
+    // 採用中的：書籤圖示、文字、「?」（60 字內）、收回（ghost）
+    const active = guidelines("rowan").locator('.crew-employees__guideline[data-status="active"]');
+    await expect(active.locator("svg.crew-employees__guideline-icon")).toHaveCount(1);
+    await expect(active.getByRole("button", { name: te.guidelineRetire, exact: true })).toHaveClass(/ui-btn--ghost/);
+    await active.locator(`summary.ui-qmark[aria-label="${te.guidelineTipLabel}"]`).click();
+    const tip = active.locator(".ui-tip__body");
+    await expect(tip).toContainText(te.guidelineFollowed.split("{")[0]);
+    expect(((await tip.innerText()).replace(/\s/g, "")).length).toBeLessThanOrEqual(60);
+    // Sorrel：守則 1 條（沒有新提的）
+    await expect(heading("sorrel")).toHaveText(crewFill(te.guidelinesActive, { count: 1 }));
+    // Juniper：沒有採用中與新提的（不採用的 g06 不列出）
+    await expect(heading("juniper")).toHaveText(te.guidelinesTitle);
+    await expect(guidelines("juniper").getByText(te.guidelinesEmpty, { exact: true })).toBeVisible();
+    await expect(guidelines("juniper").getByRole("listitem")).toHaveCount(0);
+  });
+
+  test("拿掉的元素（#205 PR 2）：時間軸、建議的經過、抽查與補記錯誤的次數、「看那次退回」、已收回與不採用的摘要", async ({ page }) => {
+    await expect(page.locator(".crew-trust__row, .crew-trust__timeline, .crew-trust__history, .crew-trust__spot, .crew-trust__miss")).toHaveCount(0);
+    await expect(page.locator(".crew-employees__guideline-closed, .crew-employees__guideline-meta")).toHaveCount(0);
+    await expect(page.locator(".crew-employees__guidelines button.link")).toHaveCount(0);
+    // Linden 收回的 g04 不列出（紀錄的「守則」事件看得到）
+    await expect(card(page, "linden").locator(".crew-employees__guideline")).toHaveCount(1);
   });
 });
 

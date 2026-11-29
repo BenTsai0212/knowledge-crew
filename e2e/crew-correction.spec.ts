@@ -5,7 +5,7 @@ import { expect, test, type Locator, type Page, type TestInfo } from "@playwrigh
 import type { DemoFile } from "../app/src/crew/demo/types";
 import { openApp, switchIdentity } from "./support/app";
 import { language, readClientJson } from "./support/client";
-import { assignmentTitle, crewContent, crewFill, ct, gotoCrewSection, hasCrewDemo, openCrew, openWork, reviewPanel, shortDay, trustRow } from "./support/crew";
+import { assignmentTitle, crewContent, crewFill, ct, currentWay, gotoCrewSection, hasCrewDemo, openCrew, openWork, reviewPanel, shortDay, trustRow } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 
@@ -72,8 +72,8 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     const linden = () => trustRow(page, "linden", "knowledge");
     await gotoCrewSection(page, ct.common.sectionEmployees);
-    await expect(linden().locator(".crew-level-badge")).toHaveText(crewFill(ct.trust.levelBadge, { level: ct.trust.levelLight }));
-    await expect(linden().locator(".crew-trust__dot[data-corrected]")).toHaveCount(0);
+    await expect(currentWay(linden())).toHaveText(ct.trust.levelLight);
+    await expect(linden().locator(".crew-dots .crew-dot[data-corrected]")).toHaveCount(0);
 
     const panel = await openWork(page, "k12");
     const open = panel.getByRole("button", { name: ct.review.correctionOpen, exact: true });
@@ -128,12 +128,12 @@ for (const width of [1280, 390]) {
     expect(await noHorizontalScroll(page)).toBe(true);
     await shot(page, testInfo, "ledger");
 
-    // 員工頁的審查方式（#191）：改回逐項看，k12 那一格中空，名稱是「通過，MM/DD 事後更正為做錯了」，有圖例
+    // 員工頁的審查方式（#191）：改回全部看，k12 那一格中空；#205 起圓點整排是一張圖，名稱最後加上「通過，MM/DD 補記錯誤」，有圖例
     await gotoCrewSection(page, ct.common.sectionEmployees);
-    await expect(linden().locator(".crew-level-badge")).toHaveText(crewFill(ct.trust.levelBadge, { level: ct.trust.levelItem }));
-    await expect(linden().locator(".crew-trust__dot[data-corrected]")).toHaveCount(1);
+    await expect(currentWay(linden())).toHaveText(ct.trust.levelItem);
+    await expect(linden().locator(".crew-dots .crew-dot[data-corrected]")).toHaveCount(1);
     const prefix = ct.trust.dotCorrected.split("{date}")[0];
-    await expect(linden().locator(".crew-trust__cell").filter({ has: page.locator(".crew-trust__dot[data-corrected]") })).toHaveAttribute("aria-label", new RegExp(`^${escape(prefix)}`));
+    await expect(linden().locator(".crew-dots")).toHaveAttribute("aria-label", new RegExp(escape(prefix)));
     await expect(linden().getByText(ct.trust.dotLegendCorrected, { exact: true })).toBeVisible();
     expect(await noHorizontalScroll(page)).toBe(true);
     await shot(page, testInfo, "trust");

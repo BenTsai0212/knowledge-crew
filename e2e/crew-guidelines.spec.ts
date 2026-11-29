@@ -17,11 +17,17 @@ const section = (c: Locator) => c.locator(".crew-employees__guidelines");
 const item = (c: Locator, guideline: string) => section(c).getByRole("listitem").filter({ hasText: guideline });
 const employeesButton = (page: Page) => crewSections(page).getByRole("button", { name: ct.common.sectionEmployees, exact: true });
 const noHorizontalScroll = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
-// 「守則 n 條・等你確認 n 條」（zh-TW 沒有單複數；en 的單複數由畫面處理，這裡只比對 zh-TW 的寫法時才用）
+// 標題「守則 n 條・新提的 n 條」（#205）；沒有採用中的時是「守則」
+const title = (c: Locator) => section(c).locator(".crew-employees__guidelines-title");
 const summary = (active: number, pending: number) =>
-  [active > 0 ? crewFill(ct.employees.guidelinesActive, { count: active }) : null, pending > 0 ? crewFill(ct.employees.guidelinesPending, { count: pending }) : null]
+  [active > 0 ? crewFill(ct.employees.guidelinesActive, { count: active }) : ct.employees.guidelinesTitle, pending > 0 ? crewFill(ct.employees.guidelinesNew, { count: pending }) : null]
     .filter((x) => x !== null)
     .join(ct.employees.guidelinesSeparator);
+// 採用中的守則的「?」（#205：何時記下或採用、之後依照 N 次）；打開後回傳說明
+async function tip(li: Locator): Promise<Locator> {
+  await li.locator(`summary.ui-qmark[aria-label="${ct.employees.guidelineTipLabel}"]`).click();
+  return li.locator(".ui-tip__body");
+}
 
 async function openAs(page: Page, identity: string): Promise<void> {
   await openApp(page);
@@ -35,7 +41,7 @@ async function openEmployees(page: Page): Promise<void> {
 
 for (const width of [1280, 390]) {
   test(`主管（${width}）：首頁看到 Rowan 的守則等確認 → 員工頁確認 → 數字改變 → 帳本出現「確認守則」`, async ({ page }) => {
-    test.skip(ct.employees.guidelinesActive.includes(", plural"), "摘要的比對只寫了沒有單複數的語言");
+    test.skip(ct.employees.guidelinesActive.includes(", plural"), "標題的比對只寫了沒有單複數的語言");
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await openAs(page, "manager");
     expect(await gotoView(page, "home")).toBe(true);
@@ -50,17 +56,21 @@ for (const width of [1280, 390]) {
     await expect(employeesButton(page).locator(".ui-count")).toHaveText("2");
     const rowan = card(page, "rowan");
     await expect(rowan).toBeInViewport();
-    await expect(section(rowan).getByText(summary(1, 1), { exact: true })).toBeVisible();
-    // 等確認的排最前：來歷與三個按鈕
+    await expect(title(rowan)).toHaveText(summary(1, 1));
+    // 新提的排最前（#205：primary 框、全文、採用＝primary、改寫後採用、不採用＝ghost，沒有「?」）
     const pending = item(rowan, text("g02"));
     await expect(section(rowan).getByRole("listitem").first()).toContainText(text("g02"));
+    await expect(pending).toHaveAttribute("data-status", "pending");
     for (const name of [ct.employees.guidelineConfirm, ct.employees.guidelineEditConfirm, ct.employees.guidelineDecline]) {
       await expect(pending.getByRole("button", { name, exact: true })).toBeVisible();
     }
+    await expect(pending.getByRole("button", { name: ct.employees.guidelineConfirm, exact: true })).toHaveClass(/ui-btn--primary/);
+    await expect(pending.getByRole("button", { name: ct.employees.guidelineDecline, exact: true })).toHaveClass(/ui-btn--ghost/);
+    await expect(pending.locator("summary.ui-qmark")).toHaveCount(0);
     expect(await noHorizontalScroll(page)).toBe(true);
     await pending.getByRole("button", { name: ct.employees.guidelineConfirm, exact: true }).click();
 
-    await expect(section(rowan).getByText(summary(2, 0), { exact: true })).toBeVisible();
+    await expect(title(rowan)).toHaveText(summary(2, 0));
     // 確認守則後剩 Sorrel 的審查方式建議（#191 前只算守則，會歸零）
     await expect(employeesButton(page).locator(".ui-count")).toHaveText("1");
     await expect(item(rowan, text("g02")).getByRole("button", { name: ct.employees.guidelineRetire, exact: true })).toBeVisible();
@@ -79,7 +89,7 @@ for (const width of [1280, 390]) {
 test.describe("桌機 1280", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
 
-  test("主管：退回一件交件並記成守則 → 員工頁出現這條，來歷是「退回時記下」", async ({ page }) => {
+  test("主管：退回一件交件並記成守則 → 員工頁出現這條，「?」的來歷是「退回時記下」", async ({ page }) => {
     await openAs(page, "manager");
     await openCrew(page);
     await gotoCrewSection(page, ct.common.sectionWorks);
@@ -114,10 +124,10 @@ test.describe("桌機 1280", () => {
     await gotoCrewSection(page, ct.common.sectionEmployees);
     const saved = item(card(page, "rowan"), note);
     await expect(saved).toBeVisible();
-    await expect(saved).toContainText(ct.employees.guidelineSavedOnReturn.replace("{date}", "").trim());
+    await expect(await tip(saved)).toContainText(ct.employees.guidelineSavedOnReturn.replace("{date}", "").trim());
   });
 
-  test("主管：收回一條守則 → 先問，確定後移到「已收回」", async ({ page }) => {
+  test("主管：收回一條守則 → 先問，確定後不再列出（#205：拿掉「已收回 N 條」，紀錄看得到）", async ({ page }) => {
     await openAs(page, "manager");
     await openEmployees(page);
     const rowan = card(page, "rowan");
@@ -126,12 +136,11 @@ test.describe("桌機 1280", () => {
     await expect(active.getByText(ct.employees.guidelineRetireAsk, { exact: true })).toBeVisible();
     await active.getByRole("group").getByRole("button", { name: ct.employees.guidelineRetire, exact: true }).click();
 
-    const closed = section(rowan).locator("details");
-    await expect(closed.locator("summary")).toHaveText(crewFill(ct.employees.guidelinesRetired, { count: 1 }));
-    await closed.locator("summary").click();
-    const retired = closed.getByRole("listitem").filter({ hasText: text("g01") });
-    await expect(retired).toBeVisible();
-    await expect(retired.getByRole("button", { name: ct.employees.guidelineRetire, exact: true })).toHaveCount(0);
+    await expect(item(rowan, text("g01"))).toHaveCount(0);
+    // 已收回與不採用的摘要（details）拿掉了；只剩新提的 g02
+    await expect(section(rowan).locator("details:not(.ui-tip)")).toHaveCount(0);
+    await expect(section(rowan).getByRole("listitem")).toHaveCount(1);
+    await expect(title(rowan)).toHaveText(summary(0, 1));
   });
 
   test("staff：看得到青翼專案的守則，沒有決定的按鈕，子導覽沒有數字", async ({ page }) => {
@@ -144,7 +153,9 @@ test.describe("桌機 1280", () => {
     for (const name of [ct.employees.guidelineConfirm, ct.employees.guidelineEditConfirm, ct.employees.guidelineDecline, ct.employees.guidelineRetire]) {
       await expect(crewContent(page).getByRole("button", { name, exact: true })).toHaveCount(0);
     }
-    await expect(item(rowan, text("g01")).getByRole("button", { name: ct.employees.guidelineOpenReturn, exact: true })).toBeVisible();
+    // #205：「看那次退回」拿掉；採用中的守則照樣有「?」
+    await expect(section(rowan).locator("button.link")).toHaveCount(0);
+    await expect(await tip(item(rowan, text("g01")))).toContainText(ct.employees.guidelineFollowed.split("{")[0]);
     await expect(employeesButton(page).locator(".ui-count")).toHaveCount(0);
   });
 });

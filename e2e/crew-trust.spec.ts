@@ -1,15 +1,15 @@
-// 審查方式的時間軸（#75，設計規格 v3 第 6.4 節；#191 起在「員工」子頁的員工卡內）：四位員工 demo 開始時的狀態、staff 看到的文字，與手機 390 不破版。
+// 審查方式（#75；#191 起在「員工」子頁的員工卡內；#205 時間軸與「建議的經過」照 v5 拿掉）：四位員工 demo 開始時的狀態、staff 看到的文字，與手機 390 不破版。
 // 總覽報表（#121；#191 起是「紀錄」的「看統計」）：欄位、點一列或退回的數字追到紀錄並套用篩選、清除篩選，與三種身分、手機 390 的卡片。
 // 每個 test 重新開頁，資料庫在瀏覽器記憶體中從 migration 與虛構資料重建。只在有 crew/demo.json 的客戶執行。
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
-import { access, language } from "./support/client";
 import {
   assignmentTitle,
   crewContent,
   crewFill,
   crewSections,
   ct,
+  currentWay,
   employeeCard,
   employeeName,
   gotoCrewSection,
@@ -38,126 +38,126 @@ async function openReportAs(page: Page, identity: string): Promise<void> {
   await gotoRecordsStats(page);
 }
 
-// 圓點的清單（aria-label 是摘要，例如「通過 9、做錯了 1」）
-const dots = (row: Locator) => row.getByRole("list").filter({ has: row.page().locator(".crew-trust__dot") });
-// 「建議的經過」的每一步（#125）
-const historySteps = (row: Locator) => row.getByRole("region", { name: ct.trust.historyTitle }).getByRole("listitem");
-// 經手的身分名稱（client/access.json）
-const roleName = (id: string) => access.roles.find((r) => r.id === id)!.label[language];
-const badge = (level: string) => crewFill(ct.trust.levelBadge, { level });
-const summary = (parts: [string, number][]) => parts.map(([key, count]) => crewFill(key, { count })).join(ct.trust.dotsAriaSeparator);
+// 圓點（#205：時間軸拿掉，員工卡的圓點整排是一張圖，aria-label 是摘要，例如「通過 9、其他原因退回 1」）
+const dots = (row: Locator) => row.locator(".crew-dots");
+const te = ct.employees;
+const summary = (parts: [string, number][]) => parts.map(([key, count]) => crewFill(key, { count })).join(te.dotsSeparator);
+// 拿掉的時間軸、層級帶、事件與「建議的經過」（#205）
+const removed = (scope: Locator | Page) => scope.locator(".crew-trust__row, .crew-trust__timeline, .crew-trust__band, .crew-trust__event, .crew-trust__history");
 // 員工卡的一句目前狀態與「?」（#205：取代原本列下方的說明、按鈕與依據）
 const status = (card: Locator) => card.locator(".crew-employees__status");
 const sentence = (card: Locator) => status(card).locator(".crew-employees__sentence");
-const statusTip = (card: Locator) => status(card).locator(`summary.ui-qmark[aria-label="${ct.employees.statusTipLabel}"]`);
+const statusTip = (card: Locator) => status(card).locator(`summary.ui-qmark[aria-label="${te.statusTipLabel}"]`);
+const tipBody = (card: Locator) => status(card).locator(".ui-tip__body");
 
-test.describe("信任：四種狀態（主管，桌機 1280）", () => {
+test.describe("審查方式：四種狀態（主管，桌機 1280）", () => {
   test.use({ viewport: { width: 1280, height: 900 } });
   test.beforeEach(async ({ page }) => openTrustAs(page, "manager"));
 
   test("頁首的說明與圖例一行（#205：取代原本的標語、說明、圖例清單與規則說明）", async ({ page }) => {
     // 子頁的主標題是頁首的 h1（#179）；#191 起審查方式在「員工」子頁
     await expect(page.getByRole("heading", { level: 1, name: ct.common.sectionEmployees, exact: true })).toBeVisible();
-    await expect(page.locator(".ui-page-head__lead")).toHaveText(ct.employees.lead);
-    const legend = page.getByRole("group", { name: ct.employees.legendLabel });
-    await expect(legend).toContainText(ct.employees.legendWrong);
+    await expect(page.locator(".ui-page-head__lead")).toHaveText(te.lead);
+    const legend = page.getByRole("group", { name: te.legendLabel });
+    await expect(legend).toContainText(te.legendWrong);
     // 規則說明收進圖例的「?」（#205），原本的說明與規則不在頁面上
     await expect(page.locator(".crew-trust__rules, .crew-trust__heading")).toHaveCount(0);
     // 圖例一行放得下
     const lines = await legend.evaluate((el) => Math.round(el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight)));
     expect(lines).toBe(1);
+    // 時間軸、層級帶與建議的經過都拿掉了（#205）
+    await expect(removed(page)).toHaveCount(0);
   });
 
-  test("Rowan：做錯了依規則自動改回，說明要重新累積，沒有按鈕", async ({ page }) => {
+  test("Rowan：抽查時做錯了依規則自動改回全部看，沒有按鈕", async ({ page }) => {
     const row = trustRow(page, "rowan", "support");
-    await expect(row.locator(".crew-level-badge")).toHaveText(badge(ct.trust.levelItem));
-    // #134：最近 10 次含 s16 的退回（其他退回）
-    await expect(dots(row)).toHaveAttribute("aria-label", summary([[ct.trust.dotsAriaOk, 8], [ct.trust.dotsAriaWrong, 1], [ct.trust.dotsAriaNeutral, 1]]));
-    await expect(row.getByText(crewFill(ct.trust.eventReset, { date: "10/15" }), { exact: false })).toBeVisible();
+    await expect(currentWay(row)).toHaveText(ct.trust.levelItem);
+    // #134：最近 10 次含 s16 的退回（其他退回）；做錯了的 s12 是抽查
+    await expect(dots(row)).toHaveAttribute("aria-label", summary([[te.dotsOk, 8], [te.dotsWrongSpot, 1], [te.dotsNeutral, 1]]));
+    await expect(removed(row)).toHaveCount(0);
     // #205：一句目前狀態在員工卡（s12 是抽查），沒有同意或收回的按鈕
     const card = employeeCard(page, "rowan");
-    await expect(sentence(card)).toHaveText(crewFill(ct.employees.statusResetSpot, { date: "10/15" }));
+    await expect(sentence(card)).toHaveText(crewFill(te.statusResetSpot, { date: "10/15" }));
+    // 一句目前狀態不是建議：沒有 primary 框（卡片的框是因為新提的守則）
+    await expect(status(card)).toHaveAttribute("data-kind", "reset");
+    await expect(card).toHaveAttribute("data-decide", "true");
     await expect(card.getByRole("button", { name: ct.trust.agreeRelax, exact: true })).toHaveCount(0);
     await expect(card.getByRole("button", { name: ct.trust.revoke, exact: true })).toHaveCount(0);
   });
 
-  test("Sorrel：同意改看重點 → 事件「今天」與「收回，改回逐項看」→ 收回後說明下一份起改回逐項看", async ({ page }) => {
+  test("Sorrel：同意改為只看標記處 →「今天 你同意」與「改回全部看」→ 收回後「今天 你改回全部看」", async ({ page }) => {
     const row = trustRow(page, "sorrel", "content");
     const card = employeeCard(page, "sorrel");
-    // 建議的經過跟著更新（#125）：提出 → 同意 → 收回；#205 起按鈕在員工卡的一句目前狀態旁
-    await expect(historySteps(row)).toHaveCount(1);
+    await expect(dots(row)).toHaveAttribute("aria-label", summary([[te.dotsOk, 9], [te.dotsNeutral, 1]]));
+    await expect(status(card)).toHaveAttribute("data-kind", "suggestion");
+    // 建議的經過拿掉了（#205）；按鈕在員工卡的一句目前狀態旁
+    await expect(removed(card)).toHaveCount(0);
     await card.getByRole("button", { name: ct.trust.agreeRelax, exact: true }).click();
-    await expect(row.locator(".crew-level-badge")).toHaveText(badge(ct.trust.levelLight));
-    await expect(row.getByText(crewFill(ct.trust.eventRelax, { date: ct.trust.today }), { exact: true })).toBeVisible();
-    await expect(historySteps(row)).toHaveCount(2);
-    await expect(historySteps(row).last()).toHaveText(crewFill(ct.trust.historyRelax, { date: ct.trust.today, actor: roleName("manager") }));
-    await expect(sentence(card)).toHaveText(crewFill(ct.employees.statusLight, { date: ct.trust.today }));
+    await expect(currentWay(row)).toHaveText(ct.trust.levelLight);
+    await expect(sentence(card)).toHaveText(crewFill(te.statusLight, { date: ct.trust.today }));
+    // 還沒有以只看標記處驗收：「?」是「今天 你同意，下一件起生效」
+    await statusTip(card).click();
+    await expect(tipBody(card)).toContainText(crewFill(te.tipAgreedPending, { agreed: ct.trust.today }));
     await card.getByRole("button", { name: ct.trust.revoke, exact: true }).click();
-    await expect(row.locator(".crew-level-badge")).toHaveText(badge(ct.trust.levelItem));
-    await expect(sentence(card)).toHaveText(crewFill(ct.employees.statusRevoke, { date: ct.trust.today }));
-    await expect(historySteps(row)).toHaveCount(3);
-    await expect(historySteps(row).last()).toHaveText(crewFill(ct.trust.historyRevoke, { date: ct.trust.today, actor: roleName("manager") }));
+    await expect(currentWay(row)).toHaveText(ct.trust.levelItem);
+    await expect(sentence(card)).toHaveText(crewFill(te.statusRevoke, { date: ct.trust.today }));
+    await expect(removed(card)).toHaveCount(0);
+    await expect(card.getByRole("button", { name: ct.trust.agreeRelax, exact: true })).toHaveCount(0);
   });
 
-  test("Linden：看重點中，事件 10/13，有「收回，改回逐項看」", async ({ page }) => {
+  test("Linden：只看標記處中，10/13 你同意・下一件抽查，有「改回全部看」", async ({ page }) => {
     const row = trustRow(page, "linden", "knowledge");
-    await expect(row.locator(".crew-level-badge")).toHaveText(badge(ct.trust.levelLight));
-    await expect(row.getByText(crewFill(ct.trust.eventRelax, { date: "10/13" }), { exact: true })).toBeVisible();
+    await expect(currentWay(row)).toHaveText(ct.trust.levelLight);
+    await expect(removed(row)).toHaveCount(0);
     // #205：「10/13 你同意・下一件抽查」（k17 是同意後的第 5 件，待驗收）
     const card = employeeCard(page, "linden");
-    await expect(status(card)).toContainText(crewFill(ct.employees.statusLight, { date: "10/13" }) + ct.employees.statusNextSpot);
+    await expect(status(card)).toContainText(crewFill(te.statusLight, { date: "10/13" }) + te.statusNextSpot);
     await expect(card.getByRole("button", { name: ct.trust.revoke, exact: true })).toBeVisible();
+    await expect(dots(row)).toHaveAttribute("aria-label", summary([[te.dotsOk, 8], [te.dotsNeutral, 2]]));
+    // 「?」：依據＋「10/13 你同意，○○ 起生效」
+    await statusTip(card).click();
+    await expect(tipBody(card)).toContainText(te.tipBasis.split("{")[0]);
+    await expect(tipBody(card)).toContainText(crewFill(te.tipAgreed, { agreed: "10/13", effective: "\u0000" }).split("\u0000")[0]);
+    await expect(card).not.toHaveAttribute("data-decide", "true");
   });
 
-  test("Rowan：建議的經過是提出 → 同意 → 生效 → 做錯了自動改回（#125）", async ({ page }) => {
-    const steps = historySteps(trustRow(page, "rowan", "support"));
-    await expect(steps).toHaveCount(4);
-    await expect(steps.nth(0)).toHaveText(crewFill(ct.trust.historyProposed, { date: "10/03", count: 10, from: "09/01", to: "10/03" }));
-    await expect(steps.nth(1)).toHaveText(crewFill(ct.trust.historyRelax, { date: "10/09", actor: roleName("manager") }));
-    // #161：同意後的第一次驗收是 s17（10/10）；做錯了的 s12 是同意後的第 5 件（抽查）
-    await expect(steps.nth(2)).toContainText(crewFill(ct.trust.historyEffective, { date: "10/10" }));
-    await expect(steps.nth(3)).toHaveText(crewFill(ct.trust.historyReset, { date: "10/15", title: assignmentTitle("s12") }));
+  test("Rowan：「?」是做錯的那件（s12）；建議的經過拿掉了（#205）", async ({ page }) => {
+    const card = employeeCard(page, "rowan");
+    await statusTip(card).click();
+    await expect(tipBody(card)).toHaveText(assignmentTitle("s12"));
+    await expect(removed(card)).toHaveCount(0);
+    await expect(card.getByRole("region", { name: /./ }).filter({ has: page.locator(".crew-trust__history-list") })).toHaveCount(0);
   });
 
-  test("Juniper：不用操作就有完整一輪：提出 → 同意 → 生效 → 收回；點生效的那件到「工作」（#125）", async ({ page }) => {
+  test("Juniper：10 格、你改回全部看（11/10），「?」是原本從哪天只看標記處；沒有建議，也沒有打開那件的按鈕（#205）", async ({ page }) => {
     const row = trustRow(page, "juniper", "dev");
-    await expect(dots(row).getByRole("listitem")).toHaveCount(10);
-    await expect(row.locator(".crew-level-badge")).toHaveText(badge(ct.trust.levelItem));
-    // #161：同意與收回（改為 11/10）之間看重點驗收 5 次，兩個事件在不同的格
-    const events = [crewFill(ct.trust.eventRelax, { date: "10/19" }), crewFill(ct.trust.eventRevoke, { date: "11/10" })].map((text) => row.getByText(text, { exact: true }));
-    for (const event of events) await expect(event).toBeVisible();
-    // 1280 時每個事件各自一行（不從「改回逐項看」的中間斷開，#131）
-    for (const item of await row.locator(".crew-trust__event-item").all()) {
-      expect(await item.evaluate((el) => Math.round(el.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(el).lineHeight)))).toBe(1);
-    }
-    await expect(sentence(employeeCard(page, "juniper"))).toHaveText(crewFill(ct.employees.statusRevoke, { date: "11/10" }));
-    const steps = historySteps(row);
-    await expect(steps).toHaveCount(4);
-    await expect(steps.nth(0)).toHaveText(crewFill(ct.trust.historyProposed, { date: "10/16", count: 10, from: "09/04", to: "10/16" }));
-    await expect(steps.nth(1)).toHaveText(crewFill(ct.trust.historyRelax, { date: "10/19", actor: roleName("manager") }));
-    await expect(steps.nth(2)).toContainText(crewFill(ct.trust.historyEffective, { date: "10/22" }));
-    await expect(steps.nth(3)).toHaveText(crewFill(ct.trust.historyRevoke, { date: "11/10", actor: roleName("manager") }));
-    // 沒有看重點的建議（收回後要重新累積），只有打開那一件的按鈕
-    await expect(employeeCard(page, "juniper").getByRole("button", { name: ct.trust.agreeRelax, exact: true })).toHaveCount(0);
-    await steps.nth(2).getByRole("button", { name: crewFill(ct.trust.historyOpenWork, { title: assignmentTitle("j05") }), exact: true }).click();
-    await expect(crewSections(page).getByRole("button", { name: ct.common.sectionWorks, exact: true })).toHaveAttribute("aria-current", "page");
-    // 已驗收的 j05 不在清單上（#202）：面板照常打開，清單沒有選取的列
-    await expect(reviewPanel(page, assignmentTitle("j05"))).toBeVisible();
-    await expect(crewContent(page).getByRole("navigation", { name: ct.review.listLabel }).locator('[aria-current="true"]')).toHaveCount(0);
+    const card = employeeCard(page, "juniper");
+    await expect(dots(row).locator(".crew-dot")).toHaveCount(10);
+    await expect(dots(row)).toHaveAttribute("aria-label", summary([[te.dotsOk, 9], [te.dotsNeutral, 1], [te.dotsSpot, 1]]));
+    await expect(currentWay(row)).toHaveText(ct.trust.levelItem);
+    await expect(card).not.toHaveAttribute("data-decide", "true");
+    // #161：同意（10/19）後第一次以只看標記處驗收是 j05（10/22）
+    await expect(sentence(card)).toHaveText(crewFill(te.statusRevoke, { date: "11/10" }));
+    await statusTip(card).click();
+    await expect(tipBody(card)).toHaveText(crewFill(te.tipRevoke, { date: "10/22" }));
+    // 沒有建議（收回後要重新累積）；原本經過裡「打開 j05」的按鈕拿掉了
+    await expect(card.getByRole("button", { name: ct.trust.agreeRelax, exact: true })).toHaveCount(0);
+    await expect(card.getByRole("button", { name: new RegExp(assignmentTitle("j05")) })).toHaveCount(0);
+    await expect(removed(card)).toHaveCount(0);
+    await expect(card.locator(".crew-trust__history-open")).toHaveCount(0);
   });
 
   test("Sorrel：建議的依據在「?」裡（#205：取代依據清單與「在紀錄看這幾次」）；卡片底部的「紀錄」到「紀錄」並篩選成 Sorrel", async ({ page }) => {
-    const row = trustRow(page, "sorrel", "content");
     const card = employeeCard(page, "sorrel");
-    await expect(status(card)).toContainText(crewFill(ct.employees.statusSuggestion, { count: 10 }));
+    await expect(status(card)).toContainText(crewFill(te.statusSuggestion, { count: 10 }));
     await statusTip(card).click();
-    await expect(status(card).locator(".ui-tip__body")).toHaveText(crewFill(ct.employees.tipBasis, { count: 10, from: "09/09", to: "10/27" }));
-    // 依據的清單與「在紀錄看這幾次」拿掉了
+    await expect(tipBody(card)).toHaveText(crewFill(te.tipBasis, { count: 10, from: "09/09", to: "10/27" }));
+    // 依據的清單、「在紀錄看這幾次」與建議的經過拿掉了
     await expect(card.locator(".crew-trust__basis")).toHaveCount(0);
     await expect(card.locator(".crew-trust__basis-list li")).toHaveCount(0);
-    await expect(historySteps(row)).toHaveCount(1);
-    await expect(historySteps(row).first()).toHaveText(crewFill(ct.trust.historyProposed, { date: "10/21", count: 10, from: "09/04", to: "10/21" }));
-    await card.getByRole("button", { name: ct.employees.linkRecords, exact: true }).click();
+    await expect(removed(card)).toHaveCount(0);
+    await expect(card.locator(".crew-trust__history-list li")).toHaveCount(0);
+    await card.getByRole("button", { name: te.linkRecords, exact: true }).click();
     await expect(crewSections(page).getByRole("button", { name: ct.common.sectionRecords, exact: true })).toHaveAttribute("aria-current", "page");
     await expect(activeFilter(page)).toContainText(employeeName("sorrel"));
     await expect(activeFilter(page)).not.toContainText(workTypeName("content"));
@@ -169,49 +169,47 @@ test.describe("信任：四種狀態（主管，桌機 1280）", () => {
   });
 });
 
-test("staff：看得到時間軸，沒有按鈕；沒有建議，所以 Sorrel 沒有一句目前狀態", async ({ page }) => {
+test("staff：看得到審查方式與圓點，沒有按鈕；沒有建議，所以 Sorrel 沒有一句目前狀態", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   await openTrustAs(page, "staff");
   const row = trustRow(page, "sorrel", "content");
-  await expect(dots(row).getByRole("listitem")).toHaveCount(10);
+  await expect(dots(row).locator(".crew-dot")).toHaveCount(10);
   await expect(status(employeeCard(page, "sorrel"))).toHaveCount(0);
   await expect(row.getByRole("button")).toHaveCount(0);
-  // 建議的經過照樣看得到（#125）；建議與它的按鈕只給能同意的身分
-  await expect(historySteps(row)).toHaveCount(1);
+  // 建議的經過拿掉了（#205）；建議與它的按鈕只給能同意的身分
+  await expect(removed(page)).toHaveCount(0);
   await expect(employeeCard(page, "sorrel").getByRole("button", { name: ct.trust.agreeRelax, exact: true })).toHaveCount(0);
-  await expect(historySteps(trustRow(page, "rowan", "support"))).toHaveCount(4);
+  await expect(sentence(employeeCard(page, "rowan"))).toHaveText(crewFill(te.statusResetSpot, { date: "10/15" }));
+  await expect(page.locator(".crew-employees__card[data-decide]")).toHaveCount(0);
   await expect(trustRow(page, "juniper", "dev")).toHaveCount(0);
 });
 
-test("手機 390：沒有水平捲動，時間軸在卡片內", async ({ page }) => {
+test("手機 390：沒有水平捲動，圓點與一句目前狀態在卡片內", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openTrustAs(page, "manager");
   const row = trustRow(page, "rowan", "support");
-  await expect(dots(row).getByRole("listitem")).toHaveCount(10);
+  await expect(dots(row).locator(".crew-dot")).toHaveCount(10);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  const card = (await row.boundingBox())!;
+  const card = (await employeeCard(page, "rowan").boundingBox())!;
   const list = (await dots(row).boundingBox())!;
   expect(list.x + list.width).toBeLessThanOrEqual(card.x + card.width);
-  // 層級帶的名稱不截斷：兩格以上的換行顯示，一格的顯示短名（#106、#131）
-  for (const band of await page.locator(".crew-trust__band").all()) {
-    expect(await band.evaluate((b) => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight)).toBe(true);
-  }
-  // 建議的經過與依據在卡片內（#125）
-  for (const [employee, workType] of [["juniper", "dev"], ["sorrel", "content"]]) {
-    const r = trustRow(page, employee, workType);
-    const box = (await r.boundingBox())!;
-    const history = (await r.getByRole("region", { name: ct.trust.historyTitle }).boundingBox())!;
-    expect(history.x + history.width).toBeLessThanOrEqual(box.x + box.width);
+  // 層級帶拿掉了（#205；原本 #106、#131 檢查名稱不截斷）
+  await expect(page.locator(".crew-trust__band")).toHaveCount(0);
+  // 一句目前狀態在卡片內（原本是建議的經過與依據，#125）
+  for (const employee of ["juniper", "sorrel"]) {
+    const c = employeeCard(page, employee);
+    const box = (await c.boundingBox())!;
+    const line = (await status(c).boundingBox())!;
+    expect(line.x + line.width).toBeLessThanOrEqual(box.x + box.width);
   }
   // 一句目前狀態的「?」（#205）打開後也在畫面內
   await statusTip(employeeCard(page, "sorrel")).click();
-  await expect(employeeCard(page, "sorrel").locator(".crew-employees__status .ui-tip__body")).toBeVisible();
+  await expect(tipBody(employeeCard(page, "sorrel"))).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
-// 一格的「看重點」顯示短名（#131）。#161 之後 demo 沒有一格的看重點（Juniper 看重點驗收了 5 次），
-// 這裡讓 Sorrel 同意改看重點、再通過 c11，最後一格就是只有一格的看重點
-test("手機 390：只有一格的「看重點」看得到短名，不是空框（#131）", async ({ page }) => {
+// 原本檢查一格的「看重點」顯示短名（#131）；#205 拿掉層級帶後，改成同意後通過一件：只看標記處、最後一格是通過，生效日出現在「?」
+test("手機 390：同意後通過 c11 → 只看標記處，最後一格是通過，「?」寫出今天生效；沒有層級帶（#205）", async ({ page }) => {
   await openTrustAs(page, "manager");
   await employeeCard(page, "sorrel").getByRole("button", { name: ct.trust.agreeRelax, exact: true }).click();
   await expect(employeeCard(page, "sorrel").getByRole("button", { name: ct.trust.revoke, exact: true })).toBeVisible();
@@ -223,11 +221,14 @@ test("手機 390：只有一格的「看重點」看得到短名，不是空框�
   await expect(panel.getByRole("button", { name: ct.review.accept, exact: true })).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await gotoCrewSection(page, ct.common.sectionEmployees);
-  const narrow = trustRow(page, "sorrel", "content").locator('.crew-trust__band[data-level="light"][data-span="1"]');
-  await expect(narrow.locator(".crew-trust__band-short")).toBeVisible();
-  await expect(narrow.locator(".crew-trust__band-short")).toHaveText(ct.trust.levelLightShort);
-  await expect(narrow).toContainText(ct.trust.levelLight);
-  expect(await narrow.evaluate((b) => b.scrollWidth <= b.clientWidth && b.scrollHeight <= b.clientHeight)).toBe(true);
+  const card = employeeCard(page, "sorrel");
+  const row = trustRow(page, "sorrel", "content");
+  await expect(currentWay(row)).toHaveText(ct.trust.levelLight);
+  await expect(dots(row).locator(".crew-dot").last()).toHaveAttribute("data-dot", "ok");
+  await statusTip(card).click();
+  await expect(tipBody(card)).toContainText(crewFill(te.tipAgreed, { agreed: ct.trust.today, effective: ct.trust.today }));
+  await expect(page.locator(".crew-trust__band, .crew-trust__band-short")).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 });
 
 // ---- 總覽報表（#121） ----

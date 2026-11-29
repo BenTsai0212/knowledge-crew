@@ -5,7 +5,7 @@
 // 只在有 crew/demo.json 的客戶執行；/api/ask 一律是 page.route 的假回應（openApp）。
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
-import { assignmentTitle, crewContent, crewFill, ct, gotoCrewSection, hasCrewDemo, openCrew, openReviewedWork, openWork, reviewPanel, shortDay, trustRow } from "./support/crew";
+import { assignmentTitle, crewContent, crewFill, ct, currentWay, gotoCrewSection, hasCrewDemo, openCrew, openReviewedWork, openWork, reviewPanel, shortDay, trustRow } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 
@@ -110,7 +110,7 @@ for (const width of [1280, 390]) {
       await shot(page, testInfo, "j15-corrected");
 
       await gotoCrewSection(page, ct.common.sectionEmployees);
-      await expect(trustRow(page, "juniper", "dev").locator(".crew-level-badge")).toHaveText(crewFill(ct.trust.levelBadge, { level: ct.trust.levelItem }));
+      await expect(currentWay(trustRow(page, "juniper", "dev"))).toHaveText(ct.trust.levelItem);
     });
   });
 }

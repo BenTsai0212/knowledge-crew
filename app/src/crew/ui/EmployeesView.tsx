@@ -3,7 +3,7 @@
 // 一句目前狀態＋最多一個按鈕（「?」裡是依據）、守則（EmployeeGuidelines.tsx）、底部的「紀錄」「交辦」。
 // 有事等你決定的卡（建議或新提的守則）排前面並加 primary 框。資料整理在 employees.ts 與 employee-status.ts，這裡只負責呈現；
 // 按鈕只給能驗收的身分。寫入（同意建議、收回、守則的決定）後重新讀取；從其他畫面點進來時捲到並聚焦該員工卡。
-// #191 的審查方式時間軸（TrustView.tsx 的 TrustRowCard）暫時仍在卡內，#205 的第 2 個 PR 拿掉。
+// 兩欄（窄時一欄）；#191 的審查方式時間軸與「建議的經過」照 v5 拿掉（#205），依據在一句目前狀態的「?」。
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fill } from "../../client/i18n";
 import { clientConfig } from "../../client/load";
@@ -22,7 +22,7 @@ import { deliverableOf, type Deliverable } from "./review/conclusion";
 import type { CrewScreenProps } from "./sections";
 import { canReviewOf } from "./today";
 import { agreeRelax, isSameDay, revokeRelax, shortDate } from "./trust";
-import { TrustRowCard, useTrust } from "./TrustView";
+import { useTrust } from "./TrustView";
 import "./EmployeesView.css";
 
 type State = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; employees: EmployeeSummary[] };
@@ -37,8 +37,8 @@ export function EmployeesView({ db, identity, language, navigate, employeeId, on
   const [failed, setFailed] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const scrollPending = useRef(employeeId !== undefined);
-  // 審查方式（#191）：寫入後員工卡的審查方式與狀態也重新讀取
-  const trust = useTrust({ db, identity, language }, () => (onChanged?.(), setVersion((v) => v + 1)));
+  // 審查方式的寫入（#191）：寫入後（成功或失敗）員工卡的審查方式與狀態重新讀取
+  const trust = useTrust(() => onChanged?.(), () => setVersion((v) => v + 1));
 
   useEffect(() => {
     let current = true;
@@ -52,14 +52,14 @@ export function EmployeesView({ db, identity, language, navigate, employeeId, on
     };
   }, [db, identity, language, canReview, version]);
 
-  // 從首頁、驗收面板或最近的變化點進來（#145、#191、#205）：員工與審查方式都讀取完成後把該員工卡捲進畫面並聚焦
+  // 從首頁、驗收面板或最近的變化點進來（#145、#191、#205）：讀取完成後把該員工卡捲進畫面並聚焦
   useEffect(() => {
-    if (state.kind !== "ready" || trust.state.kind === "loading" || !scrollPending.current) return;
+    if (state.kind !== "ready" || !scrollPending.current) return;
     scrollPending.current = false;
     const card = document.getElementById(`crew-employee-${employeeId}`)?.closest("section");
     card?.scrollIntoView?.({ block: "start" });
     card?.focus({ preventScroll: true });
-  }, [state, trust.state, employeeId]);
+  }, [state, employeeId]);
 
   const decide = async (employee: string, input: NewGuidelineDecision) => {
     setSaving(true);
@@ -84,18 +84,12 @@ export function EmployeesView({ db, identity, language, navigate, employeeId, on
     );
   }
   const now = new Date();
-  const ready = trust.state.kind === "ready" ? trust.state : null;
   // 有事等你決定的卡排前面，其餘照原本的順序
   const cards = state.employees.map((e) => ({ e, decide: needsDecision(canReview, e.workTypes, e.guidelines.pending.length) }));
   const ordered = [...cards.filter((c) => c.decide), ...cards.filter((c) => !c.decide)];
   return (
     <div className="crew-employees">
       <Legend t={t} language={language} />
-      {trust.state.kind === "failed" && (
-        <p className="error" role="alert">
-          {crewStrings("trust", language).loadFailed}
-        </p>
-      )}
       <div className="crew-employees__grid">
         {ordered.map(({ e, decide: needs }) => {
           const main = e.workTypes[0] ?? null;
@@ -137,12 +131,7 @@ export function EmployeesView({ db, identity, language, navigate, employeeId, on
                 failed={failed === e.id}
                 language={language}
                 decide={(input) => void decide(e.id, input)}
-                openReturn={navigate && ((assignmentId) => navigate({ section: "works", assignmentId }))}
               />
-              {ready &&
-                ready.trust.rows
-                  .filter((row) => row.employee.id === e.id)
-                  .map((row) => <TrustRowCard key={row.workTypeId} row={row} trust={ready.trust} events={ready.events} {...{ language, navigate }} />)}
               <div className="crew-employees__links">
                 <button type="button" className="link" onClick={() => navigate?.({ section: "records", ledgerFilter: { employeeId: e.id } })}>
                   {t.linkRecords}
@@ -193,7 +182,7 @@ interface WorkProps {
 /** 一類工作的審查方式、最近 10 次與一句目前狀態（demo 的每位員工只有一類；多類時每類一段，加上工作類型的標題） */
 function WorkBlock({ work, heading, canReview, busy, saving, failed, onAgree, onRevoke, t, language, now }: WorkProps) {
   return (
-    <div className="crew-employees__work">
+    <div className="crew-employees__work" data-work-type={work.workTypeId}>
       {heading && <h3>{workTypeLabel(work.workTypeId, language)}</h3>}
       <div className="crew-employees__fact">
         <span className="crew-employees__label">{t.wayLabel}</span>
