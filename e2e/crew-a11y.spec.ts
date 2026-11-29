@@ -113,6 +113,13 @@ async function walk(page: Page): Promise<void> {
     await expect(crewContent(page).first()).toBeVisible();
     await scan(page, scans, name, CREW);
   }
+  // 交辦（#209）：選填展開、缺欄位時的錯誤摘要各掃一次
+  const form = page.getByRole("form", { name: ct.assign.formTitle });
+  await form.getByText(ct.assign.optionalSummary, { exact: true }).click();
+  await expect(form.getByLabel(ct.assign.fieldSource, { exact: true })).toBeVisible();
+  await form.getByRole("button", { name: ct.assign.submit, exact: true }).click();
+  await expect(form.locator(".ui-error-summary")).toBeFocused();
+  await scan(page, scans, "交辦（缺欄位）", CREW);
 
   // 工作的清單（原本的「工作與驗收」）：打開一筆，退回對話框打開與關閉各掃一次
   await gotoCrewSection(page, ct.common.sectionWorks);

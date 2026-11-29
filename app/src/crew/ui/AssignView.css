@@ -1,183 +1,98 @@
-/* 「交辦」畫面（#38、#76）：交辦表單與交辦清單。顏色與圓角只用 theme.json 的 CSS 變數（結構測試在 css.test.ts） */
+/* 「交辦」畫面（#38、#76；#209 改成設計規格 v5 的 12-assign.html）：表單與最近交辦各一張卡，最寬 760px。
+   卡片、欄位、單選卡、揭露列、清單列用 ui.css 的共用元件，這裡只補排版。顏色與圓角只用 theme.json 的 CSS 變數（結構測試在 css.test.ts） */
 .crew-assign {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 1rem;
+  gap: 16px;
 }
 
-.crew-assign > p,
-.crew-assign__block h3,
-.crew-assign__block p {
+.crew-assign > p {
   margin: 0;
 }
 
-/* 區塊標題是 h2（#153 第 5 點），大小維持原本 h3 的 0.95rem */
-.crew-assign__block .crew-assign__title {
-  margin: 0;
-  font-size: 0.95rem;
-}
-
-.crew-assign__block {
-  display: grid;
-  gap: 0.5rem;
-}
-
-/* 表單（#76，設計規格 v3 第 6.6 節）：由上到下一句話、交給誰（單選卡）、工作來源與工作類型（寬螢幕兩欄）、結果說明、交辦 */
-.crew-assign__form {
-  gap: 1.25rem;
-}
-
-.crew-assign__label {
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-
-.crew-assign__field {
-  display: grid;
-  align-content: start;
-  gap: 0.4rem;
-  min-width: 0;
-}
-
-.crew-assign__field select,
-.crew-assign__field input {
-  box-sizing: border-box;
+.crew-assign__card {
   width: 100%;
-  min-width: 0;
-  min-height: 44px;
+  max-width: 760px;
+  box-sizing: border-box;
 }
 
-.crew-assign__readonly {
-  border-color: var(--color-surfaceRaised);
-  background: var(--color-surfaceRaised);
-  color: var(--color-text);
+.crew-assign__card p {
+  margin: 0;
 }
 
-.crew-assign__hint {
-  font-size: 0.9rem;
+/* 錯誤摘要的圖示 */
+.crew-assign__bad {
+  flex: none;
+  display: flex;
+  color: var(--color-danger);
 }
 
+/* 交給誰：四張單選卡兩欄，窄時一欄 */
 .crew-assign__employees {
-  display: grid;
-  gap: 0.6rem;
-  min-width: 0;
   margin: 0;
   border: 0;
   padding: 0;
 }
 
 .crew-assign__employees legend {
-  margin-bottom: 0.6rem;
+  margin-bottom: 6px;
   padding: 0;
 }
 
-.crew-assign__cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
-  gap: 0.6rem;
+.crew-assign__choices {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
 }
 
-.crew-assign__card {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.75rem;
-  min-height: 44px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-medium);
-  background: var(--color-surface);
-  padding: 0.85rem;
-  cursor: pointer;
+.crew-assign__choice-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 
-.crew-assign__card[data-selected] {
-  border-color: var(--color-primary);
-  box-shadow: inset 0 0 0 1px var(--color-primary);
-}
-
-.crew-assign__card input {
-  flex: none;
-  width: 18px;
-  height: 18px;
-  margin: 0.2rem 0 0;
-  accent-color: var(--color-primary);
-}
-
-.crew-assign__card-text {
+/* 選填：展開後三欄（窄時往下排） */
+.crew-assign__optional-body {
   display: grid;
-  gap: 0.15rem;
-  min-width: 0;
-}
-
-.crew-assign__pair {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: 1rem;
-}
-
-.crew-assign__result {
-  border-top: 1px solid var(--color-border);
-  padding-top: 0.9rem;
-  font-size: 1rem;
-  line-height: 1.8;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 16px;
+  padding: 0 16px 16px;
 }
 
 .crew-assign__actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.5rem 0.75rem;
+  gap: 8px 12px;
 }
 
-.crew-assign__actions button {
-  min-height: 48px;
-  padding: 0 1.75rem;
+/* 最近交辦 */
+.crew-assign__spacer {
+  flex: 1;
 }
 
-/* 交辦清單：每列標題、AI 員工・交辦日期、狀態徽章；寬螢幕同一列，窄螢幕換行 */
-.crew-assign__list-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.6rem;
+.crew-assign__all {
+  font-size: 14px;
 }
 
-.crew-assign__more {
-  justify-self: start;
-  min-height: 44px;
+.crew-assign__empty {
+  padding: 0 24px 16px;
 }
 
-.crew-assign__list {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.crew-assign__item {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem 1rem;
+button.crew-assign__row {
+  width: 100%;
+  border: 0;
   border-top: 1px solid var(--color-border);
-  padding-top: 0.5rem;
-  overflow-wrap: anywhere;
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
 }
 
-.crew-assign__item-title {
-  flex: 1 1 260px;
-  min-width: 0;
-  font-weight: 700;
+.ui-list > li:first-child > button.crew-assign__row {
+  border-top: 0;
 }
 
-.crew-assign__item-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 0.75rem;
-  font-size: 0.9rem;
-}
-
-.crew-assign__ref {
-  font-family: var(--font-mono);
+.crew-assign__no-reply {
+  flex: 0 1 220px;
 }

@@ -3,7 +3,6 @@
 import { Fragment, type ReactNode } from "react";
 import { fill } from "../../client/i18n";
 import type { LanguageCode } from "../../client/types";
-import type { Priority } from "../db/store";
 import type { CheckStatus, Dot, ReviewLevel } from "../trust/types";
 import { SOON_DAYS, type RelativeDue } from "../work/due";
 import { crewStrings } from "../i18n";
@@ -116,23 +115,6 @@ export function DueTag({ due, language }: { due: RelativeDue; language: Language
   return (
     <span className={`${DUE_CLASS[tone]} crew-due`} data-due={tone}>
       {relativeDueText(due, language)}
-    </span>
-  );
-}
-
-/** 優先順序標籤（#133）：只標「高」，一般與低不顯示。 */
-export function PriorityTag({ priority, language }: { priority: Priority; language: LanguageCode }) {
-  if (priority !== "high") return null;
-  return <span className="badge crew-priority">{crewStrings("common", language).priorityHigh}</span>;
-}
-
-/** 相對期限與「高」優先（#133、#193）；兩者都沒有時不顯示。 */
-export function ScheduleLine({ item, language }: { item: { due: RelativeDue; priority: Priority }; language: LanguageCode }) {
-  if (item.priority !== "high" && item.due.kind === "none") return null;
-  return (
-    <span className="crew-schedule">
-      <PriorityTag priority={item.priority} language={language} />
-      <DueTag due={item.due} language={language} />
     </span>
   );
 }

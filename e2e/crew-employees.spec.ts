@@ -144,8 +144,10 @@ test.describe("員工卡（主管，桌機 1280）", () => {
     await expect(crewSections(page).getByRole("button", { name: ct.common.sectionAssignments, exact: true })).toHaveAttribute("aria-current", "page");
     const form = page.getByRole("form", { name: ct.assign.formTitle });
     await expect(form.getByRole("radio", { name: new RegExp(employeeName("linden")) })).toBeChecked();
-    await expect(form.getByLabel(new RegExp(`^${ct.assign.fieldSource}`))).toHaveValue(sourceOf("linden", "knowledge").id);
-    await expect(form.getByLabel(new RegExp(`^${ct.assign.fieldWorkType}`))).toHaveValue(workTypeName("knowledge"));
+    // #209：來源收在「選填」，工作類型只寫在單選卡上
+    await form.getByText(ct.assign.optionalSummary, { exact: true }).click();
+    await expect(form.getByLabel(ct.assign.fieldSource, { exact: true })).toHaveValue(sourceOf("linden", "knowledge").id);
+    await expect(form.getByRole("radio", { name: new RegExp(employeeName("linden")) })).toHaveAccessibleName(new RegExp(workTypeName("knowledge")));
   });
 
   test("底部的「紀錄」切到「紀錄」並篩選成該員工", async ({ page }) => {

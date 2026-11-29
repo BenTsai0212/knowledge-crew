@@ -8,7 +8,19 @@ import { DEMO_RAW } from "../demo/load";
 import { demoSeed } from "../demo/seed";
 import { pickReply } from "../demo/simulate";
 import type { DemoFile } from "../demo/types";
-import { assignStatus, initialChoice, readAssign, RECENT_COUNT, resultKey, simulateAssignment, submitAssignment, usualOf, visibleAssignments } from "./assign";
+import {
+  assignStatus,
+  initialChoice,
+  missingFields,
+  opensReview,
+  readAssign,
+  RECENT_COUNT,
+  recentAssignments,
+  resolveSource,
+  simulateAssignment,
+  submitAssignment,
+  usualOf,
+} from "./assign";
 import { canReviewOf, readToday } from "./today";
 
 const demo = DEMO_RAW as DemoFile;
@@ -56,53 +68,59 @@ describe("usualOf：員工平常的來源與工作類型（#76）", () => {
   });
 });
 
-describe("initialChoice：交辦頁預選的員工（#83）", () => {
-  const source = (id: string) => ({ id, label: id }) as never;
+describe("initialChoice：交辦頁預選的員工（#83；#209 起來源預設依員工自動帶入）", () => {
   const employee = (id: string, usualSourceId: string | null, workTypeId: string | null = "support") =>
-    ({ id, displayName: id, roleNote: null, usualSourceId, workTypeId, level: "item" }) as const;
-  const data = { sources: [source("a"), source("b")], employees: [employee("rowan", "b"), employee("sorrel", null), employee("linden", "b", null)] };
+    ({ id, displayName: id, roleNote: null, usualSourceId, workTypeId }) as const;
+  const data = { employees: [employee("rowan", "b"), employee("sorrel", null), employee("linden", "b", null)] };
 
-  it("預選的員工選上並帶入平常的來源；沒有平常的來源時用第一個來源", () => {
+  it("預選的員工選上並帶入平常的來源；沒有平常的來源時是「依員工自動帶入」（空字串）", () => {
     expect(initialChoice(data, "rowan")).toEqual({ employeeId: "rowan", sourceId: "b" });
-    expect(initialChoice(data, "sorrel")).toEqual({ employeeId: "sorrel", sourceId: "a" });
+    expect(initialChoice(data, "sorrel")).toEqual({ employeeId: "sorrel", sourceId: "" });
   });
 
-  it("沒有預選、看不到或沒有工作類型時不選員工", () => {
-    expect(initialChoice(data, undefined)).toEqual({ employeeId: "", sourceId: "a" });
-    expect(initialChoice(data, "nobody")).toEqual({ employeeId: "", sourceId: "a" });
-    expect(initialChoice(data, "linden")).toEqual({ employeeId: "", sourceId: "a" });
-    expect(initialChoice({ sources: [], employees: [] }, "rowan")).toEqual({ employeeId: "", sourceId: "" });
+  it("沒有預選、看不到或沒有工作類型時不選員工，來源是「依員工自動帶入」", () => {
+    expect(initialChoice(data, undefined)).toEqual({ employeeId: "", sourceId: "" });
+    expect(initialChoice(data, "nobody")).toEqual({ employeeId: "", sourceId: "" });
+    expect(initialChoice(data, "linden")).toEqual({ employeeId: "", sourceId: "" });
+    expect(initialChoice({ employees: [] }, "rowan")).toEqual({ employeeId: "", sourceId: "" });
   });
 });
 
-describe("resultKey 與 visibleAssignments（#76）", () => {
-  it("交件的稱呼依工作類型；不認得的工作類型用 resultOther", () => {
-    expect(["support", "content", "knowledge", "dev", "other"].map(resultKey)).toEqual([
-      "resultReply",
-      "resultPost",
-      "resultKb",
-      "resultCode",
-      "resultOther",
-    ]);
+describe("resolveSource、missingFields、最近交辦與可點的列（#209）", () => {
+  const data = { sources: [{ id: "a" }, { id: "b" }] as never };
+  it("選了來源時用選的；依員工自動帶入時用員工平常的來源，沒有時用第一個；都沒有時是 null", () => {
+    expect(resolveSource(data, { usualSourceId: "b" }, "a")).toBe("a");
+    expect(resolveSource(data, { usualSourceId: "b" }, "")).toBe("b");
+    expect(resolveSource(data, { usualSourceId: null }, "")).toBe("a");
+    expect(resolveSource(data, null, "")).toBe("a");
+    expect(resolveSource({ sources: [] }, null, "")).toBeNull();
   });
-  it("交辦清單預設最近 4 件，showAll 時全部", () => {
+  it("缺的必填欄位依畫面順序：要做什麼（只有空白也算）、交給誰", () => {
+    expect(missingFields("", null)).toEqual(["title", "employee"]);
+    expect(missingFields("  ", {})).toEqual(["title"]);
+    expect(missingFields("回信", undefined)).toEqual(["employee"]);
+    expect(missingFields("回信", {})).toEqual([]);
+  });
+  it("最近交辦是前 3 件", () => {
     const items = Array.from({ length: 6 }, (_, i) => i);
-    expect(RECENT_COUNT).toBe(4);
-    expect(visibleAssignments(items, false)).toEqual([0, 1, 2, 3]);
-    expect(visibleAssignments(items, true)).toEqual(items);
-    expect(visibleAssignments([0, 1], false)).toEqual([0, 1]);
+    expect(RECENT_COUNT).toBe(3);
+    expect(recentAssignments(items)).toEqual([0, 1, 2]);
+    expect(recentAssignments([0, 1])).toEqual([0, 1]);
+  });
+  it("待驗收與已通過的列可以點開驗收面板", () => {
+    expect((["notSubmitted", "awaitingReview", "returned", "accepted"] as const).map(opensReview)).toEqual([false, true, false, true]);
   });
 });
 
 describe("readAssign：匯入虛構資料後（寫入之前）", () => {
-  it("manager：每位員工依交辦紀錄帶入平常的來源、工作類型與目前層級", async () => {
+  it("manager：每位員工依交辦紀錄帶入平常的來源與工作類型", async () => {
     const data = await read("manager");
-    const brief = data.employees.map(({ id, usualSourceId, workTypeId, level }) => ({ id, usualSourceId, workTypeId, level }));
+    const brief = data.employees.map(({ id, usualSourceId, workTypeId }) => ({ id, usualSourceId, workTypeId }));
     expect(brief).toEqual([
-      { id: "juniper", usualSourceId: "company-site", workTypeId: "dev", level: "item" },
-      { id: "linden", usualSourceId: "company-kb", workTypeId: "knowledge", level: "light" },
-      { id: "rowan", usualSourceId: "support-inbox", workTypeId: "support", level: "item" },
-      { id: "sorrel", usualSourceId: "social-account", workTypeId: "content", level: "item" },
+      { id: "juniper", usualSourceId: "company-site", workTypeId: "dev" },
+      { id: "linden", usualSourceId: "company-kb", workTypeId: "knowledge" },
+      { id: "rowan", usualSourceId: "support-inbox", workTypeId: "support" },
+      { id: "sorrel", usualSourceId: "social-account", workTypeId: "content" },
     ]);
     expect(data.assignments.every((a) => !Number.isNaN(Date.parse(a.assignedAt)))).toBe(true);
   });
@@ -110,7 +128,7 @@ describe("readAssign：匯入虛構資料後（寫入之前）", () => {
   it("staff：看不到交辦紀錄的員工沒有平常的來源與工作類型", async () => {
     const data = await read("staff");
     const linden = data.employees.find((e) => e.id === "linden")!;
-    expect(linden).toMatchObject({ usualSourceId: null, workTypeId: null, level: "item" });
+    expect(linden).toMatchObject({ usualSourceId: null, workTypeId: null });
     expect(data.employees.find((e) => e.id === "rowan")).toMatchObject({ usualSourceId: "support-inbox", workTypeId: "support" });
   });
 

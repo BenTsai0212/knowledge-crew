@@ -263,9 +263,9 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `trust/rules.ts`：信任規則的純函式（不讀資料庫、不產生介面文字）；事後更正在更正的時間算一次做錯了、`lightPeriods()`、`recentDotEntries()`、`reviewFocus()` 的抽查（#161）
 - `trust/spot-check.ts`：抽查（crew ADR 0008 第 7～9 點，#161）：`spotChecks()`（看重點期間按交件順序每 N 件抽 1 件，不存）、`trustStats()`（抽查次數與結果、更正與「沒被標成重點」次數）
 - `trust/types.ts`：信任規則用的型別
-- `ui/assign.ts`：「交辦」的資料整理（`readAssign()`：交辦清單與表單的選項，員工平常的來源與工作類型由 `usualOf()` 從交辦紀錄推得；`initialChoice()`：員工卡「交辦給 ○○」預選的員工與來源；`resultKey()`、`visibleAssignments()`：結果說明的文字鍵與清單的最近 4 件；`submitAssignment()`、`simulateAssignment()`：交辦與模擬交件；測試在 `assign.test.ts`）
-- `ui/AssignView.css`：「交辦」畫面的表單（員工單選卡、來源與工作類型、結果說明）與交辦清單
-- `ui/AssignView.tsx`：「交辦」畫面：交辦表單（依員工帶入來源與工作類型、結果說明）、交辦清單（最近 4 件，可看全部）與「模擬交件」（只呈現 `assign.ts` 的結果；表單與按鈕只給能驗收的身分）
+- `ui/assign.ts`：「交辦」的資料整理（`readAssign()`：最近交辦與表單的選項，員工平常的來源與工作類型由 `usualOf()` 推得；`initialChoice()`：預選的員工與來源；`resolveSource()`、`missingFields()`：自動帶入的來源與缺的必填欄位；`recentAssignments()`、`opensReview()`：最近 3 件與可點的列；`submitAssignment()`、`simulateAssignment()`：交辦與模擬交件）
+- `ui/AssignView.css`：「交辦」畫面的排版（表單與最近交辦各一張卡，最寬 760px；卡片、欄位、單選卡、揭露列、清單列用 `ui/ui.css` 的共用元件）
+- `ui/AssignView.tsx`：「交辦」畫面（#209，`docs/crew/design/v5/screens/12-assign.html`）：交辦表單（必填只有要做什麼、交給誰；到期日、優先、來源收在「選填」；缺欄位時的錯誤摘要）、最近交辦（3 件，「全部」到紀錄，待驗收與已通過的列點開驗收面板）與「模擬交件」（只呈現 `assign.ts` 的結果；表單與按鈕只給能驗收的身分）
 - `ui/components.tsx`：AI 員工畫面共用的元件（AI 標記、層級徽章、圓點 `DotMark`／`DotRow`／`dotsSummary()`（信任頁與員工卡共用；員工卡的摘要 `cardDotsSummary()`，#205）、結論 `VerdictLine`、系統檢查的標籤 `CheckTag`（#195，`ui-verdict`、`ui-check`）、收起的區塊、相對期限 `DueTag`／`ScheduleLine`（#193，`ui-due` 系列）；樣式在 `components.css`，測試在 `components.test.ts`）
 - `ui/CrewPage.css`：crew 頁的頁首與子導覽（每個畫面一個 CSS 檔，只用 theme 的 CSS 變數；手機是可橫向滑動的按鈕列，#103）
 - `ui/CrewPage.tsx`：crew 頁：頁首、子導覽四個位置（工作、員工、交辦、紀錄；#191，ADR 0009 第二節）；畫面在 `SCREENS` 一行登錄，沒有的位置顯示「準備中」；收到的位置經 `resolveCrewTarget()`（舊的 id 對應到新位置）；「工作」「員工」帶數字（`section-counts.ts`，只給能驗收的身分）

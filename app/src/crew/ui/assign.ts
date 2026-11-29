@@ -1,10 +1,9 @@
-// 「交辦」畫面的資料整理（#38 計畫第 2、3 節）：交辦清單、表單的選項、交辦與模擬交件的寫入。
+// 「交辦」畫面的資料整理（#38 計畫第 2、3 節；#209 改為最近交辦與少字版的表單）：最近交辦、表單的選項、交辦與模擬交件的寫入。
 // 一律經 db.withIdentity()，可見範圍與寫入權限由 RLS 決定。資料庫的文字以 demoText() 換成目前語言，找不到時用原文。
 import type { LanguageCode } from "../../client/types";
 import type { Database } from "../../db/database";
 import {
   createAssignment,
-  getTrustInputs,
   listAssignments,
   listEmployees,
   listSources,
@@ -18,11 +17,8 @@ import {
 import { DEMO } from "../demo/load";
 import { pickReply, simulateSubmission } from "../demo/simulate";
 import { demoText } from "../demo/texts";
-import { reviewLevel } from "../trust/rules";
-import type { ReviewLevel } from "../trust/types";
 import { sourceLabel } from "./refs";
 import type { DemoFile } from "../demo/types";
-import { deliverableOf } from "./review/conclusion";
 import { crewToday, isDateOnly, shownRelativeDue, type RelativeDue } from "../work/due";
 import type { TodayEmployee } from "./today";
 
@@ -51,13 +47,12 @@ export interface AssignItem {
   simulate: SimulateState;
 }
 
-/** 表單的員工（#76）：平常的來源與工作類型從看得到的交辦紀錄推得，層級是該工作類型目前的層級。 */
+/** 表單的員工（#76）：平常的來源與工作類型從看得到的交辦紀錄推得。 */
 export type AssignEmployee = TodayEmployee & {
   /** 沒有交辦紀錄，或平常的來源看不到時是 null */
   usualSourceId: string | null;
-  /** 沒有交辦紀錄時是 null（表單不能交辦給他） */
+  /** 沒有交辦紀錄時是 null（表單不列出他） */
   workTypeId: string | null;
-  level: ReviewLevel;
 };
 
 export interface AssignData {
@@ -107,31 +102,42 @@ export function usualOf(
 }
 
 /**
- * 表單一開始的選擇（#83）：預選的員工看得到、且有工作類型時選他並帶入平常的來源；
- * 否則不選員工，來源是第一個看得到的來源（沒有時是空字串）。
+ * 表單一開始的選擇（#83；#209 起來源預設「依員工自動帶入」，即空字串）：預選的員工看得到、且有工作類型時選他並帶入平常的來源；
+ * 否則不選員工。
  */
 export function initialChoice(
-  data: Pick<AssignData, "sources" | "employees">,
+  data: Pick<AssignData, "employees">,
   employeeId: string | undefined,
 ): { employeeId: string; sourceId: string } {
-  const first = data.sources[0]?.id ?? "";
   const e = data.employees.find((x) => x.id === employeeId && x.workTypeId !== null);
-  if (!e) return { employeeId: "", sourceId: first };
-  return { employeeId: e.id, sourceId: e.usualSourceId ?? first };
+  if (!e) return { employeeId: "", sourceId: "" };
+  return { employeeId: e.id, sourceId: e.usualSourceId ?? "" };
 }
 
-/** 結果說明的文字鍵（assign 翻譯檔的 result*）：交件的稱呼依工作類型。 */
-export function resultKey(workTypeId: string): "resultReply" | "resultPost" | "resultKb" | "resultCode" | "resultOther" {
-  const d = deliverableOf(workTypeId);
-  return d === "reply" ? "resultReply" : d === "post" ? "resultPost" : d === "kb" ? "resultKb" : d === "code" ? "resultCode" : "resultOther";
+/** 交辦時用的來源（#209）：選了的來源；「依員工自動帶入」時是員工平常的來源，沒有時是第一個看得到的來源；都沒有時是 null。 */
+export function resolveSource(
+  data: Pick<AssignData, "sources">,
+  employee: Pick<AssignEmployee, "usualSourceId"> | null,
+  sourceId: string,
+): string | null {
+  if (sourceId !== "") return sourceId;
+  return employee?.usualSourceId ?? data.sources[0]?.id ?? null;
 }
 
-/** 交辦清單預設顯示的件數（設計規格 v3 第 6.6 節：最近 4 件） */
-export const RECENT_COUNT = 4;
+/** 表單缺的必填欄位（#209：要做什麼、交給誰），依畫面上的順序。 */
+export type AssignField = "title" | "employee";
+export const missingFields = (title: string, employee: unknown): AssignField[] => [
+  ...(title.trim() === "" ? (["title"] as const) : []),
+  ...(employee == null ? (["employee"] as const) : []),
+];
 
-/** 交辦清單要顯示的件數：預設最近 RECENT_COUNT 件，showAll 時全部。 */
-export const visibleAssignments = <T>(items: readonly T[], showAll: boolean): readonly T[] =>
-  showAll ? items : items.slice(0, RECENT_COUNT);
+/** 最近交辦的件數（設計規格 v5 第 6 節：最近 3 件；全部在「紀錄」） */
+export const RECENT_COUNT = 3;
+
+export const recentAssignments = <T>(items: readonly T[]): readonly T[] => items.slice(0, RECENT_COUNT);
+
+/** 可以點開驗收面板的列（#209）：待驗收與已通過 */
+export const opensReview = (status: AssignStatus): boolean => status === "awaitingReview" || status === "accepted";
 
 /** 工作類型的 id（store.ts 沒有這個讀取）；員工與工作類型有身分就看得到。 */
 export function listWorkTypes(db: Database, identity: string | null): Promise<string[]> {
@@ -160,14 +166,11 @@ export async function readAssign(
     listAssignments(db, identity),
   ]);
   const visible = new Set(sources.map((s) => s.id));
-  const employees: AssignEmployee[] = await Promise.all(
-    stored.map(async (e) => {
+  const employees: AssignEmployee[] = stored.map((e) => {
       const usual = usualOf(assignments, e.id);
-      const level = usual.workTypeId === null ? "item" : await levelOf(db, identity, e.id, usual.workTypeId);
       const usualSourceId = usual.sourceId !== null && visible.has(usual.sourceId) ? usual.sourceId : null;
-      return { ...toEmployee(e, language), usualSourceId, workTypeId: usual.workTypeId, level };
-    }),
-  );
+      return { ...toEmployee(e, language), usualSourceId, workTypeId: usual.workTypeId };
+  });
   const byId = new Map(employees.map(({ id, displayName, roleNote }) => [id, { id, displayName, roleNote }]));
   return {
     canReview,
@@ -214,11 +217,6 @@ export function simulateAssignment(
   language: LanguageCode,
 ): Promise<{ workId: string; round: number }> {
   return simulateSubmission(db, identity, assignmentId, demo, language);
-}
-
-async function levelOf(db: Database, identity: string, employeeId: string, workTypeId: string): Promise<ReviewLevel> {
-  const { reviews, decisions, corrections } = await getTrustInputs(db, identity, employeeId, workTypeId);
-  return reviewLevel(reviews, decisions, corrections);
 }
 
 // today.ts 的 toEmployee 沒有匯出（不修改 today.ts）

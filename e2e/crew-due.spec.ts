@@ -1,10 +1,10 @@
-// 交辦的到期日與優先順序（#133）：交辦表單可以填到期日與優先順序，交辦清單與「工作與驗收」顯示相對期限（#193）與「高」優先；
+// 交辦的到期日與優先順序（#133）：交辦表單可以填到期日與優先順序（#209 起收在「選填」），「工作與驗收」顯示相對期限（#193）與「高」優先；
 // demo 的今天固定（client/crew/demo.json 的 today），逾期 N 天、明天到期、N 天後到期不隨真實日期改變。1280 與 390 都不橫向捲動。
 // 只在有 crew/demo.json 的客戶執行；/api/ask 是假的回應（openApp）。
 import { expect, test, type Page } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
 import { readClientJson } from "./support/client";
-import { assignmentTitle, crewFill, ct, employeeName, gotoCrewSection, hasCrewDemo, openCrew, reviewPanel } from "./support/crew";
+import { assignListItem, assignmentTitle, crewFill, ct, employeeName, gotoCrewSection, hasCrewDemo, openCrew, reviewPanel } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 
@@ -66,10 +66,11 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       expect(await noHorizontalScroll(page)).toBe(true);
     });
 
-    test("交辦一件有到期日、優先順序高的工作：清單顯示「明天到期」與「高」；沒填的交辦不顯示", async ({ page }) => {
+    test("交辦一件有到期日、優先順序高的工作（#209：填在「選填」）：最近交辦不顯示期限與優先，交件後「工作」顯示「明天到期」與「高」", async ({ page }) => {
       await openAsManager(page);
       await gotoCrewSection(page, ct.common.sectionAssignments);
       const form = page.getByRole("form", { name: ct.assign.formTitle });
+      await form.getByText(ct.assign.optionalSummary, { exact: true }).click();
       const due = form.getByLabel(ct.assign.fieldDue, { exact: true });
       const priority = form.getByLabel(ct.assign.fieldPriority, { exact: true });
       // 預設：沒有到期日、一般
@@ -83,31 +84,34 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       await priority.selectOption("high");
       await form.getByRole("button", { name: ct.assign.submit, exact: true }).click();
 
-      const list = page.getByRole("region", { name: ct.assign.listTitle });
-      const item = list.getByRole("listitem").filter({ hasText: TITLE });
+      const item = assignListItem(page, TITLE);
       await expect(item.getByText(ct.assign.statusNotSubmitted, { exact: true })).toBeVisible();
-      // 到期日 11/21 是明天：warning 粗體
-      await expect(item.locator(".crew-due")).toHaveText(ct.common.dueTomorrow);
-      await expect(item.locator(".crew-due")).toHaveAttribute("data-due", "tomorrow");
-      await expect(item.getByText(ct.common.priorityHigh, { exact: true })).toBeVisible();
+      // 最近交辦只有標題與員工・狀態（#209）：不顯示相對期限與優先
+      await expect(item.locator(".crew-due")).toHaveCount(0);
+      await expect(item.locator("[data-due]")).toHaveCount(0);
+      await expect(item.getByText(ct.common.priorityHigh, { exact: true })).toHaveCount(0);
       // 送出後表單回到預設
       await expect(due).toHaveValue("");
       await expect(priority).toHaveValue("normal");
 
-      // 沒填到期日與優先順序：與之前相同，清單不顯示
+      // 沒填到期日與優先順序：照樣交辦，出現在最上面
       const plain = "E2E：沒有到期日的交辦";
       await form.getByRole("textbox", { name: ct.assign.fieldTitle, exact: true }).fill(plain);
       await form.getByRole("button", { name: ct.assign.submit, exact: true }).click();
-      const plainItem = list.getByRole("listitem").filter({ hasText: plain });
+      const plainItem = assignListItem(page, plain);
       await expect(plainItem.getByText(ct.assign.statusNotSubmitted, { exact: true })).toBeVisible();
-      await expect(plainItem.locator(".crew-due")).toHaveCount(0);
+      await expect(page.getByRole("region", { name: ct.assign.listTitle }).getByRole("listitem").first()).toContainText(plain);
       await expect(plainItem.getByText(ct.common.priorityHigh, { exact: true })).toHaveCount(0);
 
-      // 模擬交件後，「工作與驗收」的待驗收也顯示到期日
+      // 模擬交件後，「工作」的待驗收顯示到期日，面板的「詳細」有「高」
       await item.getByRole("button", { name: ct.assign.simulate, exact: true }).click();
       await expect(item.getByText(ct.assign.statusAwaitingReview, { exact: true })).toBeVisible();
       await gotoCrewSection(page, ct.common.sectionWorks);
       await expect(listItem(page, TITLE).locator("[data-due]")).toHaveText(ct.common.dueTomorrow);
+      await listItem(page, TITLE).click();
+      const panel = reviewPanel(page, TITLE);
+      await panel.locator(".crew-review__line summary.ui-tip__link").click();
+      await expect(panel.locator(".crew-review__line .ui-tip__body")).toContainText(ct.review.detailsPriorityHigh);
       expect(await noHorizontalScroll(page)).toBe(true);
     });
   });
