@@ -111,6 +111,35 @@ test.describe("交辦（主管，桌機 1280）", () => {
   });
 });
 
+test.describe("交辦（主管，桌機 1280）：交給誰兩欄", () => {
+  test.use({ viewport: { width: 1280, height: 900 } });
+
+  test("四張單選卡排成 2×2；缺欄位時紅框包住整組，不與卡片邊框疊在一起", async ({ page }) => {
+    await openAssignAs(page, "manager");
+    const cards = employees(page).locator(".ui-choice");
+    await expect(cards).toHaveCount(4);
+    const boxes = await Promise.all([0, 1, 2, 3].map(async (i) => (await cards.nth(i).boundingBox())!));
+    // 第一列兩張、第二列兩張，左右對齊
+    expect(boxes[1].y).toBe(boxes[0].y);
+    expect(boxes[1].x).toBeGreaterThan(boxes[0].x);
+    expect(boxes[2].y).toBeGreaterThan(boxes[0].y);
+    expect(boxes[2].x).toBe(boxes[0].x);
+    expect(boxes[3].y).toBe(boxes[2].y);
+    expect(boxes[3].x).toBe(boxes[1].x);
+
+    await form(page).getByRole("button", { name: ta.submit, exact: true }).click();
+    await expect(summary(page)).toBeFocused();
+    const group = (await employees(page).locator(".ui-choice-group").boundingBox())!;
+    const first = (await cards.nth(0).boundingBox())!;
+    const last = (await cards.nth(3).boundingBox())!;
+    // 整組的外框與卡片之間留有內距
+    expect(first.x - group.x).toBeGreaterThan(2);
+    expect(first.y - group.y).toBeGreaterThan(2);
+    expect(group.x + group.width - (last.x + last.width)).toBeGreaterThan(2);
+    expect(group.y + group.height - (last.y + last.height)).toBeGreaterThan(2);
+  });
+});
+
 test.describe("交辦（主管，手機 390）", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

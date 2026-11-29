@@ -39,8 +39,21 @@
   padding: 0;
 }
 
-.crew-assign__choices {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+/* 固定兩欄（2×2）。ui.css 的 .ui-choice-group 是 auto-fit，1280 寬時會排成三欄＋一張落單，
+   所以用兩個 class 提高權重蓋過它，不受樣式表載入順序影響（#213 的修正要求） */
+.crew-assign__choices.ui-choice-group {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+@media (max-width: 599px) {
+  .crew-assign__choices.ui-choice-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 缺欄位時的紅框包住整組：留內距，紅框不與卡片邊框疊在一起 */
+.ui-field--error .crew-assign__choices.ui-choice-group {
+  padding: 6px;
 }
 
 .crew-assign__choice-text {
