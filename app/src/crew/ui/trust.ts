@@ -5,8 +5,8 @@ import type { Database } from "../../db/database";
 import { createLevelDecision, getTrustSummary, listAssignments, listEmployees, type StoredEmployee } from "../db/store";
 import { demoText } from "../demo/texts";
 import { DEMO_PARAMS } from "../trust/demo-params";
-import { autoResets, dotOf, recentDotEntries, relaxSuggestion, reviewLevel } from "../trust/rules";
-import type { TrustStats } from "../trust/spot-check";
+import { autoResets, dotOf, lightPeriods, recentDotEntries, relaxSuggestion, reviewLevel } from "../trust/rules";
+import type { SubmittedWork, TrustStats } from "../trust/spot-check";
 import type { Correction, Dot, LevelDecision, Review, ReviewLevel, TrustParams } from "../trust/types";
 
 export interface CrewEmployee {
@@ -32,11 +32,17 @@ export interface TrustRow {
   dots: Dot[];
   /** dots 的每一格被事後更正的時間（#164）；沒有更正時是 null */
   dotCorrections: (string | null)[];
+  /** dots 的每一格是不是抽查（#205：員工卡的圓點） */
+  dotSpots: boolean[];
   level: ReviewLevel;
   /** 看得到的驗收次數 */
   reviewCount: number;
   /** 最近一次因做錯了改回逐項看的時間；沒有時是 null */
   lastReset: string | null;
+  /** 最近一次改回全部看的那次做錯了是抽查（#205）；沒有改回時是 false */
+  lastResetSpot: boolean;
+  /** 只看標記處期間，下一件要驗收的是抽查（#205）：有待驗收的件時看最早交件的那件，沒有時看下一份交件的序號 */
+  nextSpot: boolean;
   /** 只給能驗收的身分；沒有建議時是 null */
   suggestion: TrustSuggestion | null;
   /** 信任頁的時間軸（#75） */
@@ -124,6 +130,7 @@ export async function readTrust(
     const level = reviewLevel(reviews, decisions, corrections);
     const timeline = trustTimeline(reviews, decisions, params, corrections, spotReviews);
     const entries = recentDotEntries(reviews, corrections, params.dots);
+    const lastReset = autoResets(reviews, decisions, corrections).at(-1) ?? null;
     rows.push({
       employee: byId.get(employeeId) ?? { id: employeeId, displayName: employeeId, roleNote: null },
       workTypeId,
@@ -131,7 +138,10 @@ export async function readTrust(
       dotCorrections: entries.map((e) => e.correction?.correctedAt ?? null),
       level,
       reviewCount: reviews.length,
-      lastReset: autoResets(reviews, decisions, corrections).at(-1)?.at ?? null,
+      dotSpots: timeline.cells.map((c) => c.spot),
+      lastReset: lastReset?.at ?? null,
+      lastResetSpot: lastReset !== null && spotReviews.has(lastReset.review.id),
+      nextSpot: level === "light" && nextIsSpot(inputs, spotChecks, params),
       suggestion: suggestion
         ? { count: suggestion.basis.length, basisReviewId: suggestion.basis.at(-1)!.id, basisReviewIds: suggestion.basis.map((r) => r.id) }
         : null,
@@ -151,6 +161,24 @@ export const decidedSpotChecks = (spot: TrustStats["spotChecks"]): number => spo
 export const hasMisses = (misses: TrustRow["misses"]): boolean => misses.corrections > 0 || misses.notInPoints > 0;
 
 const time = (iso: string): number => Date.parse(iso);
+
+/**
+ * 目前的只看標記處期間（結束是 null 的那段），下一件要驗收的是不是抽查（#205）：
+ * 期間內有待驗收的交件時，看最早交件的那件是否被抽查；沒有時，看下一份交件的序號是否為 spotEvery 的倍數（spot-check.ts 的數法）。
+ */
+export function nextIsSpot(
+  inputs: { works: readonly SubmittedWork[]; reviews: readonly Review[]; decisions: readonly LevelDecision[]; corrections: readonly Correction[] },
+  spot: ReadonlyMap<string, unknown>,
+  params: Pick<TrustParams, "spotEvery">,
+): boolean {
+  const period = lightPeriods(inputs.reviews, inputs.decisions, inputs.corrections).find((p) => p.end === null);
+  if (!period || !Number.isInteger(params.spotEvery) || params.spotEvery <= 0) return false;
+  const inPeriod = inputs.works
+    .filter((w) => time(w.submittedAt) >= time(period.start))
+    .sort((a, b) => time(a.submittedAt) - time(b.submittedAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const waiting = inPeriod.find((w) => w.reviewId === null);
+  return waiting ? spot.has(waiting.id) : (inPeriod.length + 1) % params.spotEvery === 0;
+}
 
 /** 依時間排序的複本（同時間保留原順序）。 */
 const byTime = <T extends { decidedAt: string }>(items: readonly T[]): T[] =>

@@ -1,40 +1,30 @@
 // 審查方式（原本的「信任」畫面，#37；#75 改為時間軸，設計規格 v3 第 6.4 節）：每個看得到的「員工 × 工作類型」一列，
 // 時間軸是事件、圓點與日期、當時的層級三列。資料整理與寫入在 trust.ts；按鈕只給能驗收的身分，寫入後重新讀取。
 // #191：子頁「信任」拿掉；每一列（TrustRowCard）移到「員工」子頁的員工卡內，總覽報表（TrustReport.tsx）移到「紀錄」的「看統計」。
-// 看重點的建議的依據與「建議的經過」（#125）：同樣由工作帳本的事件整理（suggestion-history.ts）。
+// 「建議的經過」（#125）：同樣由工作帳本的事件整理（suggestion-history.ts）。
+// #205：說明與圖例、卡片下方的說明與按鈕、建議的依據改由員工卡（EmployeesView.tsx）的圖例與一句目前狀態取代；時間軸與經過在第 2 個 PR 拿掉。
 import { Fragment, useCallback, useEffect, useState, type CSSProperties } from "react";
 import { fill } from "../../client/i18n";
 import { clientConfig } from "../../client/load";
 import type { LanguageCode } from "../../client/types";
-import { DEMO_PARAMS } from "../trust/demo-params";
 import type { Dot, ReviewLevel } from "../trust/types";
 import { crewStrings, type CrewTexts } from "../i18n";
 import { DotLegendCorrected, DotLegendSpot, DotMark, dotCorrectedText, dotsSummary, employeeOptionText, LevelBadge, withEmployee } from "./components";
 import { workTypeLabel } from "./labels";
 import type { CrewScreenProps } from "./sections";
 import { actorName, readLedger, type LedgerEvent } from "./ledger";
-import { suggestionBasis, suggestionHistory, type BasisItem, type HistoryStep } from "./suggestion-history";
+import { suggestionHistory, type HistoryStep } from "./suggestion-history";
 import { canReviewOf } from "./today";
-import {
-  agreeRelax,
-  decidedSpotChecks,
-  hasMisses,
-  isSameDay,
-  readTrust,
-  revokeRelax,
-  shortDate,
-  type TimelineEvent,
-  type Trust,
-  type TrustNote,
-  type TrustRow,
-  type TrustTimeline,
-} from "./trust";
+import { decidedSpotChecks, hasMisses, isSameDay, readTrust, shortDate, type CrewEmployee, type TimelineEvent, type Trust, type TrustRow, type TrustTimeline } from "./trust";
 import "./TrustView.css";
 
 type Loaded = { trust: Trust; events: LedgerEvent[] };
 export type TrustState = { kind: "loading" } | { kind: "failed" } | ({ kind: "ready" } & Loaded);
 
-const rowKey = (r: TrustRow) => `${r.employee.id}/${r.workTypeId}`;
+/** 寫入的對象：員工 × 工作類型 */
+export type TrustRowKey = Pick<TrustRow, "workTypeId"> & { employee: Pick<CrewEmployee, "id"> };
+
+const rowKey = (r: TrustRowKey) => `${r.employee.id}/${r.workTypeId}`;
 
 /** 審查方式的資料與寫入（#191：由「員工」子頁使用）；onWritten 在寫入成功後呼叫（子導覽的數字、首頁的「等你決定」、員工卡跟著更新） */
 export function useTrust({ db, identity, language }: Pick<CrewScreenProps, "db" | "identity" | "language">, onWritten: () => void) {
@@ -62,7 +52,7 @@ export function useTrust({ db, identity, language }: Pick<CrewScreenProps, "db" 
     };
   }, [load]);
 
-  const write = async (row: TrustRow, action: () => Promise<unknown>) => {
+  const write = async (row: TrustRowKey, action: () => Promise<unknown>) => {
     const key = rowKey(row);
     setSaving(key);
     setFailed(null);
@@ -84,46 +74,19 @@ export function useTrust({ db, identity, language }: Pick<CrewScreenProps, "db" 
   return { state, saving, failed, write };
 }
 
-/** 審查方式的說明與圖例（原本信任頁的頁首與規則，#191 移到「員工」子頁的上方，外觀不變） */
-export function TrustIntro({ language }: { language: LanguageCode }) {
-  const t = crewStrings("trust", language);
-  return (
-    <div className="crew-trust">
-      <header className="crew-trust__header">
-        <div className="crew-trust__heading">
-          <p className="crew-trust__title">{t.title}</p>
-          <p className="muted">{fill(t.intro, { count: DEMO_PARAMS.dots }, language)}</p>
-        </div>
-        <ul className="crew-trust__legend" aria-label={t.legendLabel}>
-          <li><DotMark dot="ok" className="crew-trust__dot" />{t.legendOk}</li>
-          <li><DotMark dot="wrong" className="crew-trust__dot" />{t.legendWrong}</li>
-          <li><DotMark dot="neutral" className="crew-trust__dot" />{t.legendNeutral}</li>
-        </ul>
-      </header>
-      <p className="crew-trust__rules">{t.rules}</p>
-    </div>
-  );
-}
-
-interface RowProps extends Pick<CrewScreenProps, "db" | "identity" | "language" | "navigate"> {
+interface RowProps extends Pick<CrewScreenProps, "language" | "navigate"> {
   row: TrustRow;
   trust: Trust;
   events: LedgerEvent[];
-  saving: string | null;
-  failed: string | null;
-  write: (row: TrustRow, action: () => Promise<unknown>) => Promise<void>;
 }
 
-/** 一個「員工 × 工作類型」的審查方式（時間軸、建議與同意、收回、經過）；#191 起放在「員工」子頁的員工卡內 */
-export function TrustRowCard({ row, trust, events, saving, failed, write, db, identity, language, navigate }: RowProps) {
+/** 一個「員工 × 工作類型」的審查方式（時間軸、經過、抽查與補記錯誤的次數）；#191 起放在「員工」子頁的員工卡內 */
+export function TrustRowCard({ row, trust, events, language, navigate }: RowProps) {
   const t = crewStrings("trust", language);
   const now = new Date();
   const date = (iso: string) => (isSameDay(iso, now) ? t.today : shortDate(iso, language));
-  const openLedger = navigate && (() => navigate({ section: "records", ledgerFilter: { employeeId: row.employee.id, workTypeId: row.workTypeId } }));
   const openWork = navigate && ((assignmentId: string) => navigate({ section: "works", assignmentId }));
   const key = rowKey(row);
-  const busy = saving !== null;
-  const suggestion = trust.canReview ? row.suggestion : null;
   const counts = countDots(row.timeline);
   return (
     <section className="crew-trust__row" aria-labelledby={`crew-trust-${key}`}>
@@ -142,31 +105,13 @@ export function TrustRowCard({ row, trust, events, saving, failed, write, db, id
         {...{ t, language, date, openWork }}
       />
       <div className="crew-trust__footer">
-        {row.note !== null && <p className="crew-trust__note">{noteText(row.note, row, t, language)}</p>}
         {/* 抽查（#166）：有已驗收的抽查時才列出 */}
         {decidedSpotChecks(row.spotChecks) > 0 && (
           <p className="crew-trust__note crew-trust__spot">{fill(t.spotSummary, { ...row.spotChecks, count: decidedSpotChecks(row.spotChecks) }, language)}</p>
         )}
         {/* 事後更正與沒標成重點的錯（#168）：至少一次時才列出 */}
         {hasMisses(row.misses) && <p className="crew-trust__note crew-trust__miss">{fill(t.missSummary, row.misses, language)}</p>}
-        {!trust.canReview && <p className="muted crew-trust__note">{t.noteViewOnly}</p>}
-        {suggestion && (
-          <button type="button" disabled={busy} onClick={() => write(row, () => agreeRelax(db, identity, { ...row, suggestion }))}>
-            {saving === key ? t.saving : t.agreeRelax}
-          </button>
-        )}
-        {trust.canReview && row.level === "light" && (
-          <button type="button" className="secondary" disabled={busy} onClick={() => write(row, () => revokeRelax(db, identity, row))}>
-            {saving === key ? t.saving : t.revoke}
-          </button>
-        )}
       </div>
-      {suggestion && <Basis items={suggestionBasis(suggestion.basisReviewIds, events)} openLedger={openLedger} {...{ t, language, date }} />}
-      {failed === key && (
-        <p className="error" role="alert">
-          {t.saveFailed}
-        </p>
-      )}
     </section>
   );
 }
@@ -182,21 +127,6 @@ function countDots(timeline: TrustTimeline): Record<Dot, number> {
   const counts = { ok: 0, wrong: 0, neutral: 0 };
   for (const c of timeline.cells) counts[c.dot] += 1;
   return counts;
-}
-
-function noteText(note: TrustNote, row: TrustRow, t: T, language: LanguageCode): string {
-  switch (note) {
-    case "suggestion":
-      return fill(t.noteSuggestion, { count: row.suggestion?.count ?? DEMO_PARAMS.window }, language);
-    case "light":
-      return t.noteLight;
-    case "revoked":
-      return t.noteRevoked;
-    case "reset":
-      return t.noteReset;
-    case "tooFew":
-      return fill(t.noteTooFew, { count: DEMO_PARAMS.min }, language);
-  }
 }
 
 /** 層級帶：相鄰同層級的格合成一段。 */
@@ -300,43 +230,6 @@ const range = (items: readonly { at: string }[], date: (iso: string) => string) 
   from: items.length > 0 ? date(items[0].at) : "",
   to: items.length > 0 ? date(items[items.length - 1].at) : "",
 });
-
-/** 看重點的建議的依據（#125）：那幾次驗收的日期與工作標題，預設收起；可以切到工作帳本看這幾次。 */
-function Basis({
-  items,
-  openLedger,
-  t,
-  language,
-  date,
-}: {
-  items: BasisItem[];
-  openLedger: (() => void) | undefined;
-  t: T;
-  language: LanguageCode;
-  date: (iso: string) => string;
-}) {
-  if (items.length === 0) return null;
-  return (
-    <div className="crew-trust__basis">
-      <details>
-        <summary>{fill(t.basisSummary, { count: items.length, ...range(items, date) }, language)}</summary>
-        <ol className="crew-trust__basis-list" aria-label={t.basisLabel}>
-          {items.map((item) => (
-            <li key={item.reviewId}>
-              <time dateTime={item.at} className="crew-trust__basis-date">{date(item.at)}</time>
-              <span>{item.assignment?.title ?? t.historyUnknown}</span>
-            </li>
-          ))}
-        </ol>
-      </details>
-      {openLedger && (
-        <button type="button" className="secondary" onClick={openLedger}>
-          {t.basisOpenLedger}
-        </button>
-      )}
-    </div>
-  );
-}
 
 /** 建議的經過（#125）：提出 → 同意 → 生效 → 收回，或因做錯了改回逐項看；沒有任何經過時不顯示。 */
 function History({

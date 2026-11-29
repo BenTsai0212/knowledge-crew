@@ -1,23 +1,28 @@
-// 「員工」畫面（#37；#83 改為員工卡，設計規格 v3 第 6.5 節）：每位員工一張卡（職務圖示、AI 標記＋名字、職務・工作、
-// 層級徽章；交件、工作來源、驗收次數與待驗收件數、最近的圓點；一句說明；「看信任紀錄」「交辦給 ○○」）。
-// 資料整理在 employees.ts，這裡只負責呈現；「交辦給 ○○」只給能驗收的身分（與交辦頁的表單一致）。
-// #145 加上「守則」區塊（EmployeeGuidelines.tsx）：決定只給能驗收的身分，decideGuideline() 後重新讀取；從首頁點進來時捲到該員工卡。
-// #191：原本「信任」子頁每類工作的列（審查方式的時間軸、建議與同意、收回、經過）放在對應員工卡內（TrustView.tsx），說明與圖例在上方。
-import { useEffect, useRef, useState } from "react";
+// 「員工」畫面（#37；#83 改為員工卡；#205 改為少字版，設計規格 v5 第 6 節、docs/crew/design/v5/screens/11-employees.html）：
+// 圖例一行＋「?」；每位員工一張卡：職務圖示、AI 標記＋名字、工作類型；審查方式（兩格，只是狀態顯示）、最近 10 次的圓點、
+// 一句目前狀態＋最多一個按鈕（「?」裡是依據）、守則（EmployeeGuidelines.tsx）、底部的「紀錄」「交辦」。
+// 有事等你決定的卡（建議或新提的守則）排前面並加 primary 框。資料整理在 employees.ts 與 employee-status.ts，這裡只負責呈現；
+// 按鈕只給能驗收的身分。寫入（同意建議、收回、守則的決定）後重新讀取；從其他畫面點進來時捲到並聚焦該員工卡。
+// #191 的審查方式時間軸（TrustView.tsx 的 TrustRowCard）暫時仍在卡內，#205 的第 2 個 PR 拿掉。
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { fill } from "../../client/i18n";
 import { clientConfig } from "../../client/load";
 import type { LanguageCode } from "../../client/types";
+import { Qmark } from "../../ui/Qmark";
 import { decideGuideline, type NewGuidelineDecision } from "../db/store";
 import { crewStrings, type CrewTexts } from "../i18n";
-import { DotRow, EmployeeName, LevelBadge, withEmployee } from "./components";
+import { DEMO_PARAMS } from "../trust/demo-params";
+import type { ReviewLevel } from "../trust/types";
+import { DotMark, DotRow, EmployeeName } from "./components";
 import { EmployeeGuidelineSection } from "./EmployeeGuidelines";
-import { readEmployees, type EmployeeNote, type EmployeeSummary, type EmployeeWorkType } from "./employees";
+import { needsDecision, type BasisRange, type EmployeeStatus } from "./employee-status";
+import { readEmployees, type EmployeeSummary, type EmployeeWorkType } from "./employees";
 import { workTypeLabel } from "./labels";
-import { deliverableName, deliverableOf, type Deliverable } from "./review/conclusion";
+import { deliverableOf, type Deliverable } from "./review/conclusion";
 import type { CrewScreenProps } from "./sections";
 import { canReviewOf } from "./today";
-import { isSameDay, shortDate } from "./trust";
-import { TrustIntro, TrustRowCard, useTrust } from "./TrustView";
+import { agreeRelax, isSameDay, revokeRelax, shortDate } from "./trust";
+import { TrustRowCard, useTrust } from "./TrustView";
 import "./EmployeesView.css";
 
 type State = { kind: "loading" } | { kind: "failed" } | { kind: "ready"; employees: EmployeeSummary[] };
@@ -32,7 +37,7 @@ export function EmployeesView({ db, identity, language, navigate, employeeId, on
   const [failed, setFailed] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const scrollPending = useRef(employeeId !== undefined);
-  // 審查方式（#191）：寫入後員工卡的層級徽章與說明也重新讀取
+  // 審查方式（#191）：寫入後員工卡的審查方式與狀態也重新讀取
   const trust = useTrust({ db, identity, language }, () => (onChanged?.(), setVersion((v) => v + 1)));
 
   useEffect(() => {
@@ -47,11 +52,13 @@ export function EmployeesView({ db, identity, language, navigate, employeeId, on
     };
   }, [db, identity, language, canReview, version]);
 
-  // 從首頁的「等你決定」點進來（#145、#191）：員工與審查方式都讀取完成後把該員工卡捲進畫面
+  // 從首頁、驗收面板或最近的變化點進來（#145、#191、#205）：員工與審查方式都讀取完成後把該員工卡捲進畫面並聚焦
   useEffect(() => {
     if (state.kind !== "ready" || trust.state.kind === "loading" || !scrollPending.current) return;
     scrollPending.current = false;
-    document.getElementById(`crew-employee-${employeeId}`)?.closest("section")?.scrollIntoView?.({ block: "start" });
+    const card = document.getElementById(`crew-employee-${employeeId}`)?.closest("section");
+    card?.scrollIntoView?.({ block: "start" });
+    card?.focus({ preventScroll: true });
   }, [state, trust.state, employeeId]);
 
   const decide = async (employee: string, input: NewGuidelineDecision) => {
@@ -78,43 +85,50 @@ export function EmployeesView({ db, identity, language, navigate, employeeId, on
   }
   const now = new Date();
   const ready = trust.state.kind === "ready" ? trust.state : null;
+  // 有事等你決定的卡排前面，其餘照原本的順序
+  const cards = state.employees.map((e) => ({ e, decide: needsDecision(canReview, e.workTypes, e.guidelines.pending.length) }));
+  const ordered = [...cards.filter((c) => c.decide), ...cards.filter((c) => !c.decide)];
   return (
     <div className="crew-employees">
-      <header className="crew-employees__header">
-        <p className="crew-employees__count">{fill(t.title, { count: state.employees.length }, language)}</p>
-        <p className="muted">{t.intro}</p>
-      </header>
+      <Legend t={t} language={language} />
       {trust.state.kind === "failed" && (
         <p className="error" role="alert">
           {crewStrings("trust", language).loadFailed}
         </p>
       )}
-      {ready && ready.trust.rows.length > 0 && <TrustIntro language={language} />}
       <div className="crew-employees__grid">
-        {state.employees.map((e) => {
+        {ordered.map(({ e, decide: needs }) => {
           const main = e.workTypes[0] ?? null;
           return (
-            <section key={e.id} className="card crew-employees__card" aria-labelledby={`crew-employee-${e.id}`}>
+            <section key={e.id} className="card crew-employees__card" data-decide={needs || undefined} aria-labelledby={`crew-employee-${e.id}`} tabIndex={-1}>
               <div className="crew-employees__top">
                 <RoleIcon deliverable={main && deliverableOf(main.workTypeId)} />
                 <div className="crew-employees__identity">
                   <h2 id={`crew-employee-${e.id}`}>
                     <EmployeeName name={e.displayName} language={language} />
                   </h2>
-                  {(e.roleNote !== null || main) && (
-                    <p className="muted">
-                      {e.roleNote !== null && main
-                        ? fill(t.role, { role: e.roleNote, workType: workTypeLabel(main.workTypeId, language) })
-                        : (e.roleNote ?? workTypeLabel(main!.workTypeId, language))}
-                    </p>
-                  )}
+                  {main && <p className="muted crew-employees__work-type">{e.workTypes.map((w) => workTypeLabel(w.workTypeId, language)).join(t.dotsSeparator)}</p>}
                 </div>
-                {e.workTypes.length === 1 && <LevelBadge level={main!.level}>{levelText(main!, t)}</LevelBadge>}
               </div>
               {e.workTypes.length === 0 && <p className="muted">{t.noWorkTypes}</p>}
-              {e.workTypes.map((w) => (
-                <WorkFacts key={w.workTypeId} work={w} heading={e.workTypes.length > 1} t={t} language={language} now={now} />
-              ))}
+              {e.workTypes.map((w) => {
+                const row = { employee: { id: e.id }, workTypeId: w.workTypeId };
+                const key = `${e.id}/${w.workTypeId}`;
+                return (
+                  <WorkBlock
+                    key={w.workTypeId}
+                    work={w}
+                    heading={e.workTypes.length > 1}
+                    canReview={canReview}
+                    busy={trust.saving !== null || saving}
+                    saving={trust.saving === key}
+                    failed={trust.failed === key}
+                    onAgree={() => w.suggestion && void trust.write(row, () => agreeRelax(db, identity, { ...row, suggestion: w.suggestion! }))}
+                    onRevoke={() => void trust.write(row, () => revokeRelax(db, identity, row))}
+                    {...{ t, language, now }}
+                  />
+                );
+              })}
               <EmployeeGuidelineSection
                 employee={e}
                 guidelines={e.guidelines}
@@ -128,25 +142,14 @@ export function EmployeesView({ db, identity, language, navigate, employeeId, on
               {ready &&
                 ready.trust.rows
                   .filter((row) => row.employee.id === e.id)
-                  .map((row) => (
-                    <TrustRowCard
-                      key={row.workTypeId}
-                      row={row}
-                      trust={ready.trust}
-                      events={ready.events}
-                      saving={trust.saving ?? (saving ? "" : null)}
-                      failed={trust.failed}
-                      write={trust.write}
-                      {...{ db, identity, language, navigate }}
-                    />
-                  ))}
+                  .map((row) => <TrustRowCard key={row.workTypeId} row={row} trust={ready.trust} events={ready.events} {...{ language, navigate }} />)}
               <div className="crew-employees__links">
                 <button type="button" className="link" onClick={() => navigate?.({ section: "records", ledgerFilter: { employeeId: e.id } })}>
-                  {t.linkTrust}
+                  {t.linkRecords}
                 </button>
                 {canReview && main && (
                   <button type="button" className="link" onClick={() => navigate?.({ section: "assignments", employeeId: e.id })}>
-                    {withEmployee(t.linkAssign, {}, e.displayName, language)}
+                    {t.linkAssign}
                   </button>
                 )}
               </div>
@@ -158,40 +161,126 @@ export function EmployeesView({ db, identity, language, navigate, employeeId, on
   );
 }
 
-const levelText = (w: EmployeeWorkType, t: T) => (w.level === "light" ? t.levelLight : t.levelItem);
-
-const NOTE_TEXT = { relax: "noteRelax", revoke: "noteRevoke", reset: "noteReset" } as const satisfies Record<string, keyof T>;
-
-function noteText(note: EmployeeNote, t: T, language: LanguageCode, now: Date): string {
-  if (note.kind === "suggestion") return t.noteSuggestion;
-  const { kind, at } = note.event;
-  const date = isSameDay(at, now) ? crewStrings("trust", language).today : shortDate(at, language);
-  return fill(t[NOTE_TEXT[kind]], { date });
+/** 圖例一行（#205）：通過、做錯了、退回（其他原因）、抽查，最後是「?」（審查方式怎麼變） */
+function Legend({ t, language }: { t: T; language: LanguageCode }) {
+  return (
+    <div className="crew-employees__legend" role="group" aria-label={t.legendLabel}>
+      <span><DotMark dot="ok" />{t.legendOk}</span>
+      <span><DotMark dot="wrong" />{t.legendWrong}</span>
+      <span><DotMark dot="neutral" />{t.legendNeutral}</span>
+      <span><DotMark dot="ok" spot />{t.legendSpot}</span>
+      <Qmark label={t.legendTipLabel}>{fill(t.legendTip, { window: DEMO_PARAMS.window, every: DEMO_PARAMS.spotEvery }, language)}</Qmark>
+    </div>
+  );
 }
 
-function WorkFacts({ work, heading, t, language, now }: { work: EmployeeWorkType; heading: boolean; t: T; language: LanguageCode; now: Date }) {
+interface WorkProps {
+  work: EmployeeWorkType;
+  heading: boolean;
+  canReview: boolean;
+  /** 有寫入進行中：按鈕暫時不能按 */
+  busy: boolean;
+  /** 這個組合正在寫入 */
+  saving: boolean;
+  failed: boolean;
+  onAgree: () => void;
+  onRevoke: () => void;
+  t: T;
+  language: LanguageCode;
+  now: Date;
+}
+
+/** 一類工作的審查方式、最近 10 次與一句目前狀態（demo 的每位員工只有一類；多類時每類一段，加上工作類型的標題） */
+function WorkBlock({ work, heading, canReview, busy, saving, failed, onAgree, onRevoke, t, language, now }: WorkProps) {
   return (
     <div className="crew-employees__work">
-      {heading && (
-        <h3>
-          {workTypeLabel(work.workTypeId, language)} <LevelBadge level={work.level}>{levelText(work, t)}</LevelBadge>
-        </h3>
-      )}
-      <dl className="crew-employees__facts">
-        <dt>{t.fieldDeliverable}</dt>
-        <dd>{deliverableName(deliverableOf(work.workTypeId), language)}</dd>
-        <dt>{t.fieldSource}</dt>
-        <dd className={work.source?.kind === "repo" ? "crew-employees__mono" : undefined}>{work.source?.label ?? t.noSource}</dd>
-        <dt>{t.fieldReviews}</dt>
-        <dd>{fill(t.reviewsValue, { reviews: fill(t.reviewCount, { count: work.reviewCount }, language), count: work.awaiting }, language)}</dd>
-        <dt>{fill(t.fieldRecent, { count: work.dots.length }, language)}</dt>
-        <dd>{work.dots.length === 0 ? <span className="muted">{t.noDots}</span> : <DotRow dots={work.dots} corrected={work.dotCorrections} language={language} />}</dd>
-      </dl>
-      {work.note !== null && (
-        <p className="crew-employees__note" data-kind={work.note.kind}>
-          {noteText(work.note, t, language, now)}
+      {heading && <h3>{workTypeLabel(work.workTypeId, language)}</h3>}
+      <div className="crew-employees__fact">
+        <span className="crew-employees__label">{t.wayLabel}</span>
+        <Way level={work.level} t={t} />
+      </div>
+      <div className="crew-employees__fact">
+        <span className="crew-employees__label">{fill(t.fieldRecent, { count: work.dots.length || DEMO_PARAMS.dots }, language)}</span>
+        {work.dots.length === 0 ? (
+          <span className="muted">{t.noDots}</span>
+        ) : (
+          <DotRow dots={work.dots} corrected={work.dotCorrections} spots={work.dotSpots} language={language} />
+        )}
+      </div>
+      {work.status && <StatusLine status={work.status} {...{ canReview, busy, saving, onAgree, onRevoke, t, language, now }} />}
+      {failed && (
+        <p className="error" role="alert">
+          {crewStrings("trust", language).saveFailed}
         </p>
       )}
+    </div>
+  );
+}
+
+/** 審查方式（ui-way）：兩格，目前的一格填色；只是狀態顯示，不能點（設計規格 v5 第 5 節）。不是目前的一格不給螢幕閱讀器 */
+function Way({ level, t }: { level: ReviewLevel; t: T }) {
+  const opt = (kind: "all" | "mark", on: boolean, text: string) => (
+    <span className={`ui-way__opt${on ? ` ui-way__opt--${kind}` : ""}`} aria-hidden={!on || undefined}>
+      {text}
+    </span>
+  );
+  return (
+    <span className="ui-way" data-level={level}>
+      {opt("all", level === "item", t.levelItem)}
+      {opt("mark", level === "light", t.levelLight)}
+    </span>
+  );
+}
+
+type StatusProps = Omit<WorkProps, "work" | "heading" | "failed"> & { status: EmployeeStatus };
+
+/** 一句目前狀態＋「?」（依據）＋最多一個按鈕（#205）；有建議時整列是 primary 框 */
+function StatusLine({ status, canReview, busy, saving, onAgree, onRevoke, t, language, now }: StatusProps) {
+  const tt = crewStrings("trust", language);
+  const date = (iso: string | null) => (iso === null ? t.tipUnknown : isSameDay(iso, now) ? tt.today : shortDate(iso, language));
+  const basis = (b: BasisRange) => fill(t.tipBasis, { count: b.count, from: date(b.from), to: date(b.to) }, language);
+  const button = (primary: boolean, text: string, onClick: () => void) => (
+    <button type="button" className={`ui-btn ui-btn--sm${primary ? " ui-btn--primary" : ""}`} disabled={busy} onClick={onClick}>
+      {saving ? tt.saving : text}
+    </button>
+  );
+  let text: string;
+  let tip: string | null;
+  let action: ReactNode = null;
+  switch (status.kind) {
+    case "suggestion":
+      text = fill(t.statusSuggestion, { count: status.basis.count }, language);
+      tip = basis(status.basis);
+      if (canReview) action = button(true, tt.agreeRelax, onAgree);
+      break;
+    case "light": {
+      text = (status.agreedAt === null ? "" : fill(t.statusLight, { date: date(status.agreedAt) })) + (status.nextSpot ? t.statusNextSpot : "");
+      const agreed =
+        status.agreedAt === null
+          ? null
+          : status.effectiveAt === null
+            ? fill(t.tipAgreedPending, { agreed: date(status.agreedAt) })
+            : fill(t.tipAgreed, { agreed: date(status.agreedAt), effective: date(status.effectiveAt) });
+      tip = [status.basis && basis(status.basis), agreed].filter((part): part is string => part !== null).join(t.tipSeparator) || null;
+      if (canReview) action = button(false, tt.revoke, onRevoke);
+      break;
+    }
+    case "reset":
+      text = fill(status.spot ? t.statusResetSpot : t.statusReset, { date: date(status.at) });
+      tip = status.title ?? t.tipUnknown;
+      break;
+    case "revoke":
+      text = fill(t.statusRevoke, { date: date(status.at) });
+      tip = status.since === null ? null : fill(t.tipRevoke, { date: date(status.since) });
+      break;
+  }
+  return (
+    <div className="crew-employees__status" data-kind={status.kind}>
+      <div className="crew-employees__status-text">
+        {text && <span className="crew-employees__sentence">{text}</span>}
+        {tip && <Qmark label={t.statusTipLabel}>{tip}</Qmark>}
+      </div>
+      {action}
     </div>
   );
 }

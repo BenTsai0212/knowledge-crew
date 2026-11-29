@@ -175,17 +175,51 @@ export const dotCorrectedText = (correctedAt: string, language: LanguageCode): s
   fill(crewStrings("trust", language).dotCorrected, { date: shortDate(correctedAt, language) });
 
 /**
- * 一排圓點（員工卡）：整排是一張圖，aria-label 是摘要。信任頁的時間軸以同一個 DotMark 與 dotsSummary() 排成格線。
- * `corrected` 是每一格被事後更正的時間（#164）：那一格中空，摘要之後逐一加上「通過，MM/DD 事後更正為做錯了」，下方加圖例。
+ * 員工卡的圓點摘要（#205，docs/crew/design/v5/screens/11-employees.html）：「通過 9、其他原因退回 1」；
+ * 抽查時做錯了寫「做錯了 1（抽查時）」，其他的抽查最後寫「抽查 1 次」。沒有的結果不列出。文字在 employees 翻譯檔。
  */
-export function DotRow({ dots, corrected = [], language }: { dots: readonly Dot[]; corrected?: readonly (string | null)[]; language: LanguageCode }) {
+export function cardDotsSummary(dots: readonly Dot[], spots: readonly boolean[], language: LanguageCode): string {
+  const t = crewStrings("employees", language);
+  const count = (test: (d: Dot, spot: boolean) => boolean) => dots.filter((d, i) => test(d, spots[i] === true)).length;
+  const [ok, wrong, neutral] = (["ok", "wrong", "neutral"] as const).map((dot) => count((d) => d === dot));
+  const wrongSpot = count((d, spot) => d === "wrong" && spot);
+  const otherSpot = count((d, spot) => d !== "wrong" && spot);
+  const wrongText = wrongSpot === 0 ? t.dotsWrong : wrongSpot === wrong ? t.dotsWrongSpot : t.dotsWrongSomeSpot;
+  const parts: [string, number][] = [
+    [t.dotsOk, ok],
+    [wrongText, wrong],
+    [t.dotsNeutral, neutral],
+    [t.dotsSpot, otherSpot],
+  ];
+  return parts
+    .filter(([, n]) => n > 0)
+    .map(([text, n]) => fill(text, { count: n, spot: wrongSpot }, language))
+    .join(t.dotsSeparator);
+}
+
+/**
+ * 一排圓點（員工卡，#205 起是大尺寸）：整排是一張圖，aria-label 是摘要（cardDotsSummary()）。信任頁的時間軸以同一個 DotMark 排成格線。
+ * `corrected` 是每一格被事後更正的時間（#164）：那一格中空，摘要之後逐一加上「通過，MM/DD 補記錯誤」，下方加圖例。
+ * `spots` 是每一格是不是抽查（#166）：那一格加外框。
+ */
+export function DotRow({
+  dots,
+  corrected = [],
+  spots = [],
+  language,
+}: {
+  dots: readonly Dot[];
+  corrected?: readonly (string | null)[];
+  spots?: readonly boolean[];
+  language: LanguageCode;
+}) {
   const notes = corrected.filter((c): c is string => c !== null).map((c) => dotCorrectedText(c, language));
-  const label = [dotsSummary(dots, language), ...notes].join(crewStrings("trust", language).dotsAriaSeparator);
+  const label = [cardDotsSummary(dots, spots, language), ...notes].join(crewStrings("employees", language).dotsSeparator);
   const dotRow = (
-    <span className="crew-dots" role="img" aria-label={label}>
+    <span className="crew-dots crew-dots--lg" role="img" aria-label={label}>
       {dots.map((d, i) => {
         const at = corrected[i] ?? null;
-        return <DotMark key={i} dot={d} corrected={at !== null} title={at === null ? undefined : dotCorrectedText(at, language)} />;
+        return <DotMark key={i} dot={d} corrected={at !== null} spot={spots[i] === true} title={at === null ? undefined : dotCorrectedText(at, language)} />;
       })}
     </span>
   );

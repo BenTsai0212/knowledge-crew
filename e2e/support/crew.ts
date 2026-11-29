@@ -189,6 +189,10 @@ export async function gotoRecordsStats(page: Page): Promise<void> {
   await expect(crewContent(page).getByRole("button", { name: ct.common.viewEvents, exact: true })).toBeVisible();
 }
 
+// 員工卡（#83；#205 起審查方式、一句目前狀態與按鈕在卡內）；卡內「守則」的區塊名稱也含員工名稱（#153），以卡的頂端區分
+export const employeeCard = (page: Page, id: string): Locator =>
+  page.getByRole("region", { name: employeeName(id) }).filter({ has: page.locator(".crew-employees__top") });
+
 // 審查方式的一列（員工 × 工作類型；#191 起在「員工」子頁的員工卡內）
 // 原本「信任頁的一列」；列內「建議的經過」的區塊名稱也含員工與工作類型（#153），以列的頂端區分
 export const trustRow = (page: Page, employee: string, workType: string): Locator =>
