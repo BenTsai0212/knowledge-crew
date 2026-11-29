@@ -4,7 +4,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
 import { access, language, readClientJson } from "./support/client";
-import { assignmentTitle, crewContent, crewSections, ct, gotoWorksBoard, hasCrewDemo, openCrew, reviewPanel, worksViewSwitch } from "./support/crew";
+import { assignmentTitle, backToList, crewContent, crewSections, ct, gotoWorksBoard, hasCrewDemo, openCrew, reviewPanel, worksViewSwitch } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 
@@ -46,7 +46,11 @@ async function openOverviewAs(page: Page, identity: string): Promise<void> {
 }
 
 // 從清單切回看板（#191：原本是點子導覽的「總覽」）
-const backToBoard = (page: Page) => worksViewSwitch(page).getByRole("button", { name: ct.common.viewBoard, exact: true }).click();
+// 窄螢幕打開面板時只顯示面板（#202）：先按「← 待驗收」
+async function backToBoard(page: Page): Promise<void> {
+  if (await backToList(page).isVisible()) await backToList(page).click();
+  await worksViewSwitch(page).getByRole("button", { name: ct.common.viewBoard, exact: true }).click();
+}
 
 for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
   test.describe(`${viewport.width}`, () => {
@@ -124,10 +128,8 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       await workCard(page, "done", "s01").click();
       await expect(crewSections(page).getByRole("button", { name: ct.common.sectionWorks, exact: true })).toHaveAttribute("aria-current", "page");
       await expect(reviewPanel(page, assignmentTitle("s01"))).toBeVisible();
-      await expect(page.getByRole("navigation", { name: ct.review.listLabel }).getByRole("button").filter({ hasText: assignmentTitle("s01") })).toHaveAttribute(
-        "aria-current",
-        "true",
-      );
+      // #202：已完成的不在清單上，面板照常打開
+      await expect(page.getByRole("navigation", { name: ct.review.listLabel }).locator(".ui-list").getByRole("button").filter({ hasText: assignmentTitle("s01") })).toHaveCount(0);
 
       // 待交件沒有交件可以驗收：切到「交辦」
       await backToBoard(page);

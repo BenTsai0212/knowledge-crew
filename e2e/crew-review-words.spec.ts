@@ -5,7 +5,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
 import { language } from "./support/client";
-import { assignmentTitle, crewContent, ct, gotoCrewSection, hasCrewDemo, openCrew, reviewPanel } from "./support/crew";
+import { assignmentTitle, crewContent, ct, gotoCrewSection, hasCrewDemo, openCrew, openWork, reviewPanel } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -19,13 +19,6 @@ test.beforeEach(async ({ page }) => {
   await gotoCrewSection(page, ct.common.sectionWorks);
 });
 
-async function openWork(page: Page, id: string): Promise<Locator> {
-  const title = assignmentTitle(id);
-  await page.getByRole("navigation", { name: ct.review.listLabel }).getByRole("button").filter({ hasText: title }).click();
-  const panel = reviewPanel(page, title);
-  await expect(panel).toBeVisible();
-  return panel;
-}
 
 /** 面板內、第一個畫面看得到的文字（不含交件區），依文件順序接起來 */
 function firstScreenText(panel: Locator): Promise<string> {
@@ -49,7 +42,7 @@ function firstScreenText(panel: Locator): Promise<string> {
   });
 }
 
-/** k01 較早驗收、不在最近驗收過的清單：從工作帳本「只看退回」的「事後更正」點進去（與 crew-correction.spec.ts 相同） */
+/** k01 已驗收、不在清單上（#202）：從工作帳本「只看退回」的「事後更正」點進去（與 crew-correction.spec.ts 相同） */
 async function openFromLedger(page: Page, id: string): Promise<Locator> {
   await gotoCrewSection(page, ct.common.sectionRecords);
   await crewContent(page).getByRole("combobox", { name: new RegExp(`^${ct.ledger.filterEvent}`) }).selectOption({ label: ct.ledger.eventReturned });

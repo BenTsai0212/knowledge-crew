@@ -17,6 +17,7 @@ import {
   openCrew,
   trustRow,
   workTypeName,
+  reviewPanel,
 } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
@@ -129,7 +130,9 @@ test.describe("信任：四種狀態（主管，桌機 1280）", () => {
     await expect(row.getByRole("button", { name: ct.trust.agreeRelax, exact: true })).toHaveCount(0);
     await steps.nth(2).getByRole("button", { name: crewFill(ct.trust.historyOpenWork, { title: assignmentTitle("j05") }), exact: true }).click();
     await expect(crewSections(page).getByRole("button", { name: ct.common.sectionWorks, exact: true })).toHaveAttribute("aria-current", "page");
-    await expect(crewContent(page).locator('[aria-current="true"]')).toContainText(assignmentTitle("j05"));
+    // 已驗收的 j05 不在清單上（#202）：面板照常打開，清單沒有選取的列
+    await expect(reviewPanel(page, assignmentTitle("j05"))).toBeVisible();
+    await expect(crewContent(page).getByRole("navigation", { name: ct.review.listLabel }).locator('[aria-current="true"]')).toHaveCount(0);
   });
 
   test("Sorrel：看重點的建議列出依據的 10 次驗收；「在工作帳本看這幾次」到「紀錄」並篩選成 Sorrel 的「貼文與商品介紹」（#125）", async ({ page }) => {

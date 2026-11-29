@@ -19,9 +19,6 @@ import { DEMO_PARAMS } from "../trust/demo-params";
 import { reviewFocus, reviewLevel } from "../trust/rules";
 import type { ReturnReason, ReviewFocus, ReviewLevel, Verdict, WorkChange } from "../trust/types";
 
-/** 「最近驗收過」最多幾筆（#39 的 `## 決定` 2） */
-export const RECENT_LIMIT = 10;
-
 export interface WorkListItem {
   id: string;
   title: string;
@@ -44,13 +41,42 @@ export interface WorkListItem {
   due: RelativeDue;
   /** 最新一輪是抽查（#166）：只在待驗收的清單與驗收面板算出，其他情況是 false */
   spotCheck: boolean;
+  /** 最新一輪的系統檢查（#202）：有沒通過的是第一個沒通過的（依名稱）；否則有檢查中的是 pending；都沒有時是 null */
+  check: { status: "fail"; name: string } | { status: "pending" } | null;
 }
 
 export interface WorkList {
-  /** 待驗收：依交辦時間舊到新 */
+  /** 待驗收（#202 起清單只列待驗收）：有問題的排在前面（sortAwaiting()） */
   awaiting: WorkListItem[];
-  /** 最近驗收過：依驗收時間新到舊，同時間依交辦 id；最多 RECENT_LIMIT 筆 */
-  recent: WorkListItem[];
+}
+
+/** 清單一列的狀態（#202，最多兩個）：系統檢查、期限（逾期、今天、明天）；兩者都沒有且是抽查時是抽查 */
+export type RowStatus = { kind: "checkFail"; name: string } | { kind: "checkPending" } | { kind: "due"; due: RelativeDue } | { kind: "spot" };
+
+export function rowStatus(item: Pick<WorkListItem, "check" | "due" | "spotCheck">): RowStatus[] {
+  const out: RowStatus[] = [];
+  if (item.check?.status === "fail") out.push({ kind: "checkFail", name: item.check.name });
+  else if (item.check?.status === "pending") out.push({ kind: "checkPending" });
+  if (item.due.kind === "overdue" || item.due.kind === "today" || item.due.kind === "tomorrow") out.push({ kind: "due", due: item.due });
+  if (out.length === 0 && item.spotCheck) out.push({ kind: "spot" });
+  return out;
+}
+
+// 排序的組：① 有系統檢查沒通過 ② 逾期 ③ 今天或明天到期 ④ 其他
+function group(item: WorkListItem): number {
+  if (item.check?.status === "fail") return 0;
+  if (item.due.kind === "overdue") return 1;
+  return item.due.kind === "today" || item.due.kind === "tomorrow" ? 2 : 3;
+}
+
+const overdueDays = (item: WorkListItem) => (item.due.kind === "overdue" ? item.due.days : 0);
+
+/** 待驗收的順序（#202「有問題的排在前面」）：依 group()；①～③ 組內逾期天數多的在前，其餘維持原本的順序（交辦時間舊到新） */
+export function sortAwaiting<T extends WorkListItem>(items: readonly T[]): T[] {
+  return items
+    .map((item, i) => ({ item, i }))
+    .sort((x, y) => group(x.item) - group(y.item) || (group(x.item) < 3 ? overdueDays(y.item) - overdueDays(x.item) : 0) || x.i - y.i)
+    .map(({ item }) => item);
 }
 
 export interface EarlierRound {
@@ -124,29 +150,39 @@ export function levelAt(inputs: Pick<TrustInputs, "reviews" | "decisions" | "cor
   );
 }
 
-const EMPTY: WorkList = { awaiting: [], recent: [] };
+const EMPTY: WorkList = { awaiting: [] };
 
-/** 每個交辦最新一輪的 PR 編號與驗收時間（AssignmentSummary 沒有這兩項） */
+/** 每個交辦最新一輪的 id、PR 編號與系統檢查（AssignmentSummary 沒有這幾項）；檢查是每個檢查最新的一筆 */
 interface LatestRow {
   assignmentId: string;
   workId: string;
   workRef: string | null;
-  decidedAt: Date | null;
+  failedCheck: string | null;
+  pendingCheck: boolean;
 }
 
 function readLatest(db: Database, identity: string): Promise<LatestRow[]> {
   return db.withIdentity(identity, async (tx) =>
     (
       await tx.query<LatestRow>(
-        `SELECT DISTINCT ON (w.assignment_id) w.assignment_id AS "assignmentId", w.id AS "workId", w.external_ref AS "workRef", rv.decided_at AS "decidedAt"
-         FROM crew.works w LEFT JOIN crew.reviews rv ON rv.work_id = w.id
+        `SELECT DISTINCT ON (w.assignment_id) w.assignment_id AS "assignmentId", w.id AS "workId", w.external_ref AS "workRef",
+           (SELECT min(c.name) FROM (
+             SELECT DISTINCT ON (name) name, status FROM crew.work_checks WHERE work_id = w.id ORDER BY name, checked_at DESC, id DESC
+           ) c WHERE c.status = 'fail') AS "failedCheck",
+           COALESCE((SELECT bool_or(c.status = 'pending') FROM (
+             SELECT DISTINCT ON (name) status FROM crew.work_checks WHERE work_id = w.id ORDER BY name, checked_at DESC, id DESC
+           ) c), false) AS "pendingCheck"
+         FROM crew.works w
          ORDER BY w.assignment_id, w.round DESC`,
       )
     ).rows,
   );
 }
 
-type Sortable = WorkListItem & { decidedAt: number; workId: string };
+const checkOf = (l: LatestRow): WorkListItem["check"] =>
+  l.failedCheck !== null ? { status: "fail", name: l.failedCheck } : l.pendingCheck ? { status: "pending" } : null;
+
+type Sortable = WorkListItem & { workId: string };
 
 async function readItems(db: Database, identity: string, language: LanguageCode, today: string): Promise<Sortable[]> {
   const [assignments, employees, latest] = await Promise.all([
@@ -161,7 +197,7 @@ async function readItems(db: Database, identity: string, language: LanguageCode,
   for (const a of [...assignments].reverse()) {
     const l = byAssignment.get(a.id);
     if (a.latestRound === null || !l) continue;
-    items.push({ ...toItem(a, a.latestRound, l.workRef, names, language, today), decidedAt: l.decidedAt ? new Date(l.decidedAt).getTime() : 0, workId: l.workId });
+    items.push({ ...toItem(a, a.latestRound, l.workRef, names, language, today), check: checkOf(l), workId: l.workId });
   }
   return items;
 }
@@ -184,10 +220,11 @@ function toItem(a: AssignmentSummary, round: number, workRef: string | null, nam
     priority: a.priority,
     due: shownRelativeDue(a.dueAt, today, a.latestVerdict === "accepted"),
     spotCheck: false,
+    check: null,
   };
 }
 
-const strip = ({ decidedAt: _, workId: __, ...item }: Sortable): WorkListItem => item;
+const strip = ({ workId: _, ...item }: Sortable): WorkListItem => item;
 
 /** 待驗收的件標出抽查（#166）：依「員工 × 工作類型」各讀一次抽查（getTrustSummary()），最新一輪被抽到的標為 true */
 async function markSpotChecks(db: Database, identity: string, items: Sortable[]): Promise<Sortable[]> {
@@ -202,29 +239,17 @@ async function markSpotChecks(db: Database, identity: string, items: Sortable[])
 
 /**
  * `today` 是到期狀態的「今天」（YYYY-MM-DD）：預設是 demo 的 today，沒有時是目前的日期（#133）。
- * `pinned` 是要選取的交辦（#134：總覽點了較早完成的工作）：已驗收但不在最近 RECENT_LIMIT 筆時，接在「最近驗收過」的最後。
+ * 已驗收的工作不在清單上（#202）：從其他地方打開時面板照常打開（readReviewPanel()），清單沒有選取的列。
  */
-export async function readWorkList(
-  db: Database,
-  identity: string | null,
-  language: LanguageCode,
-  today: string = crewToday(DEMO),
-  pinned: string | null = null,
-): Promise<WorkList> {
+export async function readWorkList(db: Database, identity: string | null, language: LanguageCode, today: string = crewToday(DEMO)): Promise<WorkList> {
   // 沒有身分時比照 guest：不讀取（與 readToday() 相同）
   if (identity === null) return EMPTY;
   const items = await readItems(db, identity, language, today);
-  const reviewed = items
-    .filter((i) => i.verdict !== null)
-    .sort((x, y) => y.decidedAt - x.decidedAt || (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
-  const recent = reviewed.slice(0, RECENT_LIMIT);
-  const extra = reviewed.slice(RECENT_LIMIT).find((i) => i.id === pinned);
-  if (extra) recent.push(extra);
   const awaiting = await markSpotChecks(db, identity, items.filter((i) => i.verdict === null));
-  return { awaiting: awaiting.map(strip), recent: recent.map(strip) };
+  return { awaiting: sortAwaiting(awaiting).map(strip) };
 }
 
-/** 進入畫面時的選取：待驗收的第一筆；沒有待驗收時不選取（#39 的 `## 決定` 1） */
+/** 進入畫面時的選取（桌機）：待驗收的第一筆；沒有待驗收時不選取（#39 的 `## 決定` 1） */
 export const initialSelection = (list: WorkList): string | null => list.awaiting[0]?.id ?? null;
 
 /** 驗收面板；看不到、不存在或還沒交件的交辦回傳 null。 */

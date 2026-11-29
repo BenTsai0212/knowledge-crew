@@ -30,7 +30,7 @@ async function start(page: Page): Promise<void> {
   await switchIdentity(page, manager!.id);
 }
 
-// 「工作與驗收」以標題在清單選取虛構資料的一件交辦（待驗收或最近驗收過的）
+// 「工作」的清單以標題選取虛構資料的一件待驗收的交辦
 async function openWork(page: Page, id: string): Promise<void> {
   const title = demoTitle(id);
   await openCrew(page);
@@ -81,7 +81,7 @@ test.describe("桌機", () => {
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.screenshot({ path: shotPath("spot-check") });
 
-    // k01 較早驗收、不在最近驗收過的清單：從工作帳本的「事後更正」點進去
+    // k01 已驗收、不在清單上（#202）：從工作帳本的「事後更正」點進去
     await gotoCrewSection(page, ct.common.sectionRecords);
     await crewContent(page).getByRole("combobox", { name: new RegExp(`^${ct.ledger.filterEvent}`) }).selectOption({ label: ct.ledger.eventReturned });
     const row = page.getByRole("table", { name: ct.ledger.listLabel }).locator("tbody").getByRole("row").filter({ hasText: ct.ledger.kindCorrected });

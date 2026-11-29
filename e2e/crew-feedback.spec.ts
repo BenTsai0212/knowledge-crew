@@ -4,7 +4,7 @@
 // 只在有 crew/demo.json 的客戶執行；/api/ask 一律是 page.route 的假回應（openApp）。
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
-import { assignmentTitle, ct, gotoCrewSection, hasCrewDemo, openCrew, returnDialog, reviewPanel } from "./support/crew";
+import { assignmentTitle, ct, gotoCrewSection, hasCrewDemo, openCrew, openWork, returnDialog, reviewPanel } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 
@@ -36,12 +36,6 @@ async function shot(page: Page, testInfo: TestInfo, name: string, target?: Locat
   await testInfo.attach(`feedback-${name}-${page.viewportSize()!.width}px.png`, { body, contentType: "image/png" });
 }
 
-async function openWork(page: Page, id: string): Promise<Locator> {
-  await workList(page).getByRole("button").filter({ hasText: assignmentTitle(id) }).click();
-  const panel = reviewPanel(page, assignmentTitle(id));
-  await expect(panel).toBeVisible();
-  return panel;
-}
 
 /** 兩區：標題是 h3（面板標題 h2 之下）；720px 以上左右並排（請你確認在左），窄時上下（請你確認在上） */
 async function expectZones(panel: Locator): Promise<void> {

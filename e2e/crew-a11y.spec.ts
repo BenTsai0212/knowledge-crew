@@ -14,6 +14,7 @@ import {
   hasCrewDemo,
   homeToday,
   openCrew,
+  openWork,
   returnDialog,
   worksViewSwitch,
 } from "./support/crew";
@@ -116,8 +117,12 @@ async function walk(page: Page): Promise<void> {
   await gotoCrewSection(page, ct.common.sectionWorks);
   await worksViewSwitch(page).getByRole("button", { name: ct.common.viewList, exact: true }).click();
   const content = page.locator(".crew-page");
+  // 清單（#202）：手機只顯示清單（還沒打開任何一件）時也掃一次
+  await expect(page.getByRole("navigation", { name: ct.review.listLabel }).locator(".ui-list")).toBeVisible();
+  await scan(page, scans, "工作（清單）", CREW);
   await page
     .getByRole("navigation", { name: ct.review.listLabel })
+    .locator(".ui-list")
     .getByRole("button")
     .first()
     .click();
@@ -149,11 +154,8 @@ async function walk(page: Page): Promise<void> {
   await scan(page, scans, "工作與驗收（退回對話框關閉）", CREW);
 
   // 已通過（#197，13e）：k12 掃一次；補記錯誤對話框打開時再掃一次（不送出）
-  await page
-    .getByRole("navigation", { name: ct.review.listLabel })
-    .getByRole("button")
-    .filter({ hasText: assignmentTitle("k12") })
-    .click();
+  // 已驗收的工作不在清單上（#202）：openWork() 從看板打開
+  await openWork(page, "k12");
   const correctionOpen = content.getByRole("button", { name: ct.review.correctionOpen, exact: true });
   await expect(correctionOpen).toBeVisible();
   await scan(page, scans, "工作與驗收（已通過）", CREW);
@@ -173,11 +175,10 @@ async function walk(page: Page): Promise<void> {
   await expect(correctionDialog).toHaveCount(0);
 
   // 抽查（#166）：k17 的「抽查：這次全部看」徽章（#195）、k13 按下「這次全部看」後各掃一次
-  const workList = page.getByRole("navigation", { name: ct.review.listLabel });
-  await workList.getByRole("button").filter({ hasText: assignmentTitle("k17") }).click();
+  await openWork(page, "k17");
   await expect(content.locator(".crew-review__spot")).toHaveText(ct.review.spotTag);
   await scan(page, scans, "工作與驗收（抽查）", CREW);
-  await workList.getByRole("button").filter({ hasText: assignmentTitle("k13") }).click();
+  await openWork(page, "k13");
   // 只看標記處（#195）：按下「逐條標記」後掃一次（切換按鈕出現）
   await content.locator(".crew-review__mark-each").click();
   await expect(content.locator(".crew-review__feedback").first()).toBeVisible();

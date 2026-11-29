@@ -23,6 +23,7 @@ type CrewFiles = {
   overview: typeof import("@client/i18n/crew/overview.zh-TW.json");
   knowledge: typeof import("@client/i18n/crew/knowledge.zh-TW.json");
   changes: typeof import("@client/i18n/crew/changes.zh-TW.json");
+  glossary: typeof import("@client/i18n/crew/glossary.zh-TW.json");
 };
 const crewJson = <S extends keyof CrewFiles>(screen: S): CrewFiles[S] =>
   hasCrewDemo ? readClientJson<CrewFiles[S]>(`i18n/crew/${screen}.${language}.json`) : ({} as CrewFiles[S]);
@@ -38,6 +39,7 @@ export const ct = {
   overview: crewJson("overview"),
   knowledge: crewJson("knowledge"),
   changes: crewJson("changes"),
+  glossary: crewJson("glossary"),
 };
 
 // 代入 {key}（只用於沒有單複數寫法的文字）
@@ -110,13 +112,55 @@ export async function gotoCrewSection(page: Page, label: string): Promise<void> 
   await expect(button).toHaveAttribute("aria-current", "page");
 }
 
-// 「工作」的「清單｜看板」切換（#191：看板＝原本的「總覽」）；切到「工作」子頁後按下
+// 「工作」的「清單｜看板」切換（#191：看板＝原本的「總覽」；#202 起清單時在清單卡的標題列）；切到「工作」子頁後按下
 export const worksViewSwitch = (page: Page) => crewContent(page).getByRole("group", { name: ct.common.viewLabel, exact: true });
+// 窄螢幕打開面板時只顯示面板（#202）：「← 待驗收」回到清單
+export const backToList = (page: Page) => crewContent(page).getByRole("button", { name: ct.review.backToList, exact: true });
 export async function gotoWorksBoard(page: Page): Promise<void> {
   await gotoCrewSection(page, ct.common.sectionWorks);
+  if (await backToList(page).isVisible()) await backToList(page).click();
   const board = worksViewSwitch(page).getByRole("button", { name: ct.common.viewBoard, exact: true });
   await board.click();
   await expect(board).toHaveAttribute("aria-pressed", "true");
+}
+
+// 打開一件工作（#202）：待驗收的從清單點；已驗收的不在清單上，從看板打開（openReviewedWork）。窄螢幕先回到清單
+export const workListRow = (page: Page, id: string) =>
+  page.getByRole("navigation", { name: ct.review.listLabel }).getByRole("listitem").getByRole("button").filter({ hasText: assignmentTitle(id) });
+export async function openWork(page: Page, id: string): Promise<Locator> {
+  await gotoCrewSection(page, ct.common.sectionWorks);
+  if (await backToList(page).isVisible()) await backToList(page).click();
+  await expect(page.getByRole("navigation", { name: ct.review.listLabel })).toBeVisible();
+  if ((await workListRow(page, id).count()) === 0) return openReviewedWork(page, id);
+  await workListRow(page, id).click();
+  const panel = reviewPanel(page, assignmentTitle(id));
+  await expect(panel).toBeVisible();
+  return panel;
+}
+
+// 已驗收的工作不在清單上（#202）：從看板的「已完成」或「修正中」欄點進去，面板照常打開
+const escapeRe = (s: string) => s.replace(/[.*+?^$()|[\]\\{}]/g, "\\$&");
+export async function openReviewedWork(page: Page, id: string): Promise<Locator> {
+  await gotoWorksBoard(page);
+  const board = crewContent(page).getByRole("region", { name: ct.overview.boardLabel, exact: true });
+  const picker = board.getByRole("group", { name: ct.overview.statusPicker });
+  const showAll = new RegExp(`^${escapeRe(ct.overview.showAll.split(/[（(]/)[0].trim())}`);
+  // 已通過或退回後等重交：依序找兩欄（窄螢幕一次一欄，以分段按鈕切換）
+  for (const status of [ct.overview.statusDone, ct.overview.statusRevising]) {
+    const label = new RegExp(`^${escapeRe(status)}`);
+    if (await picker.isVisible()) await picker.getByRole("button", { name: label }).click();
+    const column = board.getByRole("region", { name: label });
+    await expect(column).toBeVisible();
+    const card = column.getByRole("button").filter({ hasText: assignmentTitle(id) });
+    const all = column.getByRole("button", { name: showAll });
+    if ((await card.count()) === 0 && (await all.count()) > 0) await all.click();
+    if ((await card.count()) === 0) continue;
+    await card.click();
+    const panel = reviewPanel(page, assignmentTitle(id));
+    await expect(panel).toBeVisible();
+    return panel;
+  }
+  throw new Error(`看板上找不到已驗收的工作 ${id}`);
 }
 
 // 「紀錄」的「看統計」（#191：統計＝原本信任頁上方的總表）
@@ -165,8 +209,9 @@ export async function assignSimulateReturn(
   const dialog = returnDialog(page);
   await dialog.getByRole("radio", { name: reason, exact: true }).check();
   await dialog.getByRole("button", { name: ct.review.confirmReturn, exact: true }).click();
-  const listed = page.getByRole("navigation", { name: ct.review.listLabel }).getByRole("button").filter({ hasText: title });
-  await expect(listed.getByText(ct.review.verdictReturned, { exact: true })).toBeVisible();
+  // #202：退回後不在清單上（只列待驗收），面板照常顯示「已退回」
+  await expect(page.getByRole("navigation", { name: ct.review.listLabel }).getByRole("button").filter({ hasText: title })).toHaveCount(0);
+  await expect(panel.getByText(ct.review.verdictReturned, { exact: true }).first()).toBeVisible();
 }
 
 // 首頁的「今天的工作」（#96）

@@ -17,7 +17,6 @@ const reviewList = (page: Page) => page.getByRole("navigation", { name: ct.revie
 const listItem = (page: Page, title: string) => reviewList(page).getByRole("button").filter({ hasText: title });
 // 相對期限的文字（#193）：demo 的今天是 2026-11-20
 const overdueText = (days: number) => crewFill(ct.common.dueOverdueDays, { days });
-const inDaysText = (days: number) => crewFill(ct.common.dueInDays, { days });
 
 async function openAsManager(page: Page): Promise<void> {
   await openApp(page);
@@ -34,28 +33,29 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       await openAsManager(page);
       await gotoCrewSection(page, ct.common.sectionWorks);
 
+      // #202：列上只放系統檢查與期限（逾期、今天、明天到期；2 天以上不顯示），優先順序不在列上（在面板的「詳細」）
+      const due = (item: ReturnType<typeof listItem>) => item.locator("[data-due]");
       const s14 = listItem(page, assignmentTitle("s14"));
-      // s14 的到期日是 11/18：逾期 2 天
-      await expect(s14.locator(".crew-due")).toHaveText(overdueText(2));
-      await expect(s14.locator(".crew-due")).toHaveAttribute("data-due", "overdue");
-      await expect(s14.getByText(ct.common.priorityHigh, { exact: true })).toBeVisible();
-      const c11 = listItem(page, assignmentTitle("c11"));
-      await expect(c11.locator(".crew-due")).toHaveAttribute("data-due", "soon");
-      // c11 的到期日是 11/22：2 天後到期
-      await expect(c11.locator(".crew-due")).toHaveText(inDaysText(2));
-      await expect(c11.getByText(ct.common.priorityHigh, { exact: true })).toHaveCount(0);
-      const k13 = listItem(page, assignmentTitle("k13"));
-      // k13 的到期日是 12/04：14 天後到期，一般文字
-      await expect(k13.locator(".crew-due")).toHaveAttribute("data-due", "later");
-      await expect(k13.locator(".crew-due")).toHaveText(inDaysText(14));
-      // 沒有到期日：不顯示日期，只標「高」
+      // s14 的到期日是 11/18（逾期）：列上寫「逾期」，接在沒通過的檢查之後
+      await expect(s14.getByText(crewFill(ct.review.rowCheckFail, { check: ct.glossary.checkQuoteMatch }), { exact: true })).toBeVisible();
+      await expect(due(s14)).toHaveText(ct.review.rowOverdue);
+      await expect(due(s14)).toHaveAttribute("data-due", "overdue");
+      await expect(s14.getByText(ct.common.priorityHigh, { exact: true })).toHaveCount(0);
+      // j11 的到期日是 11/21：明天到期
+      const j11 = listItem(page, assignmentTitle("j11"));
+      await expect(due(j11)).toHaveText(ct.common.dueTomorrow);
+      await expect(due(j11)).toHaveAttribute("data-due", "tomorrow");
+      // c11 的到期日是 11/22（2 天後）、k13 是 12/04：不顯示期限
+      await expect(due(listItem(page, assignmentTitle("c11")))).toHaveCount(0);
+      await expect(due(listItem(page, assignmentTitle("k13")))).toHaveCount(0);
+      // 沒有到期日、優先順序高的 j06：不顯示期限也不標「高」
       const j06 = listItem(page, assignmentTitle("j06"));
-      await expect(j06.locator(".crew-due")).toHaveCount(0);
-      await expect(j06.getByText(ct.common.priorityHigh, { exact: true })).toBeVisible();
+      await expect(due(j06)).toHaveCount(0);
+      await expect(j06.getByText(ct.common.priorityHigh, { exact: true })).toHaveCount(0);
 
-      // 逾期是紅色（danger），即將到期是黃色（warning），兩者不同色
+      // 逾期是紅色（danger），明天到期是黃色（warning），兩者不同色
       const color = (el: ReturnType<Page["locator"]>) => el.evaluate((node) => getComputedStyle(node).color);
-      expect(await color(s14.locator(".crew-due"))).not.toBe(await color(c11.locator(".crew-due")));
+      expect(await color(due(s14))).not.toBe(await color(due(j11)));
 
       await s14.click();
       const panel = reviewPanel(page, assignmentTitle("s14"));
@@ -107,7 +107,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
       await item.getByRole("button", { name: ct.assign.simulate, exact: true }).click();
       await expect(item.getByText(ct.assign.statusAwaitingReview, { exact: true })).toBeVisible();
       await gotoCrewSection(page, ct.common.sectionWorks);
-      await expect(listItem(page, TITLE).locator(".crew-due")).toHaveText(ct.common.dueTomorrow);
+      await expect(listItem(page, TITLE).locator("[data-due]")).toHaveText(ct.common.dueTomorrow);
       expect(await noHorizontalScroll(page)).toBe(true);
     });
   });

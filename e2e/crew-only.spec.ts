@@ -144,7 +144,7 @@ test.describe("桌機", () => {
     await expect(navViews(page)).toHaveCount(VIEWS.length);
     await openCrew(page);
     // 預設是「工作」的清單（#191）：訪客沒有資料時是空狀態；看板（原本的「總覽」）同樣是空狀態
-    await expect(page.getByText(ct.review.empty, { exact: true })).toBeVisible();
+    await expect(page.getByText(ct.review.awaitingEmpty, { exact: true })).toBeVisible();
     await gotoWorksBoard(page);
     await expect(crewContent(page).getByText(ct.overview.empty, { exact: true })).toBeVisible();
   });

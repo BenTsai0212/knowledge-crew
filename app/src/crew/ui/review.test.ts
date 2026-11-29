@@ -12,7 +12,7 @@ import { DEMO_RAW } from "../demo/load";
 import { demoSeed } from "../demo/seed";
 import type { DemoFile } from "../demo/types";
 import { parseWorkBody } from "../work/body";
-import { initialSelection, readReviewPanel, readWorkList, RECENT_LIMIT } from "./review";
+import { initialSelection, readReviewPanel, readWorkList, rowStatus, sortAwaiting, type WorkListItem } from "./review";
 import { canReviewOf } from "./today";
 import { ReviewPanel } from "./review/ReviewPanel";
 import { crewStrings } from "../i18n";
@@ -31,8 +31,9 @@ const label = (id: string, language = lang) => {
   const s = demo.sources.find((x) => x.id === id)!;
   return s.label?.[language] ?? s.name;
 };
-// 待驗收：依交件時間（c12 11-13、j11 11-14、s14 11-17、k17 11-18 10:00、c11 與 k13 11-18 11:00、j06 11-19）；#134 加了 c12、j11；#161 加了 k17
-const AWAITING = ["c12", "j11", "s14", "k17", "c11", "k13", "j06"];
+// 待驗收（#202「有問題的排在前面」）：① 檢查沒通過 s14（逾期 2 天）、k13 ② 逾期 c12 ③ 明天到期 j11 ④ 其他依交件時間（k17、c11、j06）
+const AWAITING = ["s14", "k13", "c12", "j11", "k17", "c11", "j06"];
+const STAFF_AWAITING = ["s14", "c12", "c11"];
 // k13 的檢查：format 先 pending 後 pass（同名只取最新一筆）、required-fields 是 fail；依名稱排序
 const K13_CHECKS = [
   { name: "duplicates", status: "pass" },
@@ -52,20 +53,20 @@ afterAll(() => db.close());
 describe("到期日與優先順序（#133）", () => {
   it("demo 的今天固定：待驗收有逾期、3 天內到期、還早與沒有到期日，兩個專案都有", async () => {
     expect(demo.today).toBe("2026-11-20");
-    const { awaiting, recent } = await list(db, "manager");
+    const { awaiting } = await list(db, "manager");
     const brief = awaiting.map(({ id, dueAt, priority, due }) => ({ id, dueAt, priority, due }));
     // #134 加了 c12（青翼專案、逾期）、j11（長堤專案、3 天內到期），依交件時間排在最前面
     expect(brief).toEqual([
+      { id: "s14", dueAt: "2026-11-18", priority: "high", due: { kind: "overdue", days: 2 } },
+      { id: "k13", dueAt: "2026-12-04", priority: "low", due: { kind: "inDays", days: 14 } },
       { id: "c12", dueAt: "2026-11-17", priority: "high", due: { kind: "overdue", days: 3 } },
       { id: "j11", dueAt: "2026-11-21", priority: "normal", due: { kind: "tomorrow" } },
-      { id: "s14", dueAt: "2026-11-18", priority: "high", due: { kind: "overdue", days: 2 } },
       { id: "k17", dueAt: "2026-12-02", priority: "normal", due: { kind: "inDays", days: 12 } },
       { id: "c11", dueAt: "2026-11-22", priority: "normal", due: { kind: "inDays", days: 2 } },
-      { id: "k13", dueAt: "2026-12-04", priority: "low", due: { kind: "inDays", days: 14 } },
       { id: "j06", dueAt: null, priority: "high", due: { kind: "none" } },
     ]);
     // 已通過的交辦不顯示相對期限（不標逾期），到期日仍在 dueAt
-    expect(recent.find((i) => i.id === "s13")).toMatchObject({ dueAt: "2026-10-31", priority: "low", due: { kind: "none" } });
+    expect((await panel(db, "manager", "s13"))!.item).toMatchObject({ dueAt: "2026-10-31", priority: "low", due: { kind: "none" } });
   });
 
   it("今天可以指定：換一天，狀態跟著換", async () => {
@@ -96,17 +97,16 @@ describe("到期日與優先順序（#133）", () => {
 });
 
 describe("readWorkList：匯入虛構資料後", () => {
-  it("manager：待驗收是 c12、j11、s14、k17、c11、k13、j06；最近驗收過依驗收時間新到舊，最多 RECENT_LIMIT 筆", async () => {
-    const { awaiting, recent } = await list(db, "manager");
+  it("manager：待驗收是 s14、k13、c12、j11、k17、c11、j06（有問題的在前）；已驗收的不列", async () => {
+    const { awaiting } = await list(db, "manager");
     expect(ids(awaiting)).toEqual(AWAITING);
-    expect(recent).toHaveLength(RECENT_LIMIT);
-    // #134 加了最新一輪退回的 k15（11-19）、s16（11-18），排在最前面；c10 與 k12 的驗收時間相同，依交辦 id
-    // #161 加了 j12～j15（10-27～11-07 通過）：j12 與 c10、k12 的驗收時間相同，依交辦 id
-    expect(ids(recent).slice(0, 8)).toEqual(["k15", "s16", "j15", "j14", "j13", "c10", "j12", "k12"]);
-    expect(recent.slice(0, 2).every((i) => i.verdict === "returned")).toBe(true);
-    expect(recent.slice(2).every((i) => i.verdict === "accepted")).toBe(true);
-    // #134 加了更早交件的 c12、j11，s14 移到第 3 筆
-    expect(awaiting[2]).toEqual({
+    // #202：清單只列待驗收；已驗收（通過或退回）的 k15、s16、j15 不在清單上
+    expect(awaiting.every((i) => i.verdict === null)).toBe(true);
+    expect(ids(awaiting)).not.toContain("k15");
+    expect(ids(awaiting)).not.toContain("s16");
+    expect(ids(awaiting)).not.toContain("j15");
+    // s14 有沒通過的檢查（報價核對），排在第 1 筆
+    expect(awaiting[0]).toEqual({
       id: "s14",
       title: demo.assignments.find((a) => a.id === "s14")!.title[lang],
       sourceKind: "mailbox",
@@ -122,16 +122,17 @@ describe("readWorkList：匯入虛構資料後", () => {
       priority: "high",
       due: { kind: "overdue", days: 2 },
       spotCheck: false,
+      check: { status: "fail", name: "quote-match" },
     });
     expect(awaiting.find((a) => a.id === "j06")).toMatchObject({ sourceName: "example-org/company-site", externalRef: "26", workRef: "38", workTypeId: "dev" });
     expect(awaiting.find((a) => a.id === "c11")).toMatchObject({ sourceKind: "social", sourceName: label("social-account"), externalRef: null, workRef: null });
   });
 
   // 抽查（#166）：待驗收中只有 k17（Linden 同意看重點後的第 5 件）是抽查；已驗收的不標
-  it("待驗收中只有 k17 標成抽查；最近驗收過都不標", async () => {
-    const { awaiting, recent } = await list(db, "manager");
+  it("待驗收中只有 k17 標成抽查；已驗收的面板不標", async () => {
+    const { awaiting } = await list(db, "manager");
     expect(awaiting.filter((i) => i.spotCheck).map((i) => i.id)).toEqual(["k17"]);
-    expect(recent.every((i) => !i.spotCheck)).toBe(true);
+    expect((await panel(db, "manager", "k15"))!.item.spotCheck).toBe(false);
   });
 
   it("多輪的交辦顯示最新一輪的輪次與 PR 編號", async () => {
@@ -140,23 +141,24 @@ describe("readWorkList：匯入虛構資料後", () => {
   });
 
   // #134 加了青翼專案的 c12
-  it("staff：只看到青翼專案（客服信箱、官方社群帳號），待驗收只有 c12、s14、c11", async () => {
-    const { awaiting, recent } = await list(db, "staff");
-    expect(ids(awaiting)).toEqual(["c12", "s14", "c11"]);
-    expect(recent.length).toBeGreaterThan(0);
-    expect(recent.every((i) => [label("support-inbox"), label("social-account")].includes(i.sourceName))).toBe(true);
+  it("staff：只看到青翼專案（客服信箱、官方社群帳號），待驗收只有 s14、c12、c11", async () => {
+    const { awaiting } = await list(db, "staff");
+    expect(ids(awaiting)).toEqual(STAFF_AWAITING);
+    expect(awaiting.every((i) => [label("support-inbox"), label("social-account")].includes(i.sourceName))).toBe(true);
+    // 看不到的專案的工作，面板也打不開
+    expect(await panel(db, "staff", "k13")).toBeNull();
   });
 
   it("guest 與沒有身分：兩組都是空的，不拋錯", async () => {
-    expect(await list(db, "guest")).toEqual({ awaiting: [], recent: [] });
-    expect(await list(db, null)).toEqual({ awaiting: [], recent: [] });
+    expect(await list(db, "guest")).toEqual({ awaiting: [] });
+    expect(await list(db, null)).toEqual({ awaiting: [] });
   });
 
   it("initialSelection：待驗收的第一筆；沒有待驗收時不選取", async () => {
     // #134 加了更早交件的 c12
-    expect(initialSelection(await list(db, "manager"))).toBe("c12");
+    expect(initialSelection(await list(db, "manager"))).toBe(AWAITING[0]);
     expect(initialSelection(await list(db, "guest"))).toBeNull();
-    expect(initialSelection({ awaiting: [], recent: (await list(db, "manager")).recent })).toBeNull();
+    expect(initialSelection({ awaiting: [] })).toBeNull();
   });
 });
 
@@ -279,8 +281,8 @@ describe("readReviewPanel：匯入虛構資料後", () => {
 describe("readReviewPanel：交件的種類與全文的結構", () => {
   it("工作類型決定交件的種類：客服是回信、內容是貼文、知識庫是條目、開發是程式修改", async () => {
     const kinds = await Promise.all(AWAITING.map(async (id) => (await panel(db, "manager", id))!.deliverable));
-    // #134 加了 c12（貼文）、j11（程式修改）；#161 加了 k17（條目）
-    expect(kinds).toEqual(["post", "code", "reply", "kb", "post", "kb", "code"]);
+    // 順序同 AWAITING：s14 回信、k13 條目、c12 貼文、j11 程式修改、k17 條目、c11 貼文、j06 程式修改
+    expect(kinds).toEqual(["reply", "kb", "post", "code", "kb", "post", "code"]);
   });
 
   it.each([lang, other])("待驗收七件的全文（%s）都解析成功，每個重點在內容中都有位置", async (language) => {
@@ -355,14 +357,14 @@ describe("寫入後讀回", { timeout: DB_TIMEOUT }, () => {
     }
   });
 
-  it("manager 退回 k13（做錯了）：不再待驗收、移到最近驗收過的第一筆、Linden × 知識庫整理變回逐項看", async () => {
+  it("manager 退回 k13（做錯了）：不再待驗收、面板是已退回、Linden × 知識庫整理變回逐項看", async () => {
     const own = await open();
     try {
       await createReview(own, "manager", { workId: "k13-w1", verdict: "returned", reason: "wrong", note: "Check the owner" });
-      const { awaiting, recent } = await list(own, "manager");
+      const { awaiting } = await list(own, "manager");
       expect(ids(awaiting)).toEqual(AWAITING.filter((x) => x !== "k13"));
-      expect(recent[0]).toMatchObject({ id: "k13", verdict: "returned" });
       const p = (await panel(own, "manager", "k13"))!;
+      expect(p.item).toMatchObject({ id: "k13", verdict: "returned" });
       // 面板是當時的審查方式（#197：退回前是只看標記處）；目前的層級改回逐項看
       expect(p.focus.level).toBe("light");
       expect(p.decided?.way).toBe("light");
@@ -375,13 +377,13 @@ describe("寫入後讀回", { timeout: DB_TIMEOUT }, () => {
     }
   });
 
-  it("manager 通過 c11：不再待驗收、移到最近驗收過的第一筆", async () => {
+  it("manager 通過 c11：不再待驗收、面板是已通過", async () => {
     const own = await open();
     try {
       await createReview(own, "manager", { workId: "c11-w1", verdict: "accepted" });
-      const { awaiting, recent } = await list(own, "manager");
+      const { awaiting } = await list(own, "manager");
       expect(ids(awaiting)).toEqual(AWAITING.filter((x) => x !== "c11"));
-      expect(recent[0]).toMatchObject({ id: "c11", verdict: "accepted" });
+      expect((await panel(own, "manager", "c11"))!.item).toMatchObject({ id: "c11", verdict: "accepted" });
       expect((await panel(own, "manager", "c11"))!.canDecide).toBe(false);
     } finally {
       await own.close();
@@ -469,5 +471,54 @@ describe("驗收面板：已通過與補記錯誤（#197）", { timeout: DB_TIME
     expect(html).toContain(fill(t.passedVersion, { name: t.deliverableKb }));
     expect(html).not.toContain(t.correctionOpen);
     expect(html).not.toContain(t.paneLabel);
+  });
+});
+
+describe("清單一列的狀態與排序（#202）", () => {
+  const item = (id: string, over: Partial<WorkListItem>): WorkListItem => ({
+    id, title: id, sourceKind: "mailbox", sourceName: "", externalRef: null, workRef: null,
+    employee: { id: "e", displayName: "E", roleNote: null }, workTypeId: "support", round: 1, verdict: null, dueAt: null,
+    priority: "normal", due: { kind: "none" }, spotCheck: false, check: null, ...over,
+  });
+
+  it("虛構資料：s14、k13 是第一個沒通過的檢查，c11、j06 檢查中，其他沒有", async () => {
+    const { awaiting } = await list(db, "manager");
+    const checks = Object.fromEntries(awaiting.map((i) => [i.id, i.check]));
+    expect(checks).toEqual({
+      s14: { status: "fail", name: "quote-match" },
+      k13: { status: "fail", name: "required-fields" },
+      c12: null,
+      j11: null,
+      k17: null,
+      c11: { status: "pending" },
+      j06: { status: "pending" },
+    });
+    expect(K13_CHECKS.filter((c) => c.status === "fail").map((c) => c.name)).toEqual(["required-fields"]);
+  });
+
+  it("rowStatus：檢查、期限（逾期／今天／明天）最多兩個；兩者都沒有時才寫抽查", () => {
+    expect(rowStatus(item("a", { check: { status: "fail", name: "tone" }, due: { kind: "overdue", days: 1 }, spotCheck: true }))).toEqual([
+      { kind: "checkFail", name: "tone" },
+      { kind: "due", due: { kind: "overdue", days: 1 } },
+    ]);
+    expect(rowStatus(item("b", { check: { status: "pending" }, due: { kind: "inDays", days: 2 } }))).toEqual([{ kind: "checkPending" }]);
+    expect(rowStatus(item("c", { due: { kind: "today" } }))).toEqual([{ kind: "due", due: { kind: "today" } }]);
+    expect(rowStatus(item("d", { due: { kind: "tomorrow" }, spotCheck: true }))).toEqual([{ kind: "due", due: { kind: "tomorrow" } }]);
+    expect(rowStatus(item("e", { due: { kind: "inDays", days: 5 }, spotCheck: true }))).toEqual([{ kind: "spot" }]);
+    expect(rowStatus(item("f", {}))).toEqual([]);
+  });
+
+  it("sortAwaiting：沒通過 → 逾期 → 今天或明天 → 其他；前三組逾期天數多的在前，其餘維持原順序", () => {
+    const sorted = sortAwaiting([
+      item("other1", { due: { kind: "inDays", days: 4 } }),
+      item("soon", { due: { kind: "tomorrow" } }),
+      item("over1", { due: { kind: "overdue", days: 1 } }),
+      item("failOld", { check: { status: "fail", name: "x" } }),
+      item("over5", { due: { kind: "overdue", days: 5 } }),
+      item("today", { due: { kind: "today" } }),
+      item("failOver", { check: { status: "fail", name: "x" }, due: { kind: "overdue", days: 3 } }),
+      item("pending", { check: { status: "pending" } }),
+    ]);
+    expect(ids(sorted)).toEqual(["failOver", "failOld", "over5", "over1", "soon", "today", "other1", "pending"]);
   });
 });

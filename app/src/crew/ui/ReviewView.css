@@ -1,5 +1,5 @@
-/* 「工作與驗收」畫面（#39）：寬螢幕左側清單、右側驗收面板；窄螢幕面板在上、清單在下（#50），
-   選了一筆不必捲過整份清單。
+/* 「工作」的清單（#39；#202 設計規格 v5 的少字版）：寬螢幕左側清單、右側驗收面板（900px 以下上下排，清單在上）；
+   窄螢幕（≤719px，#202 取代 #50）只顯示清單或面板其中之一（data-show），面板上方有「← 待驗收」。
    顏色與圓角只用 theme.json 的 CSS 變數（結構測試在 css.test.ts） */
 .crew-review {
   display: grid;
@@ -8,29 +8,55 @@
   align-items: start;
 }
 
-.crew-review__panel,
-.crew-review__hint {
-  order: -1;
+.crew-review__side {
+  display: grid;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.crew-review__back {
+  justify-self: start;
 }
 
 /* 點選後捲到面板時，面板的標題不被 sticky 的頂端列蓋住（沿用 app.css 的 7rem） */
+.crew-review__side,
 .crew-review__panel {
   scroll-margin-top: 7rem;
 }
 
-@media (min-width: 900px) {
-  .crew-review {
-    grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr);
+@media (min-width: 720px) {
+  .crew-review__back {
+    display: none;
+  }
+}
+
+@media (max-width: 719px) {
+  .crew-review[data-show="panel"] > .crew-review__list,
+  .crew-review[data-show="list"] > .crew-review__hint {
+    display: none;
   }
 
-  .crew-review__panel,
-  .crew-review__hint {
-    order: 0;
+  /* 與 ui.css 窄螢幕的 ui-row 相同的左右留白 */
+  .crew-review .crew-review__list-empty,
+  .crew-review .crew-review__list-foot {
+    padding-inline: 16px;
+  }
+}
+
+@media (min-width: 900px) {
+  .crew-review {
+    grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
   }
 
   .crew-review__panel {
     scroll-margin-top: 0;
   }
+}
+
+/* 沒有選取時的右側（13-works.html 的 .empty） */
+.crew-review__hint {
+  min-height: 240px;
+  justify-content: center;
 }
 
 .crew-review h3,
@@ -45,27 +71,62 @@
   font-size: 1rem;
 }
 
-/* 清單分組的標題是 h2（#153 第 5 點），大小維持原本 h3 的 0.95rem */
-.crew-review .crew-review__group-title {
-  margin: 0;
-  font-size: 0.95rem;
+/* 清單卡的標題列（#202）：「待驗收」＋件數＋右側「清單｜看板」 */
+.crew-review__list-head {
+  align-items: center;
 }
 
-.crew-review__list,
+.crew-review .crew-review__group-title {
+  margin: 0;
+  font-size: 15px;
+}
+
+.crew-review__spacer {
+  flex: 1 1 auto;
+}
+
+.crew-review__list-empty {
+  padding: 0 24px 16px;
+}
+
+.crew-review__list-foot {
+  border-top: 1px solid var(--color-border);
+  padding: 12px 24px;
+  font-size: 14px;
+}
+
+/* 列是 button：清掉按鈕的外觀，版面用 ui.css 的 ui-row */
+.crew-review__item {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.crew-review__row-fail {
+  color: var(--color-danger);
+  font-weight: 700;
+}
+
+.crew-review__row-pending {
+  color: var(--color-warning);
+}
+
 .crew-review__panel,
-.crew-review__group,
 .crew-review__section,
 .crew-review__head {
   display: grid;
   gap: 0.5rem;
 }
 
-.crew-review__list,
 .crew-review__panel {
   gap: 1rem;
 }
 
-.crew-review__items,
 .crew-review__checks,
 .crew-review__points {
   display: grid;
@@ -73,31 +134,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.crew-review__item {
-  display: grid;
-  justify-items: start;
-  gap: 0.15rem;
-  width: 100%;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-medium);
-  padding: 0.5rem 0.75rem;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-.crew-review__item[aria-current="true"] {
-  border-color: var(--color-primary);
-  box-shadow: inset 3px 0 0 var(--color-primary);
-}
-
-.crew-review__item-title {
-  font-weight: 700;
 }
 
 .crew-review__ref {
