@@ -68,7 +68,8 @@ interface Props {
   draft: string;
   onDraft(text: string): void;
   // 提問與「再問一次」：切到問答頁，用現在看得到的資料回答。沒有問答頁籤時（crew-only，#91）省略：不顯示提問框、預設問題、
-  // 「以前答不出來」與問過的問題，提問框的位置改為 askNote 的一行說明
+  // 「以前答不出來」與問過的問題，提問框的位置改為 askNote 的一行說明。有 onAsk 時 askNote 是提問框上方的說明，自由輸入不送出
+  // （knowledge-crew 的 crew-only 只回答預設問題，#207）
   onAsk?(question: string): void;
   askNote?: string;
   onStartReview(): void;
@@ -531,7 +532,7 @@ export function HomePage(props: Props) {
       {onAsk === undefined ? (
         askNote && <p className="home__note">{askNote}</p>
       ) : (
-        <QuestionPanel language={language} disabled={askDisabled} text={draft} onText={onDraft} onAsk={onAsk} limit={limit} role={identity} compact={wide || phone} />
+        <QuestionPanel language={language} disabled={askDisabled} text={draft} onText={onDraft} onAsk={onAsk} limit={limit} role={identity} compact={wide || phone} presetsOnly={askNote} />
       )}
       <div className="home__cards">
         {todayCard}

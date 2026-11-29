@@ -1,9 +1,10 @@
 // crew 畫面的 axe 可近用性檢查（#155，#153 第 9 點）：只在只展示 AI 員工的 build（VITE_CREW_ONLY=1）執行（playwright.config.ts）。
-// 掃 crew 的畫面：登入面板、首頁的主標題與「今天的工作」、AI 員工各子頁的 .crew-page 之內；不含側欄、頁首與底部分頁列。
+// 掃 crew 的畫面：登入面板、首頁的主標題與「今天的工作」、AI 員工各子頁的 .crew-page 之內，以及 #207 加回的問答（預錄的回答）與待審；
+// 不含側欄、頁首與底部分頁列。
 // 違規數要是 0；失敗時列出每個違規的規則 id 與節點選擇器。每個視窗一個 test 依序走完（不每頁重開，避免每次重建 PGlite）。
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { blockModelDownload, signInPanel } from "./support/app";
+import { blockModelDownload, gotoView, passSameName, s, signInPanel } from "./support/app";
 import {
   assignmentTitle,
   ct,
@@ -208,17 +209,32 @@ async function walk(page: Page): Promise<void> {
   await expect(page.locator(".crew-trust-report")).toBeVisible();
   await scan(page, scans, "紀錄（統計）", CREW);
 
+  // 問答（#207）：還沒提問時掃一次；點第一個預設問題、預錄的回答出現後再掃一次
+  await gotoView(page, "qa");
+  const qa = ".qa-center";
+  await expect(page.getByRole("group", { name: s.presetQuestions })).toBeVisible();
+  await scan(page, scans, "問答", [qa]);
+  await page.getByRole("group", { name: s.presetQuestions }).getByRole("button").first().click();
+  const answer = page.locator("section.answer").last();
+  await passSameName(answer);
+  await expect(answer.locator("button.citation").first()).toBeVisible();
+  await scan(page, scans, "問答（預錄的回答）", [qa]);
+  // 待審（#207）：只寫瀏覽器內的資料庫
+  await gotoView(page, "review");
+  await expect(page.locator(".review-page h1")).toBeVisible();
+  await scan(page, scans, "待審", [".review-page"]);
+
   report(scans);
 }
 
 test.describe("桌機 1280×800", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
-  test("登入、首頁與 AI 員工的 4 個子頁（含看板與統計）：axe 沒有違規", async ({ page }) =>
+  test("登入、首頁、AI 員工的 4 個子頁（含看板與統計）、問答與待審：axe 沒有違規", async ({ page }) =>
     walk(page));
 });
 
 test.describe("手機 390×844", () => {
   test.use({ viewport: { width: 390, height: 844 } });
-  test("登入、首頁與 AI 員工的 4 個子頁（含看板與統計）：axe 沒有違規", async ({ page }) =>
+  test("登入、首頁、AI 員工的 4 個子頁（含看板與統計）、問答與待審：axe 沒有違規", async ({ page }) =>
     walk(page));
 });

@@ -1,0 +1,60 @@
+{
+  "answers": [
+    {
+      "question": "company-teams",
+      "passages": ["employee-handbook-zh-01", "employee-handbook-en-01"],
+      "text": {
+        "zh-TW": "範例公司設有產品研發部、營運部、人資部與業務部四個部門 [1][2]。公司是一家約 150 人的辦公家具製造商 [1][2]。",
+        "en": "The company has four departments: Product Development, Operations, People, and Sales [1][2]. It is an office furniture manufacturer with about 150 employees [1][2]."
+      }
+    },
+    {
+      "question": "people-manager",
+      "passages": ["employee-handbook-zh-04", "employee-handbook-en-04"],
+      "text": {
+        "zh-TW": "人資部的經理是吳宜蓁 [1][2]。人資部負責招募、教育訓練與員工關係 [1][2]。",
+        "en": "The People team is managed by Yizhen Wu [1][2]. The team handles recruiting, training, and employee relations [1][2]."
+      }
+    },
+    {
+      "question": "annual-leave",
+      "passages": ["employee-handbook-zh-03", "employee-handbook-en-03"],
+      "text": {
+        "zh-TW": "到職滿一年有 7 天年假 [1][2]。到職滿半年是 3 天 [1][2]。請假須在系統中提出，由直屬主管核准 [1]。",
+        "en": "After one year of service you get 7 days of annual leave [1][2]. After six months it is 3 days [1][2]. Leave is requested in the system and approved by your direct manager [1]."
+      }
+    },
+    {
+      "question": "bluewing-lead",
+      "passages": ["bluewing-kickoff-zh-01", "bluewing-spec-en-04"],
+      "text": {
+        "zh-TW": "青翼專案由產品研發部經理王小明負責 [1][2]。成員包括周大衛與林志明 [1][2]。",
+        "en": "Project Bluewing is led by Ming Wang, manager of Product Development [1][2]. David Chou and Zhiming Lin are on the team [1][2]."
+      }
+    },
+    {
+      "question": "bluewing-launch",
+      "passages": ["bluewing-kickoff-zh-02", "bluewing-status-zh-01", "bluewing-spec-en-05", "bluewing-status-en-01"],
+      "text": {
+        "zh-TW": "青翼桌原本預計 2026 年第二季上市 [1][3]。因馬達供應商交期延遲，上市時間已延後至 2026 年第三季 [2][4]。",
+        "en": "The Bluewing desk was first planned to launch in the second quarter of 2026 [1][3]. Because of a delay from the motor supplier, the launch has moved to the third quarter of 2026 [2][4]."
+      }
+    },
+    {
+      "question": "longpier-status",
+      "passages": ["longpier-progress-zh-01", "longpier-progress-en-01"],
+      "text": {
+        "zh-TW": "長堤專案目前完成約 60% [1][2]。專案由營運部經理張雅婷負責，目標是汰換倉儲管理系統 [1][2]。",
+        "en": "Project Longpier is about 60% complete [1][2]. It is led by Operations manager Yating Chang and is replacing the warehouse management system [1][2]."
+      }
+    },
+    {
+      "question": "raise-2026",
+      "passages": ["reorg-2026-zh-02", "compensation-2026-en-01"],
+      "text": {
+        "zh-TW": "2026 年全公司平均調薪 3% [1][2]。績效評等為優的同仁另加 2% [1][2]。",
+        "en": "The average raise for 2026 is 3% [1][2]. Employees rated outstanding get an extra 2% [1][2]."
+      }
+    }
+  ]
+}
