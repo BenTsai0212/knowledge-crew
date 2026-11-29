@@ -51,7 +51,8 @@ test.describe("冒煙（主管，桌機）", () => {
     await gotoCrewSection(page, ct.common.sectionEmployees);
     const card = page.getByRole("region", { name: employeeName("linden") }).filter({ has: page.locator(".crew-employees__top") });
     // 卡內另有審查方式的列（#191），層級與工作類型以卡片頂端為準
-    await expect(card.locator(".crew-employees__top").getByText(ct.employees.levelLight, { exact: true })).toBeVisible();
+    // #205：審查方式是兩格，目前的一格填色（只看標記處＝success）
+    await expect(card.locator(".ui-way__opt--mark")).toHaveText(ct.employees.levelLight);
     await expect(card.locator(".crew-employees__top").getByText(workTypeName("knowledge"), { exact: false })).toBeVisible();
     await expect(page.getByRole("region", { name: employeeName("sorrel") }).filter({ has: page.locator(".crew-employees__top") })).toBeVisible();
   });

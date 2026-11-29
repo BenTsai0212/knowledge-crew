@@ -2,7 +2,7 @@
 // 每個 test 重新開頁，資料庫在瀏覽器記憶體中從 migration 與虛構資料重建。只在有 crew/demo.json 的客戶執行；/api/ask 是假的回應（openApp）。
 import { expect, test, type Page } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
-import { assignSimulateReturn, crewFill, ct, firstReplyBody, gotoCrewSection, hasCrewDemo, openCrew, trustRow } from "./support/crew";
+import { assignSimulateReturn, crewFill, ct, employeeCard, firstReplyBody, gotoCrewSection, hasCrewDemo, openCrew, trustRow } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 test.use({ viewport: { width: 1440, height: 900 } });
@@ -34,7 +34,7 @@ test("交辦 → 模擬交件 → 退回（做錯了）→ 員工頁的審查方
   // 開始前：Linden 的「知識庫整理」是看重點，有「收回」
   await gotoCrewSection(page, ct.common.sectionEmployees);
   await expectLevel(page, "linden", "knowledge", ct.trust.levelLight);
-  await expect(trustRow(page, "linden", "knowledge").getByRole("button", { name: ct.trust.revoke, exact: true })).toBeVisible();
+  await expect(employeeCard(page, "linden").getByRole("button", { name: ct.trust.revoke, exact: true })).toBeVisible();
 
   // 1～4：交辦、模擬交件、選這一筆，退回並選「做錯了」；第 3 步的面板在退回之前檢查
   await assignSimulateReturn(page, {
@@ -70,7 +70,9 @@ test("交辦 → 模擬交件 → 退回（做錯了）→ 員工頁的審查方
     crewFill(ct.trust.dotCell, { result: ct.trust.dotWrong, date: ct.trust.today }),
   );
   await expectLevel(page, "linden", "knowledge", ct.trust.levelItem);
-  await expect(row.getByRole("button", { name: ct.trust.revoke, exact: true })).toHaveCount(0);
+  // #205：一句目前狀態是「今天 做錯了，自動改回全部看」（這件不是抽查）；按鈕在它旁邊
+  await expect(employeeCard(page, "linden").locator(".crew-employees__sentence")).toHaveText(crewFill(ct.employees.statusReset, { date: ct.trust.today }));
+  await expect(employeeCard(page, "linden").getByRole("button", { name: ct.trust.revoke, exact: true })).toHaveCount(0);
 
   // 6：最新的四筆是交辦、交件、退回（做錯了）與改回逐項看（同一時間的先後不斷言）
   await gotoCrewSection(page, ct.common.sectionRecords);
@@ -100,14 +102,14 @@ test("對照：退回選「我想要不一樣的做法」時，Linden 的「知�
     crewFill(ct.trust.dotCell, { result: ct.trust.dotNeutral, date: ct.trust.today }),
   );
   await expectLevel(page, "linden", "knowledge", ct.trust.levelLight);
-  await expect(trustRow(page, "linden", "knowledge").getByRole("button", { name: ct.trust.revoke, exact: true })).toBeVisible();
+  await expect(employeeCard(page, "linden").getByRole("button", { name: ct.trust.revoke, exact: true })).toBeVisible();
 });
 
 test("對照：Sorrel 的「貼文與商品介紹」同意改看重點 → 看重點、出現「收回」→ 收回 → 逐項看（建議要重新累積，不馬上再出現）", async ({ page }) => {
   await gotoCrewSection(page, ct.common.sectionEmployees);
-  const row = trustRow(page, "sorrel", "content");
-  const agree = row.getByRole("button", { name: ct.trust.agreeRelax, exact: true });
-  const revoke = row.getByRole("button", { name: ct.trust.revoke, exact: true });
+  const card = employeeCard(page, "sorrel");
+  const agree = card.getByRole("button", { name: ct.trust.agreeRelax, exact: true });
+  const revoke = card.getByRole("button", { name: ct.trust.revoke, exact: true });
   await expectLevel(page, "sorrel", "content", ct.trust.levelItem);
   await expect(agree).toBeVisible();
 

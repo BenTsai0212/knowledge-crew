@@ -120,6 +120,16 @@
   gap: 0.25rem;
 }
 
+/* 員工卡的大尺寸（#205，設計稿的 dots-lg：14px） */
+.crew-dots--lg .crew-dot {
+  width: 14px;
+  height: 14px;
+}
+
+.crew-dots--lg .crew-dot[data-dot="wrong"] {
+  font-size: 15px;
+}
+
 /* 「中空＝通過後事後更正」的圖例（#164） */
 .crew-dots-legend {
   display: flex;

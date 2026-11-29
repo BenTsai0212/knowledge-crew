@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from "vitest";
 import { fill } from "../../client/i18n";
 import { clientConfig } from "../../client/load";
 import { crewStrings } from "../i18n";
-import { AiMark, CheckTag, CollapsedFields, DotMark, DotRow, dotsSummary, DueTag, dueTone, employeeOptionText, LevelBadge, relativeDueText, ScheduleLine, VerdictLine, withEmployee } from "./components";
+import { AiMark, cardDotsSummary, CheckTag, CollapsedFields, DotMark, DotRow, dotsSummary, DueTag, dueTone, employeeOptionText, LevelBadge, relativeDueText, ScheduleLine, VerdictLine, withEmployee } from "./components";
+import type { Dot } from "../trust/types";
 import { shortDate } from "../time";
 import { checkLabel, checkSentence } from "./glossary";
 import css from "./components.css?raw";
@@ -182,10 +183,26 @@ describe("圓點（#83：信任頁與員工卡共用）", () => {
     expect(html(createElement(DotMark, { dot: "ok", className: "x" }))).toContain('<span class="crew-dot x" data-dot="ok" aria-hidden="true"></span>');
   });
 
-  it("DotRow：整排是一張圖，aria-label 是摘要，每次一個圓點", () => {
-    const out = html(createElement(DotRow, { dots: ["ok", "neutral", "wrong"], language }));
-    expect(out).toContain(`role="img" aria-label="${dotsSummary(["ok", "neutral", "wrong"], language)}"`);
+  it("DotRow：整排是一張大尺寸的圖，aria-label 是員工卡的摘要，每次一個圓點；抽查的那一格加外框（#205）", () => {
+    const out = html(createElement(DotRow, { dots: ["ok", "neutral", "wrong"], spots: [false, false, true], language }));
+    expect(out).toContain(`class="crew-dots crew-dots--lg" role="img" aria-label="${cardDotsSummary(["ok", "neutral", "wrong"], [false, false, true], language)}"`);
     expect(out.match(/class="crew-dot"/g)).toHaveLength(3);
+    expect(out.match(/data-spot="true"/g)).toHaveLength(1);
+    expect(rule(".crew-dots--lg .crew-dot")).toContain("width: 14px");
+  });
+
+  it("cardDotsSummary（#205，照 11-employees.html）：通過、做錯了（抽查時）、其他原因退回、抽查 N 次", () => {
+    const te = crewStrings("employees", "zh-TW");
+    expect(te.dotsSeparator).toBe("、");
+    const ok9 = [...Array(9).fill("ok"), "neutral"] as Dot[];
+    expect(cardDotsSummary(ok9, [], "zh-TW")).toBe("通過 9、其他原因退回 1");
+    const rowan = ["ok", "ok", "ok", "ok", "ok", "ok", "wrong", "ok", "ok", "neutral"] as Dot[];
+    expect(cardDotsSummary(rowan, rowan.map((d) => d === "wrong"), "zh-TW")).toBe("通過 8、做錯了 1（抽查時）、其他原因退回 1");
+    expect(cardDotsSummary(ok9, [...Array(9).fill(false), true], "zh-TW")).toBe("通過 9、其他原因退回 1、抽查 1 次");
+    expect(cardDotsSummary(["wrong", "wrong"], [true, false], "zh-TW")).toBe("做錯了 2（抽查時 1）");
+    expect(cardDotsSummary(["wrong", "ok"], [false, false], "zh-TW")).toBe("通過 1、做錯了 1");
+    expect(cardDotsSummary(["ok", "ok"], [true, true], "en")).toBe("Passed 2, 2 spot checks");
+    expect(cardDotsSummary([], [], language)).toBe("");
   });
 
   it("DotRow 的事後更正（#164）：那一格中空並有提示，名稱加上「通過，MM/DD 事後更正為做錯了」，下方有圖例；沒有更正時沒有圖例", () => {
@@ -193,7 +210,7 @@ describe("圓點（#83：信任頁與員工卡共用）", () => {
     const tr = crewStrings("trust", language);
     const note = fill(tr.dotCorrected, { date: shortDate(at, language) });
     const out = html(createElement(DotRow, { dots: ["ok", "ok"], corrected: [null, at], language }));
-    expect(out).toContain(`aria-label="${[dotsSummary(["ok", "ok"], language), note].join(tr.dotsAriaSeparator)}"`);
+    expect(out).toContain(`aria-label="${[cardDotsSummary(["ok", "ok"], [], language), note].join(crewStrings("employees", language).dotsSeparator)}"`);
     expect(out).toContain(`data-corrected="true" title="${note}"`);
     expect(out).toContain(tr.dotLegendCorrected);
     expect(html(createElement(DotRow, { dots: ["ok"], corrected: [null], language }))).not.toContain(tr.dotLegendCorrected);
