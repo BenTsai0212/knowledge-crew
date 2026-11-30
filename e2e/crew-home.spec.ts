@@ -4,7 +4,7 @@
 // crew-only 的 build 在 crew-only.spec.ts。只在有 crew/demo.json 的客戶執行；/api/ask 是假的回應（openApp）。
 import { expect, test, type Page } from "@playwright/test";
 import { gotoView, openApp, s, switchIdentity, tab } from "./support/app";
-import { access } from "./support/client";
+import { access, language } from "./support/client";
 import {
   assignmentTitle,
   crewFill,
@@ -12,6 +12,7 @@ import {
   ct,
   employeeCard,
   employeeName,
+  firstScreenText,
   hasCrewDemo,
   homeChanges,
   homeAsk,
@@ -20,9 +21,13 @@ import {
   homeToday,
   reviewPanel,
   tourButton,
+  wordCount,
 } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 AI 員工）");
+
+// 首頁第一個畫面的字數上限（#217 的決定：最近的變化改用短句後 280 字；線上展示的常見問題是例外，不另檢查）
+const HOME_WORD_LIMIT = 280;
 
 const manager = access.roles.find((r) => r.canReview)!;
 const staff = access.roles.find((r) => !r.canReview && r.canUpload);
@@ -112,16 +117,44 @@ test.describe("桌機 1280", () => {
     }
   });
 
-  test("主管：最近的變化 3 則（日期＋一句話），與鈴鐺面板的前 3 則相同", async ({ page }) => {
+  test("主管：最近的變化 3 則（日期＋一句話），與鈴鐺面板的前 3 則是同樣的事；首頁是短句（不附原因）", async ({ page }) => {
     await openHomeAs(page, manager.id);
     const items = homeChanges(page).locator(".crew-changes > li");
     await expect(items).toHaveCount(3);
     await expect(items.locator("time")).toHaveCount(3);
-    const home = await items.allTextContents();
+    const kinds = (list: typeof items) => list.evaluateAll((els) => els.map((el) => el.getAttribute("data-kind")));
+    const [homeKinds, homeDates, homeTexts] = [await kinds(items), await items.locator("time").allTextContents(), await items.allTextContents()];
     await page.getByRole("button", { name: ct.changes.bell, exact: true }).click();
     const bell = page.locator("dialog.crew-changes-sheet .crew-changes > li");
     await expect(bell.first()).toBeVisible();
-    expect((await bell.allTextContents()).slice(0, 3)).toEqual(home);
+    // 同樣的事、同樣的順序與日期（#185）；句子是首頁的短句（#217 的決定），鈴鐺面板不變
+    expect((await kinds(bell)).slice(0, 3)).toEqual(homeKinds);
+    expect((await bell.locator("time").allTextContents()).slice(0, 3)).toEqual(homeDates);
+    const bellTexts = (await bell.allTextContents()).slice(0, 3);
+    for (const [i, text] of homeTexts.entries()) expect(text.length).toBeLessThanOrEqual(bellTexts[i].length);
+    // 示範資料的前 3 則有退回與新提的守則：退回不附原因，守則是「提了一條守則」
+    const reasons = [ct.ledger.reasonWrong, ct.ledger.reasonDifferentApproach, ct.ledger.reasonProcess];
+    const returned = items.and(page.locator('[data-kind="returned"]'));
+    await expect(returned).not.toHaveCount(0);
+    for (const text of await returned.allTextContents()) for (const reason of reasons) expect(text).not.toContain(reason);
+    const guideline = items.and(page.locator('[data-kind="guideline"]'));
+    await expect(guideline).not.toHaveCount(0);
+    for (const text of await guideline.allTextContents()) expect(text.endsWith(ct.changes.briefGuideline.split("{employee}")[1])).toBe(true);
+  });
+
+  test(`主管：第一個畫面 main 裡可見的文字 ${HOME_WORD_LIMIT} 字內（不含空白與只給輔助技術的文字；「AI」標記算）`, async ({ page }, testInfo) => {
+    test.skip(language !== "zh-TW", "280 字是中文的字數");
+    await openHomeAs(page, manager.id);
+    await expect(homeToday(page)).toBeVisible();
+    await expect(homeChanges(page).locator(".crew-changes > li")).toHaveCount(3);
+    await expect(homeAsk(page)).toBeVisible();
+    const text = await firstScreenText(page.locator("main"), { hidden: ".visually-hidden" });
+    console.log(`首頁字數：${wordCount(text)}`);
+    await testInfo.attach("words-home.txt", { body: `${wordCount(text)}\n${text}`, contentType: "text/plain" });
+    // 有算到頁首、今天的工作與最近的變化（沒有算漏）
+    expect(text).toContain(ct.home.title);
+    expect(text).toContain(ct.changes.title);
+    expect(wordCount(text), text).toBeLessThanOrEqual(HOME_WORD_LIMIT);
   });
 
   test("拿掉的元素不存在：分組、「開始驗收」「查看」、工作類型、入口小卡與「重新看導覽」", async ({ page }) => {

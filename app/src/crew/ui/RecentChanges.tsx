@@ -37,9 +37,21 @@ function Icon({ d, size }: { d: string; size: number }) {
   );
 }
 
-/** 一則變化的句子（沿用工作帳本的用詞；新用詞在之後的 Issue 一起換） */
-function sentence(change: RecentChange, t: CrewTexts<"changes">, language: LanguageCode) {
+/**
+ * 一則變化的句子（沿用工作帳本的用詞；新用詞在之後的 Issue 一起換）。
+ * brief：首頁的短句（#217 的決定，照 01-home.html）：不附退回原因與工作類型，改回全部看不分原因；鈴鐺面板不用。
+ */
+function sentence(change: RecentChange, t: CrewTexts<"changes">, language: LanguageCode, brief: boolean) {
   const { event } = change;
+  if (brief) {
+    const template =
+      change.kind === "returned" ? t.briefReturned
+      : change.kind === "spot" ? (event.kind === "returned" ? t.briefSpotReturned : t.briefSpotAccepted)
+      : change.kind === "guideline" ? t.briefGuideline
+      : event.kind === "relax" ? t.briefRelax
+      : t.briefRevoke;
+    return withEmployee(template, { title: event.assignment?.title ?? "" }, event.employee.displayName, language);
+  }
   const ledger = crewStrings("ledger", language);
   const values = {
     title: event.assignment?.title ?? "",
@@ -87,8 +99,8 @@ export function useRecentChanges(db: Database | null, identity: string, language
   return state;
 }
 
-/** 變化的清單（鈴鐺面板與首頁共用，#217）：圖示＋日期＋一句話，點一則切到那件工作或那位員工 */
-export function RecentChangeList({ state, language, onOpen }: { state: State; language: LanguageCode; onOpen(target: CrewTarget): void }) {
+/** 變化的清單（鈴鐺面板與首頁共用，#217）：圖示＋日期＋一句話，點一則切到那件工作或那位員工；brief 是首頁的短句 */
+export function RecentChangeList({ state, language, onOpen, brief = false }: { state: State; language: LanguageCode; onOpen(target: CrewTarget): void; brief?: boolean }) {
   const t = crewStrings("changes", language);
   if (state === "loading") return <p className="muted crew-changes__note">{t.loading}</p>;
   if (state === "failed") return <p className="error crew-changes__note" role="alert">{t.loadFailed}</p>;
@@ -105,7 +117,7 @@ export function RecentChangeList({ state, language, onOpen }: { state: State; la
               <time className="crew-changes__date" dateTime={change.event.at}>
                 {shortDate(change.event.at, language)}
               </time>
-              <span>{sentence(change, t, language)}</span>
+              <span>{sentence(change, t, language, brief)}</span>
             </span>
           </button>
         </li>

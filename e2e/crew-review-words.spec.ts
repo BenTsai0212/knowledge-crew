@@ -4,8 +4,7 @@
 // 只在有 crew/demo.json 的客戶執行；/api/ask 一律是 page.route 的假回應（openApp）。
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { openApp, switchIdentity } from "./support/app";
-import { language } from "./support/client";
-import { assignmentTitle, crewContent, ct, gotoCrewSection, hasCrewDemo, openCrew, openWork, reviewPanel } from "./support/crew";
+import { assignmentTitle, crewContent, ct, firstScreenText as firstScreen, gotoCrewSection, hasCrewDemo, openCrew, openWork, reviewPanel, wordCount } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 test.use({ viewport: { width: 1280, height: 900 } });
@@ -21,26 +20,7 @@ test.beforeEach(async ({ page }) => {
 
 
 /** 面板內、第一個畫面看得到的文字（不含交件區），依文件順序接起來 */
-function firstScreenText(panel: Locator): Promise<string> {
-  return panel.evaluate((root) => {
-    window.scrollTo(0, 0);
-    const excluded = root.querySelector(".crew-review__body-card");
-    const parts: string[] = [];
-    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      const el = node.parentElement;
-      if (!el || (excluded && excluded.contains(el)) || !el.checkVisibility({ visibilityProperty: true })) continue;
-      // 只給輔助技術的文字（.visually-hidden）與 aria-hidden 不是畫面上的字
-      if (el.closest(".visually-hidden, [aria-hidden='true']")) continue;
-      const range = document.createRange();
-      range.selectNodeContents(node);
-      const box = range.getBoundingClientRect();
-      if (box.width === 0 || box.height === 0 || box.top >= window.innerHeight || box.bottom <= 0) continue;
-      parts.push(node.textContent ?? "");
-    }
-    return parts.join(" ");
-  });
-}
+const firstScreenText = (panel: Locator) => firstScreen(panel, { exclude: ".crew-review__body-card" });
 
 /** k01 已驗收、不在清單上（#202）：從「紀錄」事件「補記錯誤」的那一列點進去（與 crew-correction.spec.ts 相同） */
 async function openFromLedger(page: Page, id: string): Promise<Locator> {
@@ -53,7 +33,7 @@ async function openFromLedger(page: Page, id: string): Promise<Locator> {
   return panel;
 }
 
-const count = (text: string) => (language === "en" ? text.split(/\s+/).filter(Boolean).length : text.replace(/\s/g, "").length);
+const count = wordCount;
 
 for (const [id, state] of [
   ["s14", "全部看"],

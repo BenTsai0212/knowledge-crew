@@ -11,5 +11,11 @@
   "revoke": "{employee}・{workType}：改回全部看",
   "autoReset": "{employee}・{workType}：因做錯了改回全部看",
   "autoResetCorrection": "{employee}・{workType}：因補記錯誤改回全部看",
-  "guideline": "{employee} 提出守則，等你決定是否採用"
+  "guideline": "{employee} 提出守則，等你決定是否採用",
+  "briefReturned": "退回 {employee} 的{title}",
+  "briefSpotAccepted": "抽查 {employee} 的{title}：通過",
+  "briefSpotReturned": "抽查 {employee} 的{title}：退回",
+  "briefRelax": "{employee} 改為只看標記處",
+  "briefRevoke": "{employee} 改回全部看",
+  "briefGuideline": "{employee} 提了一條守則"
 }

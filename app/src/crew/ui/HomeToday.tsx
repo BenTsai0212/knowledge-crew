@@ -206,13 +206,13 @@ export function HomeCrewGrid({ db, state, identity, language, onOpen }: GridProp
     </section>
   );
 
-  // 最近的變化：沿用鈴鐺面板的清單（#185）；讀取中與沒有變化時不顯示
+  // 最近的變化：沿用鈴鐺面板的清單（#185），句子用首頁的短句（#217 的決定）；讀取中與沒有變化時不顯示
   const recent = (changes === "failed" || (changes !== "loading" && changes.length > 0)) && (
     <section className="ui-card ui-card--tight crew-home-changes" aria-labelledby="crew-home-changes">
       <h2 id="crew-home-changes" className="crew-home__title">
         {changeTexts.title}
       </h2>
-      <RecentChangeList state={changes} language={language} onOpen={onOpen} />
+      <RecentChangeList state={changes} language={language} onOpen={onOpen} brief />
     </section>
   );
 
