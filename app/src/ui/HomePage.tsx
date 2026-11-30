@@ -67,11 +67,8 @@ interface Props {
   limit: string | null;
   draft: string;
   onDraft(text: string): void;
-  // 提問與「再問一次」：切到問答頁，用現在看得到的資料回答。沒有問答頁籤時（crew-only，#91）省略：不顯示提問框、預設問題、
-  // 「以前答不出來」與問過的問題，提問框的位置改為 askNote 的一行說明。有 onAsk 時 askNote 是提問框上方的說明，自由輸入不送出
-  // （knowledge-crew 的 crew-only 只回答預設問題，#207）
+  // 提問與「再問一次」：切到問答頁，用現在看得到的資料回答。沒有問答頁籤時省略：不顯示提問框、預設問題、「以前答不出來」與問過的問題
   onAsk?(question: string): void;
-  askNote?: string;
   onStartReview(): void;
   // 最近看過的實體 id（最新的在前）；名稱與能否看到在這裡以目前身分讀取
   viewed: readonly string[];
@@ -79,6 +76,9 @@ interface Props {
   todaySummary?: ReactNode;
   headerActions?: ReactNode;
   todayCard?: ReactNode;
+  // knowledge-crew 的首頁（#217，crew/ui/HomeToday.tsx 的 CrewHomeAsk）：取代提問框的「問知識庫」，放在 todayCard 下方。
+  // 有值時下方的區塊（等你處理、有更新、問過的問題、最近看過）沒有內容不顯示，也不顯示最近新增的文件
+  askSection?: ReactNode;
   // 最近新增的文件：在時間軸打開
   onOpenDocument(documentId: string): void;
   // 最近看過的實體：在圖譜打開
@@ -163,7 +163,7 @@ function scopeTag(visibility: string, project: string | null, language: string):
 }
 
 export function HomePage(props: Props) {
-  const { db, language, identity, wide, phone = false, waiting, updates: updatesProps, asked, maybeAnswerable = [], onAcknowledge, askDisabled, limit, draft, onDraft, onAsk, askNote, onStartReview, viewed, todaySummary, headerActions, todayCard, onOpenDocument, onOpenEntity } = props;
+  const { db, language, identity, wide, phone = false, waiting, updates: updatesProps, asked, maybeAnswerable = [], onAcknowledge, askDisabled, limit, draft, onDraft, onAsk, onStartReview, viewed, todaySummary, headerActions, todayCard, askSection, onOpenDocument, onOpenEntity } = props;
   const s = strings(language);
   const recent = useRecent(db, identity, language, viewed);
   const [updatesVersion, setUpdatesVersion] = useState(0);
@@ -184,6 +184,8 @@ export function HomePage(props: Props) {
   // 手機的區塊不是卡片：background 上的標題與列（畫板 K-Mobile）
   const card = phone ? "home__card" : "card home__card";
   const updateCount = updates === null ? 0 : updates.asks.length + updates.reports.length + updates.uploads.length;
+  // knowledge-crew 的首頁（askSection）：區塊沒有內容（含讀取中）時不顯示
+  const lean = askSection !== undefined;
 
   // 「以前答不出來，現在可能答得出來了」（#408）：只是檢索找到資料、還沒有回答，所以一律說「可能」；不用數字或分數。
   // 「知道了」在 A1、A2 都有，兩處讀同一份 maybeAnswerable，按任一處兩處一起收起
@@ -224,7 +226,7 @@ export function HomePage(props: Props) {
     </section>
   );
 
-  const waitingSection = waiting !== undefined && (
+  const waitingSection = waiting !== undefined && !(lean && rows.length === 0) && (
     <section className={`${card} home__waiting`} aria-labelledby="home-waiting">
       {/* 手機只有數字卡與「開始審核」，標題給輔助技術 */}
       <h2 id="home-waiting" className={phone ? "visually-hidden" : undefined}>
@@ -288,7 +290,7 @@ export function HomePage(props: Props) {
     </section>
   );
 
-  const updatesSection = updatesProps !== undefined && (
+  const updatesSection = updatesProps !== undefined && !(lean && updateCount === 0) && (
     <section className={`${card} home__updates`} aria-labelledby="home-updates">
       <h2 id="home-updates">
         {s.home.updatesTitle}
@@ -382,7 +384,7 @@ export function HomePage(props: Props) {
     </section>
   );
 
-  const askedSection = onAsk !== undefined && (
+  const askedSection = onAsk !== undefined && !(lean && asked.length === 0) && (
     <section className={`${card} home__asked`} aria-labelledby="home-asked">
       <h2 id="home-asked">{s.home.askedTitle}</h2>
       {asked.length === 0 ? (
@@ -474,7 +476,7 @@ export function HomePage(props: Props) {
     </section>
   );
 
-  const viewedSection = (
+  const viewedSection = !(lean && (recent === null || recent.entities.length === 0)) && (
     <section className={`${card} home__viewed`} aria-labelledby="home-viewed">
       <h2 id="home-viewed">{s.home.viewedTitle}</h2>
       {recent === null ? (
@@ -528,39 +530,55 @@ export function HomePage(props: Props) {
         )}
       </PageHeader>
       {todayCard}
-      {recall}
-      {/* 手機的主管：待辦的數字放最上（畫板 K-Mobile） */}
-      {phone && waitingSection}
-      {onAsk === undefined ? (
-        askNote && <p className="home__note">{askNote}</p>
-      ) : (
-        <QuestionPanel language={language} disabled={askDisabled} text={draft} onText={onDraft} onAsk={onAsk} limit={limit} role={identity} compact={wide || phone} presetsOnly={askNote} />
-      )}
-      <div className="home__cards">
-        {phone ? (
-          // 手機：一般員工是有更新、問過的問題；主管是最近新增的文件（畫板 K-Mobile）；其他區塊接在後面
-          waiting !== undefined ? (
-            <>
-              {documentsSection}
-              {askedSection}
-            </>
-          ) : (
-            <>
+      {lean ? (
+        // knowledge-crew（#217）：問知識庫在兩欄下方，knowledge-kit 的區塊只在有內容時接在後面
+        <>
+          {askSection}
+          {recall}
+          {(waitingSection || updatesSection || askedSection || viewedSection) && (
+            <div className="home__cards">
+              {waitingSection}
               {updatesSection}
               {askedSection}
-              {documentsSection}
-            </>
-          )
-        ) : (
-          <>
-            {waitingSection}
-            {updatesSection}
-            {askedSection}
-            {documentsSection}
-          </>
-        )}
-        {viewedSection}
-      </div>
+              {viewedSection}
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {recall}
+          {/* 手機的主管：待辦的數字放最上（畫板 K-Mobile） */}
+          {phone && waitingSection}
+          {onAsk !== undefined && (
+            <QuestionPanel language={language} disabled={askDisabled} text={draft} onText={onDraft} onAsk={onAsk} limit={limit} role={identity} compact={wide || phone} />
+          )}
+          <div className="home__cards">
+            {phone ? (
+              // 手機：一般員工是有更新、問過的問題；主管是最近新增的文件（畫板 K-Mobile）；其他區塊接在後面
+              waiting !== undefined ? (
+                <>
+                  {documentsSection}
+                  {askedSection}
+                </>
+              ) : (
+                <>
+                  {updatesSection}
+                  {askedSection}
+                  {documentsSection}
+                </>
+              )
+            ) : (
+              <>
+                {waitingSection}
+                {updatesSection}
+                {askedSection}
+                {documentsSection}
+              </>
+            )}
+            {viewedSection}
+          </div>
+        </>
+      )}
     </div>
   );
 }

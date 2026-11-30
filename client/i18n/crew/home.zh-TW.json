@@ -11,5 +11,8 @@
   "guidelineItem": "{employee} 提了一條守則",
   "guidelineNoteChars": "12",
   "ellipsis": "…",
-  "tabCount": "{count} 件待驗收"
+  "tabCount": "{count} 件待驗收",
+  "askTitle": "問知識庫",
+  "askPlaceholder": "例如：退貨要在幾天內申請？",
+  "askPresetsOnly": "示意版只回答預設問題。"
 }

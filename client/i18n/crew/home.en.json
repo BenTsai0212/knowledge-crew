@@ -11,5 +11,8 @@
   "guidelineItem": "{employee} proposed a guideline",
   "guidelineNoteChars": "28",
   "ellipsis": "…",
-  "tabCount": "{count, plural, one {# awaiting review} other {# awaiting review}}"
+  "tabCount": "{count, plural, one {# awaiting review} other {# awaiting review}}",
+  "askTitle": "Ask the knowledge base",
+  "askPlaceholder": "For example: how many days do I have to request a return?",
+  "askPresetsOnly": "The demo answers only the preset questions."
 }

@@ -11,5 +11,11 @@
   "revoke": "{employee} · {workType}: back to Check everything",
   "autoReset": "{employee} · {workType}: back to Check everything after a mistake",
   "autoResetCorrection": "{employee} · {workType}: back to Check everything after a missed error was recorded",
-  "guideline": "{employee} proposed a guideline for you to adopt or decline"
+  "guideline": "{employee} proposed a guideline for you to adopt or decline",
+  "briefReturned": "Returned {employee}’s “{title}”",
+  "briefSpotAccepted": "Spot check of {employee}’s “{title}”: accepted",
+  "briefSpotReturned": "Spot check of {employee}’s “{title}”: returned",
+  "briefRelax": "{employee} switched to Check marked spots",
+  "briefRevoke": "{employee} switched back to Check everything",
+  "briefGuideline": "{employee} proposed a guideline"
 }

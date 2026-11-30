@@ -48,7 +48,7 @@ async function refusedThenApproved(page: Page, viewport: { width: number; height
   await expect(tab(page, s.tabHome)).toHaveAttribute("aria-current", "page");
 
   await switchIdentity(page, nonReviewer!.id);
-  await page.getByPlaceholder(s.questionPlaceholder).fill(QUESTION);
+  await page.getByRole("textbox", { name: s.questionLabel }).fill(QUESTION);
   await page.getByRole("button", { name: s.askButton, exact: true }).click();
   await expect(tab(page, s.tabQa)).toHaveAttribute("aria-current", "page");
   const answer = page.locator("section.answer").last();

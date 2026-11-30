@@ -3,6 +3,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { blockModelDownload, chooseAccount, identitySheet, openTab, presetQuestions, s, switchIdentity, tab, signInPanel, uploadAndReview } from "./support/app";
 import { NO_REVIEWER, NO_REVIEWING_UPLOADER, reviewer, reviewingUploader } from "./support/client";
+import { hasCrewDemo } from "./support/crew";
 import { FAKE_ANSWER_LEAD, routeFakeAsk } from "./support/fake-ask";
 
 // build 時帶入的公開試用碼；測試與 build 用同一個值（.github/workflows/e2e.yml 的 demo job）
@@ -81,6 +82,8 @@ test("帳號登入（#287）：不用輸入邀請碼，以公開碼送出；身�
   await expect(panel.getByLabel(s.accessCodeLabel)).toHaveCount(0);
   await chooseAccount(panel, question.role);
   await panel.getByRole("button", { name: s.signInSubmit }).click();
+  // 有 AI 員工的客戶（knowledge-crew #217）：首頁沒有常見問題，改在問答頁點預設問題
+  if (hasCrewDemo) await openTab(page, s.tabQa);
   await expect(page.getByRole("button", { name: question.text, exact: true })).toBeEnabled();
   await expect(identitySheet(page).getByRole("radio", { includeHidden: true })).toHaveCount(0);
 

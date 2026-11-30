@@ -1,5 +1,6 @@
 // 首頁的 crew 區塊（#217，設計規格 v5 第 3 節「首頁」，畫面以 docs/crew/design/v5/screens/01-home.html 為準）：
-// knowledge-kit 首頁的接入點只放這裡的元件（HomePage.tsx 的 todaySummary、todayCard）：頁首的一行，與兩欄（左「今天的工作」，右「等你決定」與「最近的變化」）。
+// knowledge-kit 首頁的接入點只放這裡的元件（HomePage.tsx 的 todaySummary、todayCard、askSection）：頁首的一行，兩欄（左「今天的工作」，右「等你決定」與「最近的變化」），
+// 與兩欄下方的「問知識庫」。
 // 判斷與文字在 home-today.ts 與 client/i18n/crew/home.<語言>.json。資料由 App 以 useCrewToday() 讀一次，首頁、側欄與子導覽的數字共用。
 import { useEffect, useState, type ReactNode } from "react";
 import { fill } from "../../client/i18n";
@@ -12,6 +13,7 @@ import { checkLabel, checkShort } from "./glossary";
 import { awaitingCount, decideTarget, guidelineNote, HOME_TODAY_LIMIT, homeRowStatus, homeSummary, readHomeToday, workTarget, type HomeToday } from "./home-today";
 import { HOME_CHANGES_LIMIT } from "./recent-changes";
 import { RecentChangeList, useRecentChanges } from "./RecentChanges";
+import { QuestionPanel } from "../../ui/QuestionPanel";
 import type { RowStatus } from "./review";
 import type { CrewTarget } from "./sections";
 import { canReviewOf } from "./today";
@@ -204,13 +206,13 @@ export function HomeCrewGrid({ db, state, identity, language, onOpen }: GridProp
     </section>
   );
 
-  // 最近的變化：沿用鈴鐺面板的清單（#185）；讀取中與沒有變化時不顯示
+  // 最近的變化：沿用鈴鐺面板的清單（#185），句子用首頁的短句（#217 的決定）；讀取中與沒有變化時不顯示
   const recent = (changes === "failed" || (changes !== "loading" && changes.length > 0)) && (
     <section className="ui-card ui-card--tight crew-home-changes" aria-labelledby="crew-home-changes">
       <h2 id="crew-home-changes" className="crew-home__title">
         {changeTexts.title}
       </h2>
-      <RecentChangeList state={changes} language={language} onOpen={onOpen} />
+      <RecentChangeList state={changes} language={language} onOpen={onOpen} brief />
     </section>
   );
 
@@ -235,5 +237,45 @@ export function CrewTabCount({ count, language }: { count: number; language: Lan
       <span aria-hidden="true">{count}</span>
       <span className="visually-hidden">{fill(crewStrings("home", language).tabCount, { count }, language)}</span>
     </span>
+  );
+}
+
+interface AskProps {
+  language: LanguageCode;
+  identity: string;
+  disabled: boolean;
+  limit: string | null;
+  draft: string;
+  onDraft(text: string): void;
+  onAsk(question: string): void;
+  // 線上展示（crew-only，#207）：只回答預設問題，輸入框下方保留常見問題與一行說明
+  presetsOnly: boolean;
+}
+
+/**
+ * 問知識庫（01-home.html 兩欄下方）：標題＋一行輸入框＋「提問」，沿用 knowledge-kit 的提問框（送出後到問答頁）。
+ * 一般 build 沒有預設問題（照 HTML）；線上展示自由輸入不會回答，所以保留「常見問題」與「示意版只回答預設問題。」（#217，使用者 11-30 同意）。
+ */
+export function CrewHomeAsk({ language, identity, disabled, limit, draft, onDraft, onAsk, presetsOnly }: AskProps) {
+  const t = crewStrings("home", language);
+  return (
+    <section className="crew-home-ask" aria-labelledby="crew-home-ask">
+      <h2 id="crew-home-ask" className="crew-home-ask__title">
+        {t.askTitle}
+      </h2>
+      <QuestionPanel
+        language={language}
+        disabled={disabled}
+        text={draft}
+        onText={onDraft}
+        onAsk={onAsk}
+        limit={limit}
+        role={identity}
+        compact
+        presets={presetsOnly}
+        placeholder={t.askPlaceholder}
+        presetsOnly={presetsOnly ? t.askPresetsOnly : undefined}
+      />
+    </section>
   );
 }

@@ -81,7 +81,7 @@ import { useLayout } from "./ui/layout";
 import { crewMigrations } from "./crew/db/migrate";
 import { findRecorded, RECORDED_ANSWERS, recordedAnswer } from "./crew/qa/recorded";
 import { CrewPage } from "./crew/ui/CrewPage";
-import { CrewTabCount, HomeCrewGrid, HomeTodaySummary, useCrewToday } from "./crew/ui/HomeToday";
+import { CrewHomeAsk, CrewTabCount, HomeCrewGrid, HomeTodaySummary, useCrewToday } from "./crew/ui/HomeToday";
 import { RecentChangesBell } from "./crew/ui/RecentChanges";
 import type { CrewTarget } from "./crew/ui/sections";
 import { SourceOrigin } from "./crew/ui/SourceOrigin";
@@ -225,6 +225,8 @@ export function App() {
   const canUpload = (access.roles.find((r) => r.id === identity)?.canUpload ?? false) && views(canReview).includes("upload");
   // 首頁與圖譜上切到問答、待審、上傳的入口：目標頁籤看不到時不顯示（crew-only，#91）
   const entries = entryPoints(views(canReview), crewOnlyMode);
+  // 首頁的提問與「再問一次」：切到問答頁，以現在的身分與看得到的資料回答；沒有問答頁籤時沒有
+  const homeAsk = entries.ask ? (question: string) => (setView("qa"), void onAsk(question, identity, undefined, undefined, true)) : undefined;
   // crew-only 的上傳示意版（#207）：範例文件與預錄的萃取；其他 build 是 null
   const uploadDemo = crewUploadDemo(language, client.upload.passageMaxChars);
   // knowledge-crew 的今天的工作（#96）：首頁與側欄「AI 員工」的待驗收件數共用一次讀取；切換頁籤與 crew 寫入後重新讀取
@@ -1073,9 +1075,7 @@ export function App() {
             limit={limit}
             draft={draft}
             onDraft={setDraft}
-            // 提問與「再問一次」都切到問答頁，以現在的身分與看得到的資料回答
-            onAsk={entries.ask ? (question) => (setView("qa"), void onAsk(question, identity, undefined, undefined, true)) : undefined}
-            askNote={crewOnlyMode ? crewRecordedNotes(language).presetsOnly : undefined}
+            onAsk={homeAsk}
             onStartReview={() => setView("review")}
             viewed={viewed[identity] ?? NONE}
             onOpenDocument={(id) => (setFocusDocument(id), setView("timeline"))}
@@ -1083,6 +1083,12 @@ export function App() {
             todaySummary={<HomeTodaySummary state={crewToday} identity={identity} language={language} />}
             headerActions={<CrewTourButton enabled={views(canReview).includes("crew")} seen={crewTour.seen} language={language} onStart={crewTour.start} />}
             todayCard={<HomeCrewGrid db={db} state={crewToday} identity={identity} language={language} onOpen={openCrew} />}
+            // 有 AI 員工的客戶（#217）：兩欄下方的「問知識庫」；knowledge-kit 的區塊沒有內容時不顯示
+            askSection={
+              hasCrewDemo && homeAsk ? (
+                <CrewHomeAsk language={language} identity={identity} disabled={retriever === null || answering} limit={limit} draft={draft} onDraft={setDraft} onAsk={homeAsk} presetsOnly={crewOnlyMode} />
+              ) : undefined
+            }
           />
         </main>
       ) : (

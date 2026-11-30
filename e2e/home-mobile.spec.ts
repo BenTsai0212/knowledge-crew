@@ -1,9 +1,11 @@
 // 手機的首頁（#356，畫板 docs/design/v1/boards/K-Mobile.dc.html 的首頁 · 一般員工、首頁 · 主管）：390×844 時提問框是單行輸入列、
 // 常見問題在下方一行；主管的數字卡與「開始審核」在最上；不顯示「看得到的範圍」（在身分與語言面板，#255）；
 // 觸控目標至少 44px、沒有橫向捲動，英文介面不破版。截圖附在測試報告（CI 的 E2E artifact）。/api/ask 一律是假的回應。
+// 有 AI 員工的客戶（knowledge-crew #217）：提問框是兩欄下方的「問知識庫」，knowledge-kit 的區塊沒有內容時不顯示、沒有最近新增的文件。
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { gotoView, openApp, s, switchIdentity, switchLanguage, tab } from "./support/app";
 import { client, NO_NON_REVIEWER, NO_REVIEWER, nonReviewer, reviewer } from "./support/client";
+import { hasCrewDemo } from "./support/crew";
 import { routeFakeAsk } from "./support/fake-ask";
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -52,14 +54,20 @@ for (const who of ["一般員工", "主管"] as const) {
       expect(presetsBox.y).toBeGreaterThan(formBox.y);
       expect(presetsBox.x).toBeCloseTo(formBox.x, 0);
     }
-    // 提問框和其他區塊同寬：左緣和「最近新增的文件」的標題相同（左右留白 16px），不貼齊畫面
-    const documentsTitle = page.locator("#home-documents");
+    // 提問框和其他區塊同寬：左緣和「最近新增的文件」（有 AI 員工時是「問知識庫」）的標題相同（左右留白 16px），不貼齊畫面
+    const documentsTitle = page.locator(hasCrewDemo ? "#crew-home-ask" : "#home-documents");
     await expect(documentsTitle).toBeVisible();
     expect(formBox.x).toBeCloseTo((await documentsTitle.boundingBox())!.x, 0);
     expect(formBox.x).toBeGreaterThanOrEqual(16);
     expect(formBox.x + formBox.width).toBeLessThanOrEqual(390 - 16);
 
-    if (who === "主管") {
+    if (hasCrewDemo) {
+      // 主管的待辦數字卡不在最上；沒有內容的「等你處理」「有更新」不顯示
+      await expect(page.locator("#home-documents")).toHaveCount(0);
+      for (const region of [page.locator(".home__waiting"), page.locator(".home__updates")]) {
+        if ((await region.count()) > 0) await expect(region.locator(".home__row, .home__stat").first()).toBeVisible();
+      }
+    } else if (who === "主管") {
       const waiting = page.getByRole("region", { name: s.home.waitingTitle });
       const start = waiting.getByRole("button", { name: s.home.startReview });
       // 有待審時是兩張數字卡與「開始審核」，在提問框上方；沒有時是空狀態

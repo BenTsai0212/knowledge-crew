@@ -257,6 +257,35 @@ export const homeToday = (page: Page) => page.getByRole("region", { name: ct.hom
 export const homeReviewRow = (page: Page) => homeToday(page).getByRole("button", { name: new RegExp(`${ct.home.actionReview}$`) });
 export const homeDecide = (page: Page) => page.getByRole("region", { name: ct.home.decideTitle, exact: true });
 export const homeChanges = (page: Page) => page.getByRole("region", { name: ct.changes.title, exact: true });
+// 首頁（#217 PR 2）：兩欄下方的「問知識庫」
+export const homeAsk = (page: Page) => page.getByRole("region", { name: ct.home.askTitle, exact: true });
+
+// ---- 第一個畫面的字數（#195 驗收面板、#217 首頁）：以可見文字計算，只算在視窗內、顯示中的文字；不含 exclude 選到的區塊與 hidden 選到的文字。
+// hidden 預設是只給輔助技術的文字（.visually-hidden）與 aria-hidden（#195 的算法）；首頁照 #217 停止回報的算法只排除 .visually-hidden（畫面上的「AI」標記是 aria-hidden，仍算）。
+// 中文以不含空白的字元數計，英文以字數計 ----
+export function firstScreenText(root: Locator, { exclude, hidden = ".visually-hidden, [aria-hidden='true']" }: { exclude?: string; hidden?: string } = {}): Promise<string> {
+  return root.evaluate(
+    (el, { excludeSelector, hiddenSelector }) => {
+      window.scrollTo(0, 0);
+      const excluded = excludeSelector ? [...el.querySelectorAll(excludeSelector)] : [];
+      const parts: string[] = [];
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        const parent = node.parentElement;
+        if (!parent || excluded.some((x) => x.contains(parent)) || !parent.checkVisibility({ visibilityProperty: true })) continue;
+        if (parent.closest(hiddenSelector)) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        const box = range.getBoundingClientRect();
+        if (box.width === 0 || box.height === 0 || box.top >= window.innerHeight || box.bottom <= 0) continue;
+        parts.push(node.textContent ?? "");
+      }
+      return parts.join(" ");
+    },
+    { excludeSelector: exclude, hiddenSelector: hidden },
+  );
+}
+export const wordCount = (text: string) => (language === "en" ? text.split(/\s+/).filter(Boolean).length : text.replace(/\s/g, "").length);
 
 // ---- 第一次來的導覽（#122）：首頁頁首的入口按鈕（#217）與導覽對話框；walkTour() 走完 8 步，每一步確認切到的畫面與標出的區塊 ----
 export const tourButton = (page: Page) => page.getByRole("button", { name: ct.tour.homeButton, exact: true });
