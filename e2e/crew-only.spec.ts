@@ -7,7 +7,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { blockModelDownload, chooseAccount, EVALS_PATH, field, gotoView, passSameName, presetQuestions, s, signInPanel, sourcePanel, switchIdentity, userCard, waitForReview } from "./support/app";
 import { access, language, readClientJson } from "./support/client";
-import { ct, crewContent, crewSections, gotoCrewSection, gotoWorksBoard, hasCrewDemo, homeReviewRow, homeToday, openCrew, reviewPanel, tourButton, tourDialog, walkTour } from "./support/crew";
+import { ct, crewContent, crewSections, gotoCrewSection, gotoWorksBoard, hasCrewDemo, homeAsk, homeReviewRow, homeToday, openCrew, reviewPanel, tourButton, tourDialog, walkTour } from "./support/crew";
 import { toFlowbackDocument } from "../app/src/crew/knowledge/flowback";
 import type { Cy } from "./support/graph";
 
@@ -48,15 +48,27 @@ async function expectNoOverflow(page: Page): Promise<void> {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 }
 
-// 首頁（#207）：提問框與常見問題回來了，上方是「只回答預設問題」的一行；能驗收的身分有「等你處理」，其他身分有「有更新」（上傳，PR 2）
+// 首頁（#207、#217）：問知識庫的輸入框下方是常見問題與「示意版只回答預設問題。」；「等你處理」只給能驗收的身分、「有更新」只給其他身分，
+// 都是有內容時才顯示；沒有最近新增的文件
 async function expectHome(page: Page, canReview = true): Promise<void> {
   await expect(page.locator(".home")).toBeVisible();
-  await expect(page.getByText(ct.common.qaPresetsOnly, { exact: true })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: s.questionLabel })).toBeVisible();
-  await expect(page.getByRole("group", { name: s.home.commonQuestions })).toBeVisible();
-  await expect(page.locator(".home__waiting")).toHaveCount(canReview ? 1 : 0);
-  await expect(page.locator(".home__updates")).toHaveCount(canReview ? 0 : 1);
-  await expect(page.locator(".home__documents")).toBeVisible();
+  const ask = homeAsk(page);
+  const input = ask.getByRole("textbox", { name: s.questionLabel });
+  await expect(input).toBeVisible();
+  const presets = ask.getByRole("group", { name: s.home.commonQuestions });
+  await expect(presets).toBeVisible();
+  const note = ask.getByText(ct.home.askPresetsOnly, { exact: true });
+  await expect(note).toBeVisible();
+  const inputY = (await input.boundingBox())!.y;
+  expect((await presets.boundingBox())!.y).toBeGreaterThan(inputY);
+  expect((await note.boundingBox())!.y).toBeGreaterThan((await presets.boundingBox())!.y);
+  await expect(page.getByText(ct.common.qaPresetsOnly, { exact: true })).toHaveCount(0);
+  for (const [selector, shown] of [[".home__waiting", canReview], [".home__updates", !canReview]] as const) {
+    const region = page.locator(selector);
+    if (!shown) await expect(region).toHaveCount(0);
+    else if ((await region.count()) > 0) await expect(region.locator(".home__row, .home__stat").first()).toBeVisible();
+  }
+  await expect(page.locator(".home__documents")).toHaveCount(0);
 }
 
 // 問答頁的預設問題：點了之後等回答（同名的反問選「都想知道」），回傳這一題的回答區塊
@@ -251,8 +263,15 @@ test.describe("問答示意（#207）", () => {
     await expect(input).toHaveValue("E2E 示意版的自由輸入");
   });
 
-  test("首頁的常見問題切到問答並回答；待審頁能開", async ({ page }) => {
+  test("首頁的常見問題切到問答並回答；首頁的自由輸入不送出；待審頁能開", async ({ page }) => {
     await enter(page);
+    // 首頁的問知識庫：自由輸入不送出（只回答預設問題）
+    const input = homeAsk(page).getByPlaceholder(ct.home.askPlaceholder);
+    await input.fill("E2E 首頁的自由輸入");
+    await expect(homeAsk(page).getByRole("button", { name: s.askButton, exact: true })).toBeDisabled();
+    await input.press("Enter");
+    await expect(page.locator('[data-view="home"][aria-current="page"]')).toHaveCount(1);
+    await input.fill("");
     const home = page.getByRole("group", { name: s.home.commonQuestions });
     const first = home.getByRole("button").first();
     const question = (await first.innerText()).trim();

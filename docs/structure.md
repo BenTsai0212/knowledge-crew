@@ -281,7 +281,7 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/guidelines.test.ts`：守則的寫入（#145）：退回時記成守則、確認、修改後確認、不採用、收回、狀態已改變，寫入後以員工卡、首頁與工作帳本的資料整理讀回
 - `ui/home-today.ts`：首頁的 crew 區塊的資料整理（#96、#217，設計規格 v5 第 3 節）：`readHomeToday()`（待驗收沿用 `readWorkList()`，等你決定是 `readDecisions()`）、`homeSummary()`（頁首的一行）、`homeRowStatus()`、`guidelineNote()`、`workTarget()`／`decideTarget()`、`awaitingCount()`；測試在 `home-today.test.ts`
 - `ui/HomeToday.css`：首頁的「今天的工作」：分組、總結與主要按鈕（列與卡片沿用首頁的 `home__*`）
-- `ui/HomeToday.tsx`：首頁的接入點（#96、#217）：`useCrewToday()`（App 讀一次，首頁、側欄與子導覽共用）、`HomeTodaySummary`（頁首的一行）、`HomeCrewGrid`（兩欄：今天的工作前 5 件、等你決定、最近的變化 3 則；空的卡片不顯示）、`CrewTabCount`（側欄與手機導覽「AI 員工」的待驗收件數）
+- `ui/HomeToday.tsx`：首頁的接入點（#96、#217）：`useCrewToday()`（App 讀一次，首頁、側欄與子導覽共用）、`HomeTodaySummary`（頁首的一行）、`HomeCrewGrid`（兩欄：今天的工作前 5 件、等你決定、最近的變化 3 則；空的卡片不顯示）、`CrewHomeAsk`（兩欄下方的問知識庫，`askSection` 插槽：沿用 `QuestionPanel` 的單行提問框，線上展示才有常見問題與「只回答預設問題」的一行；有這個插槽時 knowledge-kit 的區塊沒有內容不顯示、不顯示最近新增的文件）、`CrewTabCount`（側欄與手機導覽「AI 員工」的待驗收件數）
 - `ui/labels.ts`：各畫面共用的名稱（`workTypeLabel()`：工作類型名稱，沒有翻譯時顯示 id）
 - `ui/ledger.ts`：「紀錄」的事件的資料整理（`readLedger()`：交辦、交件、驗收、層級決定與改回逐項看、守則的事件（#145：提出、記成、確認、修改後確認、不採用、收回，由守則與決定推得，每個事件帶當時的文字）、補記錯誤，依時間新到舊；交件與驗收的 `spot`（#210，由 `spotChecks()` 推得）；`filterLedger()`：依員工與事件篩選（審查方式改變、退回、守則、補記錯誤）；`ledgerEmployees()`：員工選單的選項；`ledgerTone()`：層級改變與退回（做錯了）的樣式；測試在 `ledger.test.ts`）
 - `ui/LedgerView.tsx`：「紀錄」的事件表（#210 照 v5 的 15-records.html）：日期、事件、員工、工作四欄（`ui-tbl`，手機每列一張），審查方式改變與補記錯誤是灰底列，抽查的交件與驗收有「抽查」徽章，人做的審查方式改變寫「・你」；工作名稱打開那一件（#202）；「更早的紀錄」；只讀

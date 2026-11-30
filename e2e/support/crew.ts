@@ -257,6 +257,8 @@ export const homeToday = (page: Page) => page.getByRole("region", { name: ct.hom
 export const homeReviewRow = (page: Page) => homeToday(page).getByRole("button", { name: new RegExp(`${ct.home.actionReview}$`) });
 export const homeDecide = (page: Page) => page.getByRole("region", { name: ct.home.decideTitle, exact: true });
 export const homeChanges = (page: Page) => page.getByRole("region", { name: ct.changes.title, exact: true });
+// 首頁（#217 PR 2）：兩欄下方的「問知識庫」
+export const homeAsk = (page: Page) => page.getByRole("region", { name: ct.home.askTitle, exact: true });
 
 // ---- 第一次來的導覽（#122）：首頁頁首的入口按鈕（#217）與導覽對話框；walkTour() 走完 8 步，每一步確認切到的畫面與標出的區塊 ----
 export const tourButton = (page: Page) => page.getByRole("button", { name: ct.tour.homeButton, exact: true });

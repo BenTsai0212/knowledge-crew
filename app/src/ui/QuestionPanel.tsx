@@ -25,8 +25,11 @@ interface Props {
   // 桌機（#335，畫板 QA）與手機（#354，畫板 G-Mobile-QA）的問答頁：單行輸入列（輸入框與「提問」在同一個框內，Enter 送出），
   // 「每題獨立回答」的說明在頁首；手機的預設問題只留膠囊（不顯示情境與情境角色，app.css）
   line?: boolean;
-  // knowledge-crew（#207）：只回答預設問題的示意版（crew-only）。有值時在輸入框上方顯示這一行，自由輸入不送出（預設問題照常）
+  // knowledge-crew（#207）：只回答預設問題的示意版（crew-only）。有值時顯示這一行（compact 時在常見問題下方，其他在輸入框上方），
+  // 自由輸入不送出（預設問題照常）
   presetsOnly?: string;
+  // knowledge-crew 的首頁（#217）：輸入框的 placeholder；省略時是 questionPlaceholder
+  placeholder?: string;
 }
 
 // 輸入框的 id：「縮短問題」按下後把焦點移到這裡
@@ -36,7 +39,7 @@ const HINT_ID = "question-hint";
 const roleLabel = (id: string, language: string) => clientConfig.access.roles.find((r) => r.id === id)?.label[language] ?? id;
 
 // 固定在問答頁下方的輸入區（#195）：一行可橫向捲動的預設問題（依情境分組）、自由提問、「每題獨立回答」的說明
-export function QuestionPanel({ language, disabled, text, onText, onAsk, limit, role, presets = true, compact = false, line = false, presetsOnly }: Props) {
+export function QuestionPanel({ language, disabled, text, onText, onAsk, limit, role, presets = true, compact = false, line = false, presetsOnly, placeholder = strings(language).questionPlaceholder }: Props) {
   const s = strings(language);
   const scenarios = role === undefined ? clientConfig.scenarios.scenarios : roleScenarios(clientConfig.scenarios, role);
   const off = disabled || limit !== null;
@@ -76,11 +79,12 @@ export function QuestionPanel({ language, disabled, text, onText, onAsk, limit, 
       ))}
     </div>
   );
+  const presetsOnlyNote = presetsOnly && <p className="muted question-presets-only">{presetsOnly}</p>;
   const field = {
     id: QUESTION_INPUT_ID,
     value: text,
     disabled: limit !== null,
-    placeholder: s.questionPlaceholder,
+    placeholder,
     "aria-invalid": length.over || undefined,
     "aria-describedby": length.show ? HINT_ID : undefined,
   };
@@ -92,7 +96,7 @@ export function QuestionPanel({ language, disabled, text, onText, onAsk, limit, 
         </Notice>
       )}
       {!compact && presetList}
-      {presetsOnly && <p className="muted question-presets-only">{presetsOnly}</p>}
+      {!compact && presetsOnlyNote}
       <form
         className={compact ? "free-question free-question--compact" : "free-question"}
         onSubmit={(e) => {
@@ -109,7 +113,7 @@ export function QuestionPanel({ language, disabled, text, onText, onAsk, limit, 
             value={text}
             disabled={limit !== null}
             aria-label={s.questionLabel}
-            placeholder={s.questionPlaceholder}
+            placeholder={placeholder}
             aria-invalid={length.over || undefined}
             aria-describedby={length.show ? HINT_ID : undefined}
             onChange={(e) => onText(e.target.value)}
@@ -137,6 +141,7 @@ export function QuestionPanel({ language, disabled, text, onText, onAsk, limit, 
         </p>
       )}
       {compact && presetList}
+      {compact && presetsOnlyNote}
       {!compact && !line && <p className="muted qa-independent">{s.qaIndependent}</p>}
     </section>
   );

@@ -98,3 +98,25 @@
     min-height: 44px;
   }
 }
+
+/* 問知識庫（01-home.html 兩欄下方的 .stack）：標題 18px，提問框不是卡片（沿用 knowledge-kit 的單行提問框） */
+.crew-home-ask {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.crew-home-ask__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.crew-home-ask .composer {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}

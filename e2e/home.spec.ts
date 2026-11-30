@@ -1,11 +1,15 @@
 // 首頁（#283，docs/design.md「日常工具」的「首頁」）：登入後的預設頁；常見問題依身分；問過的問題只存文字，「再問一次」重新回答；
 // 主管有「等你處理」，能上傳、不能審核的身分有「有更新」（#284）。展示模式不顯示首頁（presentation.spec.ts、sign-in.spec.ts）。/api/ask 一律是假的回應。
+// 有 AI 員工的客戶（knowledge-crew #217）：提問框是「問知識庫」（沒有常見問題），這些區塊沒有內容時不顯示（crew-home.spec.ts）。
 import { expect, test, type Page } from "@playwright/test";
 import { acceptButton, ACCESS_CODE, blockModelDownload, language, openTab, presetQuestions, s, switchIdentity, tab, upload, waitForReview } from "./support/app";
 import { access, NO_NON_REVIEWER, NO_NON_REVIEWING_UPLOADER, NO_REVIEWER, nonReviewer, nonReviewingUploader, reviewer } from "./support/client";
+import { hasCrewDemo } from "./support/crew";
 import { FAKE_ANSWER_LEAD, FAKE_ENTITY_NAME, routeFakeAsk } from "./support/fake-ask";
 
 const greetings = [s.home.morning, s.home.afternoon, s.home.evening];
+// 待審頁籤的數字（等你處理的合計）：有 AI 員工的客戶沒有待處理的事時，「等你處理」整張卡不顯示
+const pendingTotal = async (page: Page) => Number(await page.locator('.nav-rail [data-view="review"] .tab-count').textContent());
 
 test.beforeEach(async ({ page }) => {
   await blockModelDownload(page);
@@ -24,9 +28,15 @@ test("登入後先到首頁：問候是三種之一、不含身分名稱；常�
   const question = presetQuestions[0];
   await switchIdentity(page, question.role);
   const presets = page.getByRole("group", { name: s.home.commonQuestions });
-  await expect(presets.getByRole("button", { name: question.text, exact: true })).toBeEnabled();
-  for (const other of presetQuestions.filter((q) => q.role !== question.role)) {
-    await expect(presets.getByRole("button", { name: other.text, exact: true })).toHaveCount(0);
+  if (hasCrewDemo) {
+    // 首頁的「問知識庫」沒有常見問題（線上展示除外，crew-only.spec.ts）；問答頁照舊有預設問題
+    await expect(page.locator(".crew-home-ask")).toBeVisible();
+    await expect(presets).toHaveCount(0);
+  } else {
+    await expect(presets.getByRole("button", { name: question.text, exact: true })).toBeEnabled();
+    for (const other of presetQuestions.filter((q) => q.role !== question.role)) {
+      await expect(presets.getByRole("button", { name: other.text, exact: true })).toHaveCount(0);
+    }
   }
   const role = access.roles.find((r) => r.id === question.role)!;
   await expect(page.locator(".home__top")).not.toContainText(role.label[language]);
@@ -35,8 +45,17 @@ test("登入後先到首頁：問候是三種之一、不含身分名稱；常�
 test("從首頁提問會到問答頁；問過的問題列在首頁，「再問一次」重新回答", async ({ page }) => {
   const question = presetQuestions[0];
   await switchIdentity(page, question.role);
-  await expect(page.getByText(s.home.askedEmpty)).toBeVisible();
-  await page.getByRole("button", { name: question.text, exact: true }).click();
+  if (hasCrewDemo) {
+    // 沒有問過的問題時整張卡不顯示；從「問知識庫」的輸入框提問
+    await expect(page.getByRole("region", { name: s.home.askedTitle })).toHaveCount(0);
+    const input = page.getByRole("textbox", { name: s.questionLabel });
+    await input.fill(question.text);
+    await expect(page.getByRole("button", { name: s.askButton, exact: true })).toBeEnabled();
+    await input.press("Enter");
+  } else {
+    await expect(page.getByText(s.home.askedEmpty)).toBeVisible();
+    await page.getByRole("button", { name: question.text, exact: true }).click();
+  }
   await expect(tab(page, s.tabQa)).toHaveAttribute("aria-current", "page");
   await expect(page.locator("section.answer").first()).toContainText(FAKE_ANSWER_LEAD);
 
@@ -53,10 +72,17 @@ test("「等你處理」只給能審核的身分；「開始審核」到待審�
   test.skip(reviewer === undefined || nonReviewer === undefined, reviewer === undefined ? NO_REVIEWER : NO_NON_REVIEWER);
   const waiting = page.getByRole("region", { name: s.home.waitingTitle });
   await switchIdentity(page, nonReviewer!.id);
-  await expect(page.getByRole("region", { name: s.home.askedTitle })).toBeVisible();
+  await expect(page.locator(hasCrewDemo ? ".crew-home-ask" : ".home__asked")).toBeVisible();
   await expect(waiting).toHaveCount(0);
 
   await switchIdentity(page, reviewer!.id);
+  if (hasCrewDemo) {
+    await expect(page.locator('.nav-rail [data-view="review"] .tab-count')).toHaveText(/^\d+$/);
+    if ((await pendingTotal(page)) === 0) {
+      await expect(waiting).toHaveCount(0);
+      return;
+    }
+  }
   await expect(waiting).toBeVisible();
   // 待審文件與說法不同各有一個「開始審核」（#331）
   const start = waiting.getByRole("button", { name: s.home.startReview }).first();
@@ -73,11 +99,17 @@ test("有更新：一般員工上傳後是審核中，「查看進度」到我�
   const title = "E2E updates note";
   const updates = page.getByRole("region", { name: s.home.updatesTitle });
   await switchIdentity(page, nonReviewingUploader!.id);
-  await expect(updates).toBeVisible();
-  await expect(updates.getByText(s.home.updatesEmpty)).toBeVisible();
+  if (hasCrewDemo) {
+    // 沒有更新時整張卡不顯示
+    await expect(page.locator(".crew-home-ask")).toBeVisible();
+    await expect(updates).toHaveCount(0);
+  } else {
+    await expect(updates).toBeVisible();
+    await expect(updates.getByText(s.home.updatesEmpty)).toBeVisible();
+  }
   // 主管沒有「有更新」
   await switchIdentity(page, reviewer!.id);
-  await expect(page.getByRole("region", { name: s.home.askedTitle })).toBeVisible();
+  await expect(page.locator(hasCrewDemo ? ".crew-home-ask" : ".home__asked")).toBeVisible();
   await expect(updates).toHaveCount(0);
 
   await switchIdentity(page, nonReviewingUploader!.id);
@@ -127,13 +159,16 @@ test.describe("桌機 1440×900", () => {
       // 可見範圍在左側欄的使用者卡，首頁不重複
       await expect(page.locator(".home__scope")).toHaveCount(0);
 
-      expect(await columns(page)).toBe(2);
+      // 有 AI 員工的客戶：兩欄是 crew 的「今天的工作」等（crew-home.spec.ts），knowledge-kit 的區塊只在有內容時出現
+      if (hasCrewDemo) await expect(page.locator(".crew-home-ask")).toBeVisible();
+      else expect(await columns(page)).toBe(2);
       const input = page.getByRole("textbox", { name: s.questionLabel });
       expect((await input.boundingBox())!.height).toBe(52);
       expect((await page.getByRole("button", { name: s.askButton, exact: true }).boundingBox())!.height).toBe(52);
       // 常見問題在輸入框下方
       const presets = page.getByRole("group", { name: s.home.commonQuestions });
-      expect((await presets.boundingBox())!.y).toBeGreaterThan((await input.boundingBox())!.y);
+      if (hasCrewDemo) await expect(presets).toHaveCount(0);
+      else expect((await presets.boundingBox())!.y).toBeGreaterThan((await input.boundingBox())!.y);
 
       // 卡片的列：主管的「等你處理」、一般員工的「有更新」，沒有時看最近新增的文件
       const rows = page.locator(".home__row");

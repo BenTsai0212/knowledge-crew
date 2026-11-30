@@ -6,6 +6,7 @@
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
 import { field, gotoView, openApp, s, switchIdentity } from "./support/app";
 import { NO_REVIEWER, NO_UPLOADER, nonReviewer, reviewer, uploader } from "./support/client";
+import { hasCrewDemo } from "./support/crew";
 import { FAKE_ENTITY_NAME } from "./support/fake-ask";
 
 test.use({ viewport: { width: 390, height: 844 } });
@@ -142,9 +143,17 @@ test("「更多」：待審與回報都沒有時沒有徽章，有時是正整�
   expect(await gotoView(page, "home")).toBe(true);
   // 首頁的「等你處理」與徽章用同一次讀取的結果：讀完後才判斷
   const waiting = page.locator(".home__waiting");
-  await expect(waiting).toBeVisible();
-  await expect(waiting.getByText(s.loading)).toHaveCount(0);
-  const none = (await waiting.getByText(s.home.waitingNone).count()) > 0;
+  let none: boolean;
+  if (hasCrewDemo) {
+    // 有 AI 員工的客戶（knowledge-crew #217）：沒有內容的「等你處理」不顯示；參考情境一開始沒有待審與回報
+    await expect(page.locator(".crew-home-ask")).toBeVisible();
+    await expect(waiting).toHaveCount(0);
+    none = true;
+  } else {
+    await expect(waiting).toBeVisible();
+    await expect(waiting.getByText(s.loading)).toHaveCount(0);
+    none = (await waiting.getByText(s.home.waitingNone).count()) > 0;
+  }
   const badge = page.locator('.mobile-tabbar [data-view="more"] .tab-count');
   if (none) await expect(badge).toHaveCount(0);
   else await expect(badge).toHaveText(/^[1-9]\d*$/);

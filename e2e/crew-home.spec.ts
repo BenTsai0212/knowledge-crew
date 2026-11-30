@@ -1,8 +1,9 @@
 // 首頁的 crew 區塊（#217，設計規格 v5 第 3 節，畫面以 docs/crew/design/v5/screens/01-home.html 為準）：一般 build（含問答）。
 // 頁首的一行與導覽按鈕、今天的工作（前 5 件，順序與工作清單相同）、等你決定、最近的變化；「AI 員工」的待驗收件數。
+// 兩欄下方的問知識庫（沒有常見問題）與 knowledge-kit 的區塊（沒有內容時不顯示、拿掉最近新增的文件）。
 // crew-only 的 build 在 crew-only.spec.ts。只在有 crew/demo.json 的客戶執行；/api/ask 是假的回應（openApp）。
 import { expect, test, type Page } from "@playwright/test";
-import { gotoView, openApp, switchIdentity } from "./support/app";
+import { gotoView, openApp, s, switchIdentity, tab } from "./support/app";
 import { access } from "./support/client";
 import {
   assignmentTitle,
@@ -13,6 +14,7 @@ import {
   employeeName,
   hasCrewDemo,
   homeChanges,
+  homeAsk,
   homeDecide,
   homeReviewRow,
   homeToday,
@@ -145,12 +147,66 @@ test.describe("桌機 1280", () => {
   test("訪客：沒有可做的事，crew 的區塊與頁首的一行都不顯示", async ({ page }) => {
     test.skip(guest === undefined, "沒有不能審查也不能上傳的身分");
     await openHomeAs(page, guest!.id);
-    await expect(page.locator(".home__documents")).toBeVisible();
+    await expect(homeAsk(page)).toBeVisible();
     await expect(homeToday(page)).toHaveCount(0);
     await expect(homeDecide(page)).toHaveCount(0);
     await expect(homeChanges(page)).toHaveCount(0);
     await expect(page.locator(".crew-home__summary")).toHaveCount(0);
     await expect(crewBadge(page)).toHaveCount(0);
+  });
+
+  test("問知識庫：兩欄下方的標題、一行輸入框與「提問」，沒有常見問題；提問到問答頁", async ({ page }) => {
+    await openHomeAs(page, manager.id);
+    const ask = homeAsk(page);
+    await expect(ask.getByRole("heading", { level: 2 })).toHaveText(ct.home.askTitle);
+    const input = ask.getByRole("textbox", { name: s.questionLabel });
+    await expect(input).toHaveAttribute("placeholder", ct.home.askPlaceholder);
+    expect(await input.evaluate((el) => el.tagName)).toBe("INPUT");
+    const submit = ask.getByRole("button", { name: s.askButton, exact: true });
+    // 輸入框與「提問」在同一行，「提問」在右側
+    const [inputBox, submitBox] = [(await input.boundingBox())!, (await submit.boundingBox())!];
+    expect(submitBox.x).toBeGreaterThan(inputBox.x + inputBox.width - 1);
+    expect(Math.abs(submitBox.y + submitBox.height / 2 - (inputBox.y + inputBox.height / 2))).toBeLessThan(2);
+    await expect(ask.getByRole("group", { name: s.home.commonQuestions })).toHaveCount(0);
+    await expect(ask.locator(".question-presets-only")).toHaveCount(0);
+    // 在兩欄下方
+    const askBox = (await ask.boundingBox())!;
+    for (const card of [homeToday(page), homeChanges(page)]) {
+      const box = (await card.boundingBox())!;
+      expect(askBox.y).toBeGreaterThan(box.y + box.height - 1);
+    }
+
+    await input.fill("E2E home ask question");
+    await expect(submit).toBeEnabled();
+    await submit.click();
+    await expect(tab(page, s.tabQa)).toHaveAttribute("aria-current", "page");
+    await expect(page.locator("section.answer").first()).toBeVisible();
+  });
+
+  test("knowledge-kit 的區塊：沒有內容時不顯示、沒有最近新增的文件；問過問題後「問過的問題」在問知識庫下方", async ({ page }) => {
+    await openHomeAs(page, manager.id);
+    await expect(homeAsk(page)).toBeVisible();
+    const asked = page.getByRole("region", { name: s.home.askedTitle, exact: true });
+    const viewed = page.getByRole("region", { name: s.home.viewedTitle, exact: true });
+    // 參考情境的主管一開始沒有待審（待審頁籤是 0）、沒有問過與看過
+    await expect(page.locator('.nav-rail [data-view="review"] .tab-count')).toHaveText("0");
+    for (const empty of [page.getByRole("region", { name: s.home.waitingTitle, exact: true }), asked, viewed]) await expect(empty).toHaveCount(0);
+    await expect(page.getByRole("region", { name: s.home.recentDocumentsTitle, exact: true })).toHaveCount(0);
+    await expect(page.locator(".home__documents, .home__cards")).toHaveCount(0);
+    await expect(page.getByText(s.home.askedEmpty)).toHaveCount(0);
+
+    const question = "E2E asked on home";
+    const input = homeAsk(page).getByRole("textbox", { name: s.questionLabel });
+    await input.fill(question);
+    await expect(homeAsk(page).getByRole("button", { name: s.askButton, exact: true })).toBeEnabled();
+    await input.press("Enter");
+    await expect(tab(page, s.tabQa)).toHaveAttribute("aria-current", "page");
+    expect(await gotoView(page, "home")).toBe(true);
+    await expect(asked).toBeVisible();
+    await expect(asked.getByRole("button", { name: `${s.home.askAgain}${s.colon}${question}` })).toBeVisible();
+    const askBox = (await homeAsk(page).boundingBox())!;
+    expect((await asked.boundingBox())!.y).toBeGreaterThan(askBox.y + askBox.height - 1);
+    await expect(viewed).toHaveCount(0);
   });
 });
 
