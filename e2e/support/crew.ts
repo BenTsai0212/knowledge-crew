@@ -253,11 +253,14 @@ export async function assignSimulateReturn(
 
 // 首頁的「今天的工作」（#96）
 export const homeToday = (page: Page) => page.getByRole("region", { name: ct.home.title, exact: true });
+// 首頁（#217）：「今天的工作」第一列的「驗收」（整列是按鈕，名稱以「驗收」結尾）、「等你決定」、「最近的變化」
+export const homeReviewRow = (page: Page) => homeToday(page).getByRole("button", { name: new RegExp(`${ct.home.actionReview}$`) });
+export const homeDecide = (page: Page) => page.getByRole("region", { name: ct.home.decideTitle, exact: true });
+export const homeChanges = (page: Page) => page.getByRole("region", { name: ct.changes.title, exact: true });
 
-// ---- 第一次來的導覽（#122）：首頁的入口小卡與導覽對話框；walkTour() 走完 8 步，每一步確認切到的畫面與標出的區塊 ----
-export const tourCard = (page: Page) => page.getByRole("region", { name: ct.tour.cardTitle, exact: true });
+// ---- 第一次來的導覽（#122）：首頁頁首的入口按鈕（#217）與導覽對話框；walkTour() 走完 8 步，每一步確認切到的畫面與標出的區塊 ----
+export const tourButton = (page: Page) => page.getByRole("button", { name: ct.tour.homeButton, exact: true });
 export const tourDialog = (page: Page) => page.getByRole("dialog").filter({ has: page.locator(".crew-tour__title") });
-export const tourReplay = (page: Page) => page.getByRole("button", { name: ct.tour.replay, exact: true });
 
 // 每一步：標題、應在的畫面（首頁或 crew 的子頁）、標出的區塊（owner：區塊所在的員工卡）
 const TOUR = [
@@ -315,7 +318,7 @@ async function expectTargetMostlyVisible(page: Page, target: string): Promise<vo
 
 // 從首頁的入口開始走完 8 步；keyboard 時以 Enter 按「下一步」（開始時焦點在「下一步」）。結束後回到首頁不必要：停在最後一步的畫面
 export async function walkTour(page: Page, opts: { keyboard?: boolean } = {}): Promise<void> {
-  await (await tourStart(page)).click();
+  await tourButton(page).click();
   for (const [i, step] of TOUR.entries()) {
     const dialog = tourDialog(page);
     await expect(dialog.getByRole("heading", { level: 2 })).toHaveText(step.title());
@@ -336,11 +339,6 @@ export async function walkTour(page: Page, opts: { keyboard?: boolean } = {}): P
   await expect(page.locator(".crew-tour__spot")).toHaveCount(0);
 }
 
-// 首頁的「開始導覽」（沒看過）或「重新看導覽」（看過）
-async function tourStart(page: Page): Promise<Locator> {
-  const start = tourCard(page).getByRole("button", { name: ct.tour.start, exact: true });
-  return (await start.count()) > 0 ? start : tourReplay(page);
-}
 
 // 「工作與驗收」的驗收面板（名稱是工作的標題）
 export const reviewPanel = (page: Page, title: string) => page.getByRole("article", { name: title });

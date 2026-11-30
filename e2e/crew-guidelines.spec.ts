@@ -4,7 +4,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 import type { DemoFile } from "../app/src/crew/demo/types";
 import { gotoView, openApp, switchIdentity } from "./support/app";
 import { language, readClientJson } from "./support/client";
-import { assignmentTitle, crewContent, crewFill, crewSections, ct, employeeName, gotoCrewSection, hasCrewDemo, homeToday, openCrew, returnDialog, reviewPanel, workTypeName } from "./support/crew";
+import { assignmentTitle, crewContent, crewFill, crewSections, ct, employeeName, gotoCrewSection, hasCrewDemo, homeDecide, openCrew, returnDialog, reviewPanel, workTypeName } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 
@@ -45,10 +45,10 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await openAs(page, "manager");
     expect(await gotoView(page, "home")).toBe(true);
-    const decide = homeToday(page).getByRole("region", { name: ct.home.groupDecide, exact: true });
-    const row = decide.getByRole("listitem").filter({ hasText: crewFill(ct.home.guidelineItem, { employee: "", workType: workTypeName("support") }).trim() });
+    // #217：「{AI} Rowan 提了一條守則」，小字是守則開頭（超過時加省略號）
+    const row = homeDecide(page).getByRole("listitem").filter({ hasText: crewFill(ct.home.guidelineItem, { employee: "" }).trim() });
     await expect(row).toContainText(employeeName("rowan"));
-    await expect(row.getByText(ct.home.guidelineNote, { exact: true })).toBeVisible();
+    await expect(row.locator(".ui-row__meta")).toHaveText(new RegExp(`${ct.home.ellipsis}$`));
     await row.getByRole("button").click();
 
     await expect(employeesButton(page)).toHaveAttribute("aria-current", "page");

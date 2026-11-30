@@ -1,9 +1,5 @@
 {
-  "cardTitle": "First time here? A 90-second tour",
-  "cardBody": "Eight steps through assigning, reviewing, returning, guidelines, review modes, spot checks, recording missed errors, and adding to the knowledge base.",
-  "start": "Start the tour",
-  "dismiss": "Close the tour card",
-  "replay": "Watch the tour again",
+  "homeButton": "First time here? Take the tour",
   "dialogLabel": "Tour",
   "progress": "Step {current} of {total}",
   "next": "Next",

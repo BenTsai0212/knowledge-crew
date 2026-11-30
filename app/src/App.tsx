@@ -81,11 +81,11 @@ import { useLayout } from "./ui/layout";
 import { crewMigrations } from "./crew/db/migrate";
 import { findRecorded, RECORDED_ANSWERS, recordedAnswer } from "./crew/qa/recorded";
 import { CrewPage } from "./crew/ui/CrewPage";
-import { CrewTabCount, HomeTodayCard, HomeTodaySummary, useCrewToday } from "./crew/ui/HomeToday";
+import { CrewTabCount, HomeCrewGrid, HomeTodaySummary, useCrewToday } from "./crew/ui/HomeToday";
 import { RecentChangesBell } from "./crew/ui/RecentChanges";
 import type { CrewTarget } from "./crew/ui/sections";
 import { SourceOrigin } from "./crew/ui/SourceOrigin";
-import { CrewTour, CrewTourCard, useCrewTour } from "./crew/ui/Tour";
+import { CrewTour, CrewTourButton, useCrewTour } from "./crew/ui/Tour";
 import { CREW_ONLY_ACCESS_CODE, crewDefaultView, crewDirectEntryLabel, crewOnlyMode, crewRecordedNotes, crewSeed, crewStartIdentity, crewUploadDemo, entryPoints, focusWhenShown, hasCrewDemo, withCrew } from "./crew/ui/entry";
 import { endedExtractions, seenUploads, showsUploadDot } from "./ui/my-uploads";
 import { PresentationBar, type IdentityBump } from "./ui/PresentationBar";
@@ -231,7 +231,7 @@ export function App() {
   const [crewVersion, setCrewVersion] = useState(0);
   const crewToday = useCrewToday(db, identity, language, views(canReview).includes("crew"), `${view}/${crewVersion}`);
   const crewAwaiting = crewToday?.identity === identity ? crewToday.awaiting : null;
-  // knowledge-crew 的第一次來的導覽（#122）：不自動彈出；首頁的入口小卡開始，每一步切到首頁或 crew 頁的某個位置
+  // knowledge-crew 的第一次來的導覽（#122）：不自動彈出；首頁頁首的「第一次來？看導覽」開始（#217），每一步切到首頁或 crew 頁的某個位置
   const crewTour = useCrewTour();
   const [reviewVersion, setReviewVersion] = useState(0);
   // 首頁的「等你處理」用同一次讀取的結果（#283），導覽列的數字是其中的 total（與 pendingCount() 相同）
@@ -1081,12 +1081,8 @@ export function App() {
             onOpenDocument={(id) => (setFocusDocument(id), setView("timeline"))}
             onOpenEntity={(id) => (setGraphFocus(id), setView("graph"))}
             todaySummary={<HomeTodaySummary state={crewToday} identity={identity} language={language} />}
-            todayCard={
-              <>
-                <CrewTourCard enabled={views(canReview).includes("crew")} seen={crewTour.seen} language={language} onStart={crewTour.start} onDismiss={crewTour.dismiss} />
-                <HomeTodayCard state={crewToday} identity={identity} language={language} phone={phone} onOpen={openCrew} />
-              </>
-            }
+            headerActions={<CrewTourButton enabled={views(canReview).includes("crew")} seen={crewTour.seen} language={language} onStart={crewTour.start} />}
+            todayCard={<HomeCrewGrid db={db} state={crewToday} identity={identity} language={language} onOpen={openCrew} />}
           />
         </main>
       ) : (

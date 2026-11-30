@@ -4,7 +4,7 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { gotoView, openApp, switchIdentity } from "./support/app";
 import { language, readClientJson } from "./support/client";
-import { backToList, crewContent, crewSections, ct, gotoCrewSection, hasCrewDemo, homeToday, openCrew, returnDialog, reviewPanel } from "./support/crew";
+import { backToList, crewContent, crewSections, ct, gotoCrewSection, hasCrewDemo, homeReviewRow, openCrew, returnDialog, reviewPanel } from "./support/crew";
 
 test.skip(!hasCrewDemo, "這個客戶沒有 crew/demo.json（沒有 crew 頁）");
 
@@ -183,7 +183,7 @@ test.describe("手機 390", () => {
 
     // 首頁的「開始驗收」帶著工作進來：直接顯示面板
     expect(await gotoView(page, "home")).toBe(true);
-    await homeToday(page).getByRole("button", { name: new RegExp(`^${ct.home.actionReview}`) }).first().click();
+    await homeReviewRow(page).click();
     await expect(page.locator(".crew-review__panel")).toBeVisible();
     await expect(reviewList(page)).toBeHidden();
     await expect(backToList(page)).toBeVisible();
