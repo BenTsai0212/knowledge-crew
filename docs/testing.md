@@ -233,7 +233,10 @@ VITE_CREW_ONLY=1 npm run test:e2e
 - `concurrency`：同一個 PR 推新的 commit 時取消舊的執行；push 到 `main` 與手動執行每次各自一個群組（`run_id`），不會被取消。
 - 觸發是 `pull_request`（不是 `pull_request_target`），fork 來的 PR 也只以唯讀的 token 執行，拿不到 secret；workflow 本來就不用 secret，所以 fork 的 PR 也能照常執行。
 
-- `list` job 列出參考情境（`""`）與 `clients/` 底下的客戶（`scripts/check-clients.mjs` 的 `listClients()`），`playwright` job 以 matrix 對每一個各執行一格（`KK_CLIENT` 設為該名稱，build 後執行測試；`fail-fast: false`）。`playwright` 與 `demo` 兩個 job 都設 `VITE_DEMO_COMPARE=1`（#261）：一般 build 執行 `compare.spec.ts`，線上 demo 的 build 確認身分對照仍然關閉。
+- `list` job 列出參考情境（`""`）與 `clients/` 底下的客戶（`scripts/check-clients.mjs` 的 `listClients()`），`playwright` job 以 matrix 對每一個各執行一格（`KK_CLIENT` 設為該名稱，build 後執行測試；`fail-fast: false`）。job 名稱是 `playwright (<客戶>)`，例如 `playwright (kestrova-demo)`。
+- **參考情境分組執行**（#215）：參考情境的測試最多，單一 worker 約 35 分鐘，所以用 Playwright 的 `--shard` 分成 2 組平行執行，job 名稱是 `playwright (client 1/2)`、`playwright (client 2/2)`；每一組各自 build、各自 `timeout-minutes: 45`，`workers: 1` 不變。`skip-reporter` 在每一組照常執行，任一組有略過就失敗。客戶與 `demo`、`crew-only` 不分組。
+  - **調整組數**：改 `e2e.yml` 的 `list` job 的環境變數 `CLIENT_SHARDS`（1 以上的整數；1 表示不分組，job 名稱回到 `playwright (client)`、artifact 回到 `playwright-client` 與 `playwright-report-client`）。`list` job 依它產生 matrix，其他地方不用改。
+  - 本機重現 CI 的某一組：build 後執行 `npx playwright test --shard=1/2`（各組加起來就是完整的參考情境）。`playwright` 與 `demo` 兩個 job 都設 `VITE_DEMO_COMPARE=1`（#261）：一般 build 執行 `compare.spec.ts`，線上 demo 的 build 確認身分對照仍然關閉。
 - `demo` job 以線上 demo 的設定（`VITE_ONLINE_DEMO=1`、虛構的 `VITE_PUBLIC_ACCESS_CODE`）build 參考情境，執行 `demo.spec.ts`；失敗時的 artifact 是 `playwright-online-demo`，成功時是 `playwright-report-online-demo`。
 - `crew-only` job 以 `VITE_CREW_ONLY=1` build 參考情境，以 `npx wrangler deploy -c wrangler.crew-demo.jsonc --dry-run` 確認設定檔有效（不需登入、不上傳），再執行 `crew-only.spec.ts` 與 `crew-a11y.spec.ts`；失敗時的 artifact 是 `playwright-crew-only`，成功時是 `playwright-report-crew-only`。
 - 權限只有 `contents: read`，不使用任何 secret。
@@ -241,9 +244,9 @@ VITE_CREW_ONLY=1 npm run test:e2e
 
 ### 查看 artifact
 
-成功時 workflow 上傳名為 `playwright-report-<客戶>` 的 artifact（參考情境是 `playwright-report-client`；內容是 `playwright-report/`，保留 7 天）。附截圖的測試（例如 `english-layout.spec.ts`）不論成敗都能在 PR 上下載報告，以 `npx playwright show-report playwright-report` 查看截圖。
+成功時 workflow 上傳名為 `playwright-report-<客戶>` 的 artifact（參考情境每一組各一個，例如 `playwright-report-client-1of2`、`playwright-report-client-2of2`；內容是 `playwright-report/`，保留 7 天）。附截圖的測試（例如 `english-layout.spec.ts`）不論成敗都能在 PR 上下載報告，以 `npx playwright show-report playwright-report` 查看截圖。
 
-失敗時 workflow 上傳名為 `playwright-<客戶>` 的 artifact（參考情境是 `playwright-client`；內容是 `test-results/` 與 `playwright-report/`，保留 14 天）：
+失敗時 workflow 上傳名為 `playwright-<客戶>` 的 artifact（參考情境每一組各一個，例如 `playwright-client-1of2`；內容是 `test-results/` 與 `playwright-report/`，保留 14 天）：
 
 1. 在 Actions 的該次執行頁面最下方的 Artifacts 下載 `playwright-<客戶>`，解壓縮。
 2. trace：`npx playwright show-trace test-results/<測試>/trace.zip`（逐步的畫面、網路與主控台紀錄）。
@@ -259,7 +262,7 @@ VITE_CREW_ONLY=1 npm run test:e2e
 
 重新產生：
 
-- **CI**（建議）：手動執行 E2E（`gh workflow run e2e.yml --ref <分支>`，或 Actions → E2E → Run workflow）時，參考情境那一格在一般的測試之後產生截圖，上傳為 `readme-shots` artifact（保留 7 天）。下載後覆蓋 `docs/images/`，確認畫面再 commit：
+- **CI**（建議）：手動執行 E2E（`gh workflow run e2e.yml --ref <分支>`，或 Actions → E2E → Run workflow）時，參考情境的第 1 組（`playwright (client 1/2)`，不分組時是 `playwright (client)`）在一般的測試之後產生截圖，只產生一次，上傳為 `readme-shots` artifact（保留 7 天）。下載後覆蓋 `docs/images/`，確認畫面再 commit：
 
   ```bash
   gh run download <run-id> --name readme-shots --dir docs/images

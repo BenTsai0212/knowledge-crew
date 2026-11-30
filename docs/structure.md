@@ -484,6 +484,6 @@ Claude Project 範本與預設不啟用的模組檔案。
 Issue／PR 範本、標籤定義與 CI；沒有部署 workflow。
 
 - `workflows/ci.yml`：`checks` 與 `clients` job
-- `workflows/e2e.yml`：Playwright，參考情境與每個客戶各一格
+- `workflows/e2e.yml`：Playwright，參考情境分 2 組（`--shard`），每個客戶各一格
 - `workflows/pr-body.yml`：PR 描述檢查
 - `workflows/sensitive.yml`：敏感資料檢查
