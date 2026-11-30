@@ -9,7 +9,7 @@ import { FAKE_ANSWER_LEAD, FAKE_ENTITY_NAME, routeFakeAsk } from "./support/fake
 
 const greetings = [s.home.morning, s.home.afternoon, s.home.evening];
 // 待審頁籤的數字（等你處理的合計）：有 AI 員工的客戶沒有待處理的事時，「等你處理」整張卡不顯示
-const pendingTotal = async (page: Page) => Number(await page.locator('.nav-rail [data-view="review"] .tab-count').textContent());
+const pendingTotal = async (page: Page) => Number(await page.locator(':is(.primary-tabs, .nav-rail) [data-view="review"] .tab-count').textContent());
 
 test.beforeEach(async ({ page }) => {
   await blockModelDownload(page);
@@ -77,7 +77,7 @@ test("「等你處理」只給能審核的身分；「開始審核」到待審�
 
   await switchIdentity(page, reviewer!.id);
   if (hasCrewDemo) {
-    await expect(page.locator('.nav-rail [data-view="review"] .tab-count')).toHaveText(/^\d+$/);
+    await expect(page.locator(':is(.primary-tabs, .nav-rail) [data-view="review"] .tab-count')).toHaveText(/^\d+$/);
     if ((await pendingTotal(page)) === 0) {
       await expect(waiting).toHaveCount(0);
       return;

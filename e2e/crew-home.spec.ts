@@ -189,7 +189,7 @@ test.describe("桌機 1280", () => {
     const asked = page.getByRole("region", { name: s.home.askedTitle, exact: true });
     const viewed = page.getByRole("region", { name: s.home.viewedTitle, exact: true });
     // 參考情境的主管一開始沒有待審（待審頁籤是 0）、沒有問過與看過
-    await expect(page.locator('.nav-rail [data-view="review"] .tab-count')).toHaveText("0");
+    await expect(page.locator(':is(.primary-tabs, .nav-rail) [data-view="review"] .tab-count')).toHaveText("0");
     for (const empty of [page.getByRole("region", { name: s.home.waitingTitle, exact: true }), asked, viewed]) await expect(empty).toHaveCount(0);
     await expect(page.getByRole("region", { name: s.home.recentDocumentsTitle, exact: true })).toHaveCount(0);
     await expect(page.locator(".home__documents, .home__cards")).toHaveCount(0);
