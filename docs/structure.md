@@ -279,7 +279,7 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/entry.ts`：knowledge-kit 畫面的接入點：`withCrew()`（頁籤顯示的條件）、`crewSeed()`、`crewTabLabel()`；只展示 AI 員工的 build（crew ADR 0005）：`crewOnlyMode`、`crewDefaultView()`、`crewStartIdentity()`、`CREW_ONLY_ACCESS_CODE`、`crewDirectEntryLabel()`、問答示意版的 `crewRecordedNotes()`（#207）
 - `ui/guideline-text.ts`：守則的文字換成目前語言（`proposedText()`、`revisionText()`、`guidelineTexts()`：提出的文字與確認時修改的文字；員工卡與工作帳本共用，#145）
 - `ui/guidelines.test.ts`：守則的寫入（#145）：退回時記成守則、確認、修改後確認、不採用、收回、狀態已改變，寫入後以員工卡、首頁與工作帳本的資料整理讀回
-- `ui/home-today.ts`：首頁的 crew 區塊的資料整理（#96、#217，設計規格 v5 第 3 節）：`readHomeToday()`（待驗收沿用工作清單的 `readWorkList()`，順序是 `sortAwaiting()`；等你決定是 `readDecisions()`）、`homeSummary()`（頁首的一行）、`homeRowStatus()`（每列最多兩個狀態）、`guidelineNote()`（守則開頭）、`workTarget()`／`decideTarget()`（點了到哪裡）、`awaitingCount()`（側欄的待驗收件數）；測試在 `home-today.test.ts`
+- `ui/home-today.ts`：首頁的 crew 區塊的資料整理（#96、#217，設計規格 v5 第 3 節）：`readHomeToday()`（待驗收沿用 `readWorkList()`，等你決定是 `readDecisions()`）、`homeSummary()`（頁首的一行）、`homeRowStatus()`、`guidelineNote()`、`workTarget()`／`decideTarget()`、`awaitingCount()`；測試在 `home-today.test.ts`
 - `ui/HomeToday.css`：首頁的「今天的工作」：分組、總結與主要按鈕（列與卡片沿用首頁的 `home__*`）
 - `ui/HomeToday.tsx`：首頁的接入點（#96、#217）：`useCrewToday()`（App 讀一次，首頁、側欄與子導覽共用）、`HomeTodaySummary`（頁首的一行）、`HomeCrewGrid`（兩欄：今天的工作前 5 件、等你決定、最近的變化 3 則；空的卡片不顯示）、`CrewTabCount`（側欄與手機導覽「AI 員工」的待驗收件數）
 - `ui/labels.ts`：各畫面共用的名稱（`workTypeLabel()`：工作類型名稱，沒有翻譯時顯示 id）
