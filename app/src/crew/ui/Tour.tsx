@@ -1,6 +1,6 @@
 // 第一次來的導覽（#122）：首頁頁首右側的入口按鈕（#217，headerActions 插槽），與逐步切換畫面、標出區塊的導覽對話框。
 // 步驟與判斷在 tour-steps.ts；文字在 client/i18n/crew/tour.<語言>.json。不自動彈出：只有按「第一次來？看導覽」才開始（線上 demo 也一樣）。
-// 第三方套件不用；標出區塊是蓋在目標上的外框（不擋點擊），對話框不是 modal，可以隨時以「結束導覽」或 Esc 結束。
+// 第三方套件不用；標出區塊是蓋在目標上的外框（不擋點擊），對話框不是 modal，可以隨時以「結束」或 Esc 結束。
 import { useEffect, useRef, useState } from "react";
 import { fill } from "../../client/i18n";
 import type { LanguageCode } from "../../client/types";
@@ -144,6 +144,7 @@ export function CrewTour({ db, identity, language, step, go, onNext, onEnd }: To
     return () => document.removeEventListener("keydown", onKey);
   }, []);
 
+  const progress = { current: step + 1, total: TOUR_STEPS.length };
   const placed = place ?? dialogPlace(rect, typeof window === "undefined" ? 0 : window.innerHeight);
   const titleId = "crew-tour-title";
   const bodyId = "crew-tour-body";
@@ -158,9 +159,10 @@ export function CrewTour({ db, identity, language, step, go, onNext, onEnd }: To
         />
       )}
       <section ref={dialog} className="crew-tour" role="dialog" aria-modal="false" aria-labelledby={titleId} aria-describedby={bodyId} data-place={placed} data-step={current.id}>
+        {/* 畫面上只寫「2 / 5」；輔助技術讀「導覽，第 2 步，共 5 步」（#220） */}
         <p className="muted crew-tour__progress">
-          <span className="visually-hidden">{t.dialogLabel} </span>
-          {fill(t.progress, { current: step + 1, total: TOUR_STEPS.length }, language)}
+          <span aria-hidden="true">{fill(t.progress, progress, language)}</span>
+          <span className="visually-hidden">{fill(t.progressLabel, progress, language)}</span>
         </p>
         <h2 id={titleId} className="crew-tour__title">
           {t[current.title]}
@@ -168,12 +170,12 @@ export function CrewTour({ db, identity, language, step, go, onNext, onEnd }: To
         <p id={bodyId} className="crew-tour__body">
           {t[current.body]}
         </p>
-        <p className="muted crew-tour__hint">{t.escHint}</p>
+        {/* 左邊「結束」（ghost）、右邊「下一步」或最後一步的「完成」（primary）；Esc 照舊可以結束，不另寫提示（#220） */}
         <div className="crew-tour__buttons">
-          <button type="button" className="secondary" onClick={onEnd}>
+          <button type="button" className="ui-btn ui-btn--ghost crew-tour__end" onClick={onEnd}>
             {t.end}
           </button>
-          <button ref={primary} type="button" className="crew-tour__next" onClick={last ? onEnd : onNext}>
+          <button ref={primary} type="button" className="ui-btn ui-btn--primary crew-tour__next" onClick={last ? onEnd : onNext}>
             {last ? t.finish : t.next}
           </button>
         </div>
