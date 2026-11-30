@@ -1,7 +1,7 @@
 // 「最近的變化」的鈴鐺與面板（#182，crew ADR 0009 第四節）：外框（桌機側欄、平板的圖示側欄、手機頂端列）的接入點只放這個元件（NavProps 的 bell）。
 // 鈴鐺不顯示數字（不記錄已讀）；打開時才讀取，列出最近 4 則（recent-changes.ts），點一則切到那件工作或那位員工。
 // 面板沿用 BottomSheet：桌機與平板是鈴鐺旁的面板（popover），手機是底部面板；Esc 關閉，關閉後焦點回到鈴鐺。
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import type { LanguageCode } from "../../client/types";
 import type { Database } from "../../db/database";
 import { BottomSheet } from "../../ui/BottomSheet";
@@ -69,50 +69,55 @@ interface Props {
 
 type State = "loading" | "failed" | RecentChange[];
 
-export function RecentChangesBell({ db, identity, language, side, onOpen }: Props) {
-  const t = crewStrings("changes", language);
-  const [open, setOpen] = useState(false);
+/** 讀取最近的變化：enabled 時讀取，身分或語言改變時重新讀取（鈴鐺是打開時，首頁是一直；#217） */
+export function useRecentChanges(db: Database | null, identity: string, language: LanguageCode, enabled: boolean, limit?: number): State {
   const [state, setState] = useState<State>("loading");
-
   useEffect(() => {
-    if (!open || db === null) return;
+    if (!enabled || db === null) return;
     let current = true;
     setState("loading");
-    readRecentChanges(db, identity, language).then(
+    readRecentChanges(db, identity, language, limit).then(
       (changes) => current && setState(changes),
       () => current && setState("failed"),
     );
     return () => {
       current = false;
     };
-  }, [open, db, identity, language]);
+  }, [enabled, db, identity, language, limit]);
+  return state;
+}
 
-  // 關閉時不渲染內容（關閉的 dialog 裡的「讀取中…」仍會被依文字找到）
-  let body: ReactNode = null;
-  if (!open) body = null;
-  else if (state === "loading") body = <p className="muted crew-changes__note">{t.loading}</p>;
-  else if (state === "failed") body = <p className="error crew-changes__note" role="alert">{t.loadFailed}</p>;
-  else if (state.length === 0) body = <p className="muted crew-changes__note">{t.empty}</p>;
-  else
-    body = (
-      <ol className="crew-changes">
-        {state.map((change) => (
-          <li key={change.id} data-kind={change.kind}>
-            <button type="button" className="crew-changes__item" onClick={() => (setOpen(false), onOpen(change.target))}>
-              <span className={change.kind === "returned" || (change.kind === "spot" && change.event.kind === "returned") ? "crew-changes__icon is-bad" : "crew-changes__icon"}>
-                <Icon d={CHANGE_ICONS[change.kind]} size={16} />
-              </span>
-              <span className="crew-changes__text">
-                <time className="crew-changes__date" dateTime={change.event.at}>
-                  {shortDate(change.event.at, language)}
-                </time>
-                <span>{sentence(change, t, language)}</span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ol>
-    );
+/** 變化的清單（鈴鐺面板與首頁共用，#217）：圖示＋日期＋一句話，點一則切到那件工作或那位員工 */
+export function RecentChangeList({ state, language, onOpen }: { state: State; language: LanguageCode; onOpen(target: CrewTarget): void }) {
+  const t = crewStrings("changes", language);
+  if (state === "loading") return <p className="muted crew-changes__note">{t.loading}</p>;
+  if (state === "failed") return <p className="error crew-changes__note" role="alert">{t.loadFailed}</p>;
+  if (state.length === 0) return <p className="muted crew-changes__note">{t.empty}</p>;
+  return (
+    <ol className="crew-changes">
+      {state.map((change) => (
+        <li key={change.id} data-kind={change.kind}>
+          <button type="button" className="crew-changes__item" onClick={() => onOpen(change.target)}>
+            <span className={change.kind === "returned" || (change.kind === "spot" && change.event.kind === "returned") ? "crew-changes__icon is-bad" : "crew-changes__icon"}>
+              <Icon d={CHANGE_ICONS[change.kind]} size={16} />
+            </span>
+            <span className="crew-changes__text">
+              <time className="crew-changes__date" dateTime={change.event.at}>
+                {shortDate(change.event.at, language)}
+              </time>
+              <span>{sentence(change, t, language)}</span>
+            </span>
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export function RecentChangesBell({ db, identity, language, side, onOpen }: Props) {
+  const t = crewStrings("changes", language);
+  const [open, setOpen] = useState(false);
+  const state = useRecentChanges(db, identity, language, open);
 
   return (
     <>
@@ -121,7 +126,8 @@ export function RecentChangesBell({ db, identity, language, side, onOpen }: Prop
         <Icon d={BELL_ICON} size={18} />
       </button>
       <BottomSheet open={open} onClose={() => setOpen(false)} title={t.title} language={language} className="crew-changes-sheet" side={side}>
-        {body}
+        {/* 關閉時不渲染內容（關閉的 dialog 裡的「讀取中…」仍會被依文字找到） */}
+        {open && <RecentChangeList state={state} language={language} onOpen={(target) => (setOpen(false), onOpen(target))} />}
       </BottomSheet>
     </>
   );

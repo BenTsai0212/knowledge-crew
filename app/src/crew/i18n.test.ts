@@ -107,8 +107,8 @@ describe("crewStrings", () => {
     for (const screen of screens) {
       for (const language of languages) expect(crewStrings(screen, language)).toBe(CREW_TRANSLATIONS[screen][language]);
     }
-    expect(crewStrings("home", "zh-TW").groupInProgress).toBe("進行中");
-    expect(crewStrings("home", "en").groupInProgress).toBe("In progress");
+    expect(crewStrings("home", "zh-TW").decideTitle).toBe("等你決定");
+    expect(crewStrings("home", "en").decideTitle).toBe("Your decision");
   });
 
   it("沒有的畫面或語言拋錯（與 knowledge-kit 的 strings() 相同）", () => {

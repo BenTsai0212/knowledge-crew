@@ -21,7 +21,8 @@ import {
   submitAssignment,
   usualOf,
 } from "./assign";
-import { canReviewOf, readToday } from "./today";
+import { readWorkList } from "./review";
+import { canReviewOf } from "./today";
 
 const demo = DEMO_RAW as DemoFile;
 const lang = clientConfig.client.defaultLanguage;
@@ -213,7 +214,7 @@ describe("四位員工的預先回覆", () => {
 
 describe("交辦與模擬交件的寫入（manager）", () => {
   it("交辦給 Juniper（網站與工具開發）→ 模擬交件 → 待驗收、「今天」多一筆 → 退回 → 再模擬用第 2 則回覆", async () => {
-    const awaitingBefore = (await readToday(db, "manager", lang, true)).awaitingReview.length;
+    const awaitingBefore = (await readWorkList(db, "manager", lang)).awaiting.length;
     const a = await submitAssignment(db, "manager", { sourceId: "company-site", title: "新增標籤篩選", workTypeId: "dev", employeeId: "juniper" });
     // #134 加了 j11（Issue 31）；#161 加了 j12～j15（Issue 32～35）
     expect(a.externalRef).toBe("36");
@@ -226,7 +227,7 @@ describe("交辦與模擬交件的寫入（manager）", () => {
 
     await simulateAssignment(db, "manager", a.id, demo, lang);
     expect(await item(a.id)).toMatchObject({ status: "awaitingReview", latestRound: 1, simulate: "none" });
-    expect((await readToday(db, "manager", lang, true)).awaitingReview).toHaveLength(awaitingBefore + 1);
+    expect((await readWorkList(db, "manager", lang)).awaiting).toHaveLength(awaitingBefore + 1);
 
     const [w1] = await getAssignmentWorks(db, "manager", a.id);
     await createReview(db, "manager", { workId: w1.id, verdict: "returned", reason: "different_approach" });

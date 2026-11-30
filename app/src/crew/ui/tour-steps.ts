@@ -20,7 +20,8 @@ export interface TourStep {
 const WORKS: TourDestination = { kind: "crew", target: { section: "works", assignmentId: "s14" } };
 
 export const TOUR_STEPS: readonly TourStep[] = [
-  { id: "today", title: "todayTitle", body: "todayBody", go: { kind: "home" }, targets: [".crew-home"] },
+  // 能驗收的身分沒有待驗收時首頁沒有「今天的工作」（#217）：退路是頁首
+  { id: "today", title: "todayTitle", body: "todayBody", go: { kind: "home" }, targets: [".crew-home", ".home__top"] },
   { id: "review", title: "reviewTitle", body: "reviewBody", go: WORKS, targets: [".crew-review__pane", ".crew-review__panel"] },
   { id: "return", title: "returnTitle", body: "returnBody", go: WORKS, targets: [".crew-review__decision", ".crew-review__panel"] },
   {

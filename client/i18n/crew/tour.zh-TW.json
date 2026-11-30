@@ -1,9 +1,5 @@
 {
-  "cardTitle": "第一次來？90 秒看懂",
-  "cardBody": "跟著 8 步走過交辦、驗收、退回、守則、審查方式、抽查、補記錯誤與收進知識庫。",
-  "start": "開始導覽",
-  "dismiss": "關閉導覽卡",
-  "replay": "重新看導覽",
+  "homeButton": "第一次來？看導覽",
   "dialogLabel": "導覽",
   "progress": "第 {current} 步，共 {total} 步",
   "next": "下一步",

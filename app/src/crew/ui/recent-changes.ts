@@ -13,6 +13,8 @@ import type { CrewTarget } from "./sections";
 
 /** 面板列出的則數（設計規格 v4 第 4 節） */
 export const RECENT_CHANGES_LIMIT = 4;
+/** 首頁「最近的變化」列出的則數（#217：使用者 11-26 決定首頁保留 3 則） */
+export const HOME_CHANGES_LIMIT = 3;
 
 /** 變化的種類：決定圖示與句子 */
 export type RecentChangeKind = "returned" | "spot" | "level" | "guideline";
@@ -101,7 +103,7 @@ export async function readSpotReviewIds(
 }
 
 /** 目前身分看得到的最近的變化（可見範圍與工作帳本相同，由 RLS 決定）。guest 與沒有身分時是空陣列。 */
-export async function readRecentChanges(db: Database, identity: string | null, language: LanguageCode): Promise<RecentChange[]> {
+export async function readRecentChanges(db: Database, identity: string | null, language: LanguageCode, limit = RECENT_CHANGES_LIMIT): Promise<RecentChange[]> {
   const events = await readLedger(db, identity, language);
-  return recentChanges(events, await readSpotReviewIds(db, identity, events));
+  return recentChanges(events, await readSpotReviewIds(db, identity, events), limit);
 }

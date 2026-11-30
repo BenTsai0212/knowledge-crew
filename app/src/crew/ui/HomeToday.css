@@ -1,53 +1,100 @@
-/* 首頁的「今天的工作」（#96）：沿用首頁的 home__card、home__row、home__action；這裡只放分組、總結與主要按鈕。
-   顏色與圓角只用 theme.json 的 CSS 變數（結構測試在 css.test.ts） */
+/* 首頁的 crew 區塊（#217，01-home.html）：頁首的一行與兩欄（home-grid）。卡片與列沿用 ui.css 的 ui-card、ui-row；
+   這裡只放兩欄、列的密度與狀態的字色。顏色與圓角只用 theme.json 的 CSS 變數（結構測試在 css.test.ts） */
 
-/* 桌機兩欄時橫跨兩欄：一進來最先看到的區塊 */
-.home__cards > .crew-home {
-  grid-column: 1 / -1;
-}
-
-.crew-home__summary {
-  margin: 6px 0 0;
-  font-size: 15px;
-  line-height: 1.6;
-}
-
-.crew-home__group {
-  display: grid;
-  gap: 8px;
-}
-
-.crew-home__group-title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--color-textMuted);
-}
-
-/* 員工（AI 標記）、來源與狀態一句排成一行，窄的時候換行 */
-.home__sub.crew-home__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 10px;
-  white-space: normal;
-}
-
-.crew-home__status {
+/* 頁首的一行：fg 字色（01-home.html 的 .lead 改為 fg） */
+.ui-page-head__lead.crew-home__summary {
   color: var(--color-text);
 }
 
-/* 看重點的建議的問句與說明可以換行（說明在英文手機版會被截斷，#106） */
-.home__name.crew-home__wrap,
-.home__sub.crew-home__wrap {
-  white-space: normal;
+/* 兩欄：桌機左寬右窄（3:2），窄時上下（v4.css 的 .home-grid） */
+.crew-home-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+  align-items: start;
 }
 
-/* 只有第一列的「開始驗收」是主要按鈕（規格 6.1）；尺寸與 home__action 相同 */
-.crew-home__primary {
+@media (max-width: 1100px) {
+  .crew-home-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.crew-home-grid__side {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.crew-home__title {
+  margin: 0;
+  font-family: var(--font-heading);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+/* 列（v4.css 的 .row--compact）：整列是按鈕，去掉按鈕的外觀 */
+.ui-row.crew-home__row {
+  width: 100%;
+  min-height: 48px;
+  padding-block: 8px;
+  border: 0;
+  border-top: 1px solid var(--color-border);
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.crew-home__lead {
+  color: var(--color-textMuted);
+}
+
+.crew-home__lead.is-bad,
+.crew-home__fail {
+  color: var(--color-danger);
+}
+
+.crew-home__fail {
+  font-weight: 700;
+}
+
+.crew-home__chev {
   flex: none;
-  height: 36px;
-  padding: 0 12px;
-  border-radius: 8px;
-  font-size: 13px;
-  font-weight: 600;
+  display: flex;
+  color: var(--color-textMuted);
+}
+
+/* 第一列的「驗收」：primary 的樣式，是整列按鈕名稱裡的文字 */
+.crew-home__review {
+  flex: none;
+  pointer-events: none;
+}
+
+.crew-home__foot {
+  padding: 12px 24px;
+  border-top: 1px solid var(--color-border);
+}
+
+/* 最近的變化：列之間的間距比面板緊（01-home.html 的 card--tight） */
+.crew-home-changes {
+  gap: 8px;
+}
+
+.crew-home-changes .crew-changes__item {
+  padding-block: 8px;
+}
+
+/* 手機：「全部 N 件」的觸控目標至少 44px（e2e/home-mobile.spec.ts） */
+@media (max-width: 719px) {
+  .crew-home__foot {
+    padding: 0 16px;
+  }
+
+  .crew-home__foot > .link {
+    min-height: 44px;
+  }
 }

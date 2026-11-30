@@ -1,5 +1,5 @@
 // 守則的畫面（#145）的寫入：退回時記成守則、確認、修改後確認、不採用、收回、狀態已改變。每個 test 重建資料庫，
-// 寫入後以畫面用的資料整理（readEmployees、readToday、readLedger）讀回，確認員工卡、首頁與工作帳本一起改變。
+// 寫入後以畫面用的資料整理（readEmployees、readDecisions、readLedger）讀回，確認員工卡、首頁與工作帳本一起改變。
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { clientConfig } from "../../client/load";
 import { openDatabase, type Database } from "../../db/database";
@@ -8,9 +8,8 @@ import { createReview, decideGuideline, getAssignmentWorks, GuidelineError } fro
 import { DEMO_RAW } from "../demo/load";
 import { demoSeed } from "../demo/seed";
 import { readEmployees } from "./employees";
-import { homeToday } from "./home-today";
 import { readLedger } from "./ledger";
-import { readToday } from "./today";
+import { readDecisions } from "./today";
 
 const lang = clientConfig.client.defaultLanguage;
 
@@ -23,7 +22,7 @@ afterEach(() => db.close());
 const rowan = async () => (await readEmployees(db, "manager", lang, true)).find((e) => e.id === "rowan")!.guidelines;
 const ledger = async (id: string) => (await readLedger(db, "manager", lang)).filter((e) => e.guideline?.id === id).map((e) => e.kind);
 // 首頁「等你決定」的守則件數（#191 起子導覽「員工」的數字另含審查方式的建議，這裡只看守則）
-const pendingCount = async () => homeToday(await readToday(db, "manager", lang, true)).guidelines.length;
+const pendingCount = async () => (await readDecisions(db, "manager", lang, true)).guidelines.length;
 
 describe("退回時記成守則", () => {
   it("勾選後同時寫入退回與守則：員工卡多一條生效的（退回時記下），帳本是退回、記成守則", async () => {

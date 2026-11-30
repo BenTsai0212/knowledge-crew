@@ -45,12 +45,10 @@ describe("TOUR_STEPS", () => {
     for (const id of ["review", "return"]) expect(TOUR_STEPS.find((s) => s.id === id)!.go).toEqual({ kind: "crew", target: { section: "works", assignmentId: "s14" } });
   });
 
-  it("入口小卡寫的步數與步驟數相同（#171）", () => {
+  // #217：首頁的入口是頁首的「第一次來？看導覽」，不寫步數（原本的入口小卡寫步數，#171）
+  it("8 步；首頁入口按鈕的文字不寫步數", () => {
     expect(TOUR_STEPS).toHaveLength(8);
-    const stepCount: Record<string, RegExp> = { "zh-TW": /(^|\D)8 步/, en: /^Eight steps/ };
-    for (const language of clientConfig.client.languages) {
-      if (stepCount[language]) expect(crewStrings("tour", language).cardBody, language).toMatch(stepCount[language]);
-    }
+    for (const language of clientConfig.client.languages) expect(crewStrings("tour", language).homeButton, language).not.toMatch(/\d|Eight/);
   });
 
   it("守則一步切到「員工」，先標出有等確認守則的區塊（#151）", () => {

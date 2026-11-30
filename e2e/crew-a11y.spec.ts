@@ -14,6 +14,7 @@ import {
   gotoRecordsStats,
   gotoWorksBoard,
   hasCrewDemo,
+  homeChanges,
   homeToday,
   openCrew,
   openWork,
@@ -87,13 +88,10 @@ async function walk(page: Page): Promise<void> {
     .getByRole("button", { name: ct.common.directEntry, exact: true })
     .click();
   await expect(homeToday(page)).toBeVisible();
-  await expect(
-    homeToday(page).getByRole("heading", {
-      name: ct.home.groupAwaiting,
-      exact: true,
-    }),
-  ).toBeVisible();
-  await scan(page, scans, "首頁", ["#home-title", ".crew-home"]);
+  // #217：今天的工作、等你決定與最近的變化都顯示後再掃
+  await expect(homeToday(page).locator(".ui-list > li").first()).toBeVisible();
+  await expect(homeChanges(page)).toBeVisible();
+  await scan(page, scans, "首頁", ["#home-title", ".crew-home", ".crew-home-decide", ".crew-home-changes"]);
 
   // 最近的變化（#182）：鈴鐺打開的面板掃一次，Esc 關閉
   await page.getByRole("button", { name: ct.changes.bell, exact: true }).click();

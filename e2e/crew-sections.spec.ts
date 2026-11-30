@@ -13,7 +13,7 @@ import {
   gotoCrewSection,
   gotoRecordsStats,
   hasCrewDemo,
-  homeToday,
+  homeDecide,
   openCrew,
   recordsFilter,
   reviewPanel,
@@ -123,7 +123,7 @@ for (const viewport of [
       await openApp(page);
       await switchIdentity(page, "manager");
       expect(await gotoView(page, "home")).toBe(true);
-      await homeToday(page).getByRole("region", { name: ct.home.groupDecide, exact: true }).getByRole("button", { name: new RegExp(employeeName("sorrel")) }).click();
+      await homeDecide(page).getByRole("button", { name: new RegExp(employeeName("sorrel")) }).click();
       await expect(sectionButton(page, ct.common.sectionEmployees)).toHaveAttribute("aria-current", "page");
       await expect(employeeCard(page, "sorrel").getByRole("button", { name: ct.trust.agreeRelax, exact: true })).toBeVisible();
       await expect(employeeCard(page, "sorrel").getByRole("heading", { level: 2 })).toBeInViewport();

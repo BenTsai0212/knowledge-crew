@@ -1,5 +1,5 @@
-// 第一次來的導覽（#122）：首頁「今天的工作」上方的入口小卡（todayCard 插槽），與逐步切換畫面、標出區塊的導覽對話框。
-// 步驟與判斷在 tour-steps.ts；文字在 client/i18n/crew/tour.<語言>.json。不自動彈出：只有按「開始導覽」才開始（線上 demo 也一樣）。
+// 第一次來的導覽（#122）：首頁頁首右側的入口按鈕（#217，headerActions 插槽），與逐步切換畫面、標出區塊的導覽對話框。
+// 步驟與判斷在 tour-steps.ts；文字在 client/i18n/crew/tour.<語言>.json。不自動彈出：只有按「第一次來？看導覽」才開始（線上 demo 也一樣）。
 // 第三方套件不用；標出區塊是蓋在目標上的外框（不擋點擊），對話框不是 modal，可以隨時以「結束導覽」或 Esc 結束。
 import { useEffect, useRef, useState } from "react";
 import { fill } from "../../client/i18n";
@@ -10,7 +10,7 @@ import type { CrewTarget } from "./sections";
 import { dialogPlace, inView, phoneTargetTop, pickTarget, readTourFlowback, readTourSeen, scrollBlock, TARGET_WAIT_MS, TOUR_STEPS, writeTourSeen } from "./tour-steps";
 import "./Tour.css";
 
-/** 導覽的狀態：看過了沒（入口小卡或「重新看導覽」）、目前第幾步（沒有在導覽時是 null） */
+/** 導覽的狀態：看過了沒（沒看過時首頁有入口按鈕）、目前第幾步（沒有在導覽時是 null） */
 export function useCrewTour() {
   const [seen, setSeen] = useState(() => readTourSeen());
   const [step, setStep] = useState<number | null>(null);
@@ -19,52 +19,33 @@ export function useCrewTour() {
     seen,
     step,
     start: () => setStep(0),
-    dismiss: markSeen,
     next: () => setStep((s) => (s === null || s + 1 >= TOUR_STEPS.length ? null : s + 1)),
-    // 結束後焦點回到首頁的「重新看導覽」（在其他頁結束時沒有，焦點留在原處）
-    end: () => (markSeen(), setStep(null), requestAnimationFrame(() => document.querySelector<HTMLElement>(".crew-tour-replay__button")?.focus())),
+    // 結束後入口按鈕不再顯示（#217），焦點移到首頁的主標題（在其他頁結束時沒有，焦點留在原處）
+    end: () => (markSeen(), setStep(null), requestAnimationFrame(() => document.querySelector<HTMLElement>("#home-title")?.focus())),
   };
 }
 
-interface CardProps {
+interface ButtonProps {
   /** 有 AI 員工頁籤時才顯示（沒有 AI 員工的客戶不讀 crew 的文字） */
   enabled: boolean;
   seen: boolean;
   language: LanguageCode;
   onStart(): void;
-  onDismiss(): void;
 }
 
-/** 首頁的入口：沒看過時是一張小卡（可以關掉），看過或關掉後是一個不顯眼的「重新看導覽」 */
-export function CrewTourCard({ enabled, seen, language, onStart, onDismiss }: CardProps) {
-  if (!enabled) return null;
-  const t = crewStrings("tour", language);
-  if (seen) {
-    return (
-      <p className="crew-tour-replay">
-        <button type="button" className="link crew-tour-replay__button" onClick={onStart}>
-          {t.replay}
-        </button>
-      </p>
-    );
-  }
+// 資訊圖示（01-home.html 的「第一次來？看導覽」）
+const INFO_ICON = "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M12 11v6 M12 7.5v.01";
+
+/** 首頁頁首右側的入口（#217）：小按鈕＋圖示；看過或結束導覽後不再顯示 */
+export function CrewTourButton({ enabled, seen, language, onStart }: ButtonProps) {
+  if (!enabled || seen) return null;
   return (
-    <section className="card crew-tour-card" aria-labelledby="crew-tour-card-title">
-      <div className="crew-tour-card__text">
-        <h2 id="crew-tour-card-title" className="crew-tour-card__title">
-          {t.cardTitle}
-        </h2>
-        <p className="crew-tour-card__body">{t.cardBody}</p>
-      </div>
-      <div className="crew-tour-card__actions">
-        <button type="button" className="crew-tour-card__start" onClick={onStart}>
-          {t.start}
-        </button>
-        <button type="button" className="crew-tour-card__close" aria-label={t.dismiss} title={t.dismiss} onClick={onDismiss}>
-          <span aria-hidden="true">×</span>
-        </button>
-      </div>
-    </section>
+    <button type="button" className="ui-btn ui-btn--sm crew-tour-button" onClick={onStart}>
+      <svg width={14} height={14} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+        <path d={INFO_ICON} />
+      </svg>
+      {crewStrings("tour", language).homeButton}
+    </button>
   );
 }
 

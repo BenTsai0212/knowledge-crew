@@ -7,7 +7,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { blockModelDownload, chooseAccount, EVALS_PATH, field, gotoView, passSameName, presetQuestions, s, signInPanel, sourcePanel, switchIdentity, userCard, waitForReview } from "./support/app";
 import { access, language, readClientJson } from "./support/client";
-import { ct, crewContent, crewSections, gotoCrewSection, gotoWorksBoard, hasCrewDemo, homeToday, openCrew, reviewPanel, tourCard, tourDialog, walkTour } from "./support/crew";
+import { ct, crewContent, crewSections, gotoCrewSection, gotoWorksBoard, hasCrewDemo, homeReviewRow, homeToday, openCrew, reviewPanel, tourButton, tourDialog, walkTour } from "./support/crew";
 import { toFlowbackDocument } from "../app/src/crew/knowledge/flowback";
 import type { Cy } from "./support/graph";
 
@@ -96,7 +96,9 @@ async function enter(page: Page, path = "/"): Promise<void> {
   await directEntry(page).click();
   await expect(page.locator('[data-view="home"][aria-current="page"]')).toHaveCount(1);
   await expect(homeToday(page)).toBeVisible();
-  await expect(homeToday(page).getByRole("heading", { name: ct.home.groupAwaiting, exact: true })).toBeVisible();
+  // #217：今天的工作是前 5 件待驗收，第一列是「驗收」
+  await expect(homeToday(page).getByRole("heading", { name: ct.home.title, exact: true })).toBeVisible();
+  await expect(homeReviewRow(page)).toHaveCount(1);
 }
 
 test.describe("桌機", () => {
@@ -115,7 +117,7 @@ test.describe("桌機", () => {
 
   test("直接體驗：以主管進入首頁，今天的工作有待驗收；左側欄是首頁、問答、圖譜、時間軸、上傳、待審、AI 員工，沒有「更換邀請碼」", async ({ page }) => {
     await enter(page);
-    await expect(homeToday(page).getByRole("button", { name: new RegExp(`^${ct.home.actionReview}`) }).first()).toBeVisible();
+    await expect(homeReviewRow(page)).toBeVisible();
     // 側欄的 AI 員工有待驗收件數
     await expect(page.locator('.primary-tabs [data-view="crew"] .crew-tab-count')).toHaveText(/^[1-9]\d*/);
     await expect(navViews(page)).toHaveCount(VIEWS().length);
@@ -123,8 +125,8 @@ test.describe("桌機", () => {
     await expectViews(page);
     await expect(userCard(page).getByRole("button", { name: s.changeAccessCode, exact: true })).toHaveCount(0);
     await expect(page.getByText(s.fictionalData, { exact: false }).first()).toBeVisible();
-    // 第一次來的導覽（#122）：不自動彈出，只有首頁的入口小卡
-    await expect(tourCard(page)).toBeVisible();
+    // 第一次來的導覽（#122）：不自動彈出，只有首頁頁首的「第一次來？看導覽」（#217）
+    await expect(tourButton(page)).toBeVisible();
     await expect(tourDialog(page)).toHaveCount(0);
   });
 
@@ -304,7 +306,7 @@ test.describe("手機", () => {
   test("直接體驗後是首頁的今天的工作，焦點在主標題（#153）；點一列到「工作與驗收」該件", async ({ page }) => {
     await enter(page);
     await expect(page.locator(".home__top h1")).toBeFocused();
-    const row = homeToday(page).getByRole("button", { name: new RegExp(`^${ct.home.actionReview}`) }).first();
+    const row = homeReviewRow(page);
     await row.click();
     await expect(crewSections(page).getByRole("button", { name: ct.common.sectionWorks, exact: true })).toHaveAttribute("aria-current", "page");
     await expect(crewContent(page).first()).toBeVisible();

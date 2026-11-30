@@ -1,14 +1,17 @@
-// 首頁的「今天的工作」（#96）：分組、總結、每列的狀態與點了到哪裡。以匯入虛構資料後的資料庫檢查三種身分。
+// 首頁的 crew 區塊（#217）：頁首的一行、今天的工作（前 5 件，與工作清單同一個順序）、每列的狀態、等你決定與點了到哪裡。
+// 以匯入虛構資料後的資料庫檢查三種身分；畫面以 renderToStaticMarkup 檢查。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { clientConfig } from "../../client/load";
 import { openDatabase, type Database } from "../../db/database";
 import { crewMigrations } from "../db/migrate";
 import { DEMO_RAW } from "../demo/load";
 import { demoSeed } from "../demo/seed";
-import { awaitingCount, decideTarget, guidelineTarget, homeSummary, homeToday, isHomeTodayEmpty, rowStatus, rowTarget } from "./home-today";
-import { canReviewOf, readToday, type Today, type TodayAssignment } from "./today";
+import { crewStrings } from "../i18n";
+import { awaitingCount, decideTarget, guidelineNote, HOME_TODAY_LIMIT, homeRowStatus, homeSummary, readHomeToday, workTarget, type HomeToday } from "./home-today";
+import { readWorkList, type WorkListItem } from "./review";
+import { canReviewOf } from "./today";
 
-const read = (identity: string) => readToday(db, identity, "zh-TW", canReviewOf(clientConfig.access, identity));
+const read = (identity: string, language = "zh-TW") => readHomeToday(db, identity, language, canReviewOf(clientConfig.access, identity));
 
 let db: Database;
 beforeAll(async () => {
@@ -16,152 +19,130 @@ beforeAll(async () => {
 });
 afterAll(() => db.close());
 
-const item = (over: Partial<TodayAssignment>): TodayAssignment => ({
-  id: "a1",
-  title: "標題",
-  sourceKind: "repo",
-  sourceName: "repo",
-  externalRef: "1",
-  workTypeId: "dev",
-  employee: { id: "e", displayName: "E", roleNote: null },
-  checks: [],
-  returned: false,
-  ...over,
-});
-const today = (over: Partial<Today>): Today => ({ canReview: true, awaitingReview: [], inProgress: [], suggestions: [], guidelines: [], ...over });
+const employee = { id: "e", displayName: "E", roleNote: null };
+const item = (over: Partial<WorkListItem>): Pick<WorkListItem, "check" | "due" | "spotCheck"> => ({ check: null, due: { kind: "none" }, spotCheck: false, ...over });
+const home = (over: Partial<HomeToday>): HomeToday => ({ canReview: true, awaiting: [], decide: [], guidelines: [], ...over });
 
-describe("homeToday：匯入虛構資料後", () => {
-  it("manager：有檢查沒通過的排在「先處理」，其餘待驗收、一個看重點的建議", async () => {
-    const t = await read("manager");
-    const h = homeToday(t);
-    // 設計規格 v3 第 6.1 節的例子：Rowan（報價核對）、Linden（必填欄位）先處理
-    expect(h.failing.map((a) => a.id)).toEqual(["s14", "k13"]);
-    // #134 加了待驗收的 c12、j11，與進行中的 k14、k15、s16、s15（還沒交件或退回後等下一輪，依交辦時間舊到新）；#161 加了待驗收的 k17
-    expect(h.awaiting.map((a) => a.id).sort()).toEqual(["c11", "c12", "j06", "j11", "k17"]);
-    expect(h.decide.map((d) => d.employee.id)).toEqual(["sorrel"]);
-    expect(h.inProgress.map((a) => a.id)).toEqual(["k14", "k15", "s16", "s15"]);
-    expect(awaitingCount(t)).toBe(7);
-    // #145：Rowan 整理的一條守則等確認
-    expect(h.guidelines.map((g) => [g.id, g.employee.id, g.workTypeId])).toEqual([["g02", "rowan", "support"]]);
-    expect(homeSummary(h, "zh-TW")).toBe("7 件工作等你驗收，其中 2 件有檢查沒通過；1 個「只看標記處」建議等你決定；1 條守則等你決定。");
-    expect(homeSummary(h, "en")).toBe(
-      "7 work items await your review, 2 with failed checks; 1 Check marked spots suggestion awaits your decision; 1 guideline awaits your decision.",
-    );
+async function render(data: HomeToday, identity = "manager", language = "zh-TW"): Promise<string> {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { HomeCrewGrid } = await import("./HomeToday");
+  return renderToStaticMarkup(createElement(HomeCrewGrid, { db: null, state: { identity, data, awaiting: awaitingCount(data) }, identity, language, onOpen: () => {} }));
+}
+
+describe("readHomeToday：匯入虛構資料後", () => {
+  it("manager：待驗收與工作清單同一份、同一個順序（sortAwaiting()，有問題的在前）；一個建議、一條守則", async () => {
+    const h = await read("manager");
+    expect(h.awaiting.map((a) => a.id)).toEqual((await readWorkList(db, "manager", "zh-TW")).awaiting.map((a) => a.id));
+    expect(h.awaiting).toHaveLength(7);
+    // 系統檢查沒通過的排在最前面（設計規格 v3 第 6.1 節的例子：Rowan 的報價核對、Linden 的必填欄位）
+    expect(h.awaiting.slice(0, 2).map((a) => a.check?.status)).toEqual(["fail", "fail"]);
+    expect(h.decide.map((d) => [d.employee.id, d.count])).toEqual([["sorrel", 10]]);
+    expect(h.guidelines.map((g) => g.id)).toEqual(["g02"]);
+    expect(awaitingCount(h)).toBe(7);
+    expect(homeSummary(h, "zh-TW")).toBe("7 件等你驗收・2 件等你決定");
+    expect(homeSummary(h, "en")).toBe("7 to review · 2 to decide");
   });
 
-  it("staff：只看得到自己專案的待驗收，沒有看重點的建議與側欄件數，總結用中性說法", async () => {
-    const t = await read("staff");
-    const h = homeToday(t);
-    // #134 加了青翼專案待驗收的 c12
-    expect([...h.failing, ...h.awaiting].map((a) => a.id).sort()).toEqual(["c11", "c12", "s14"]);
-    expect(h.decide).toEqual([]);
-    // 等確認的守則只給能驗收的身分（#145）
-    expect(t.guidelines).toEqual([]);
-    expect(h.guidelines).toEqual([]);
-    expect(awaitingCount(t)).toBeNull();
-    expect(homeSummary(h, "zh-TW")).toBe("3 件工作待驗收，其中 1 件有檢查沒通過。");
-  });
-
-  it("guest：四組都是空的，沒有總結", async () => {
-    const h = homeToday(await read("guest"));
-    expect(isHomeTodayEmpty(h)).toBe(true);
+  it("staff：只看得到自己專案的待驗收，沒有等你決定、側欄件數與頁首的一行", async () => {
+    const h = await read("staff");
+    expect(h.awaiting.map((a) => a.id).sort()).toEqual(["c11", "c12", "s14"]);
+    expect([...h.decide, ...h.guidelines]).toEqual([]);
+    expect(awaitingCount(h)).toBeNull();
     expect(homeSummary(h, "zh-TW")).toBeNull();
   });
 
-  it("待驗收的列帶最新一輪的檢查：s14 的報價核對未通過", async () => {
-    const s14 = homeToday(await read("manager")).failing[0];
-    expect(rowStatus(s14, true, "zh-TW")).toMatch(/未通過$/);
-    expect(rowStatus(s14, true, "zh-TW")).not.toMatch(/通過・|檢查中/);
+  it("guest：都是空的，沒有頁首的一行", async () => {
+    const h = await read("guest");
+    expect([...h.awaiting, ...h.decide, ...h.guidelines]).toEqual([]);
+    expect(homeSummary(h, "zh-TW")).toBeNull();
   });
 });
 
-describe("rowStatus、rowTarget", () => {
-  it("待驗收列出每個檢查；沒有檢查時說沒有", () => {
-    const a = item({ checks: [{ name: "links", status: "pending" }, { name: "length", status: "pass" }] });
-    expect(rowStatus(a, true, "zh-TW").split("・")).toHaveLength(2);
-    expect(rowStatus(a, true, "zh-TW")).toMatch(/檢查中・.+通過$/);
-    expect(rowStatus(item({}), true, "zh-TW")).toBe("沒有系統檢查");
-  });
-
-  it("進行中：還沒交件或退回後等下一輪", () => {
-    expect(rowStatus(item({}), false, "zh-TW")).toBe("還沒交件");
-    expect(rowStatus(item({ returned: true }), false, "zh-TW")).toBe("退回後等下一輪");
-  });
-
-  it("待驗收與退回的到「工作與驗收」該件，還沒交件的到「交辦」，看重點的建議到「信任」", () => {
-    expect(rowTarget(item({ id: "x" }), true)).toEqual({ section: "works", assignmentId: "x" });
-    expect(rowTarget(item({ id: "x", returned: true }), false)).toEqual({ section: "works", assignmentId: "x" });
-    expect(rowTarget(item({}), false)).toEqual({ section: "assignments" });
-    // #191：「等你決定」的審查方式建議到「員工」並捲到該員工（原本是「信任」）
-    expect(decideTarget({ employee: item({}).employee, workTypeId: "dev", count: 10 })).toEqual({ section: "employees", employeeId: "e" });
-  });
-
-  it("等確認的守則到「員工」並帶員工（捲到該員工卡，#145）", () => {
-    expect(guidelineTarget({ id: "g", employee: item({}).employee, workTypeId: "dev" })).toEqual({ section: "employees", employeeId: "e" });
-  });
-
-  it("總結：守則一句（#145）；不能驗收的身分沒有", () => {
-    const g = { id: "g", employee: item({}).employee, workTypeId: "dev" };
-    expect(homeSummary(homeToday(today({ guidelines: [g, { ...g, id: "g2" }] })), "zh-TW")).toBe("2 條守則等你決定。");
-    expect(homeSummary(homeToday(today({ guidelines: [g] })), "en")).toBe("1 guideline awaits your decision.");
-    const others = homeToday(today({ canReview: false, guidelines: [g] }));
-    expect(others.guidelines).toEqual([]);
-    expect(isHomeTodayEmpty(others)).toBe(true);
-  });
-
-  it("總結：只有進行中時提一句；不能驗收的身分沒有看重點的建議", () => {
-    expect(homeSummary(homeToday(today({ inProgress: [item({})] })), "zh-TW")).toBe("1 件交辦進行中。");
-    const others = homeToday(today({ canReview: false, suggestions: [{ employee: item({}).employee, workTypeId: "dev", count: 10 }] }));
-    expect(others.decide).toEqual([]);
-    expect(awaitingCount(today({ canReview: false, awaitingReview: [item({})] }))).toBeNull();
+describe("homeSummary", () => {
+  it("能驗收的身分都是 0 時是「今天沒有要你處理的事」", () => {
+    expect(homeSummary(home({}), "zh-TW")).toBe("今天沒有要你處理的事");
+    expect(homeSummary(home({}), "en")).toBe("Nothing needs you today");
   });
 });
 
-describe("HomeTodayCard：沒有 AI 員工的客戶", () => {
+describe("homeRowStatus：最多兩個", () => {
+  it("沒通過＋期限；檢查中不寫；期限只寫逾期、今天、明天；都沒有時是抽查", () => {
+    expect(homeRowStatus(item({ check: { status: "fail", name: "quote-match" }, due: { kind: "overdue", days: 2 } }))).toEqual([
+      { kind: "checkFail", name: "quote-match" },
+      { kind: "due", due: { kind: "overdue", days: 2 } },
+    ]);
+    expect(homeRowStatus(item({ check: { status: "pending" }, spotCheck: true }))).toEqual([{ kind: "spot" }]);
+    expect(homeRowStatus(item({ due: { kind: "inDays", days: 3 } }))).toEqual([]);
+    expect(homeRowStatus(item({ due: { kind: "tomorrow" }, spotCheck: true }))).toEqual([{ kind: "due", due: { kind: "tomorrow" } }]);
+  });
+});
+
+describe("guidelineNote", () => {
+  it("中文取開頭 12 字，超過時加「…」；沒超過時原樣；英文不切在字中間", () => {
+    expect(guidelineNote("遇到重複扣款，先請客戶提供交易時間與卡號末四碼", "zh-TW")).toBe("遇到重複扣款，先請客戶提…");
+    expect(guidelineNote("重複扣款怎麼回", "zh-TW")).toBe("重複扣款怎麼回");
+    expect(guidelineNote("For a duplicate charge, first ask the customer", "en")).toBe("For a duplicate charge,…");
+  });
+});
+
+describe("點了到哪裡", () => {
+  it("待驗收打開那件的驗收面板；建議與守則到「員工」並捲到那位員工", () => {
+    expect(workTarget({ id: "x" })).toEqual({ section: "works", assignmentId: "x" });
+    expect(decideTarget({ employee })).toEqual({ section: "employees", employeeId: "e" });
+  });
+});
+
+describe("HomeCrewGrid", () => {
   it("沒有資料時不讀 crew 的翻譯檔（沒有翻譯檔的語言也不拋錯），不輸出任何內容", async () => {
     const { createElement } = await import("react");
     const { renderToStaticMarkup } = await import("react-dom/server");
-    const { HomeTodayCard, HomeTodaySummary } = await import("./HomeToday");
-    const props = { state: null, identity: "manager", language: "xx", phone: false, onOpen: () => {} };
-    expect(renderToStaticMarkup(createElement(HomeTodayCard, props))).toBe("");
+    const { HomeCrewGrid, HomeTodaySummary } = await import("./HomeToday");
+    const props = { db: null, state: null, identity: "manager", language: "xx", onOpen: () => {} };
+    expect(renderToStaticMarkup(createElement(HomeCrewGrid, props))).toBe("");
     expect(renderToStaticMarkup(createElement(HomeTodaySummary, props))).toBe("");
   });
-});
 
-describe("HomeTodayCard：每列的員工後面是工作類型（#100）", () => {
-  it("manager：Rowan 的 s14 顯示「Rowan・客戶回覆」，每一列都有工作類型", async () => {
-    const { createElement } = await import("react");
-    const { renderToStaticMarkup } = await import("react-dom/server");
-    const { HomeTodayCard } = await import("./HomeToday");
-    const { workTypeLabel } = await import("./labels");
-    const data = homeToday(await read("manager"));
-    for (const phone of [false, true]) {
-      const html = renderToStaticMarkup(
-        createElement(HomeTodayCard, { state: { identity: "manager", data, awaiting: 6 }, identity: "manager", language: "zh-TW", phone, onOpen: () => {} }),
-      );
-      expect(html).toContain(`Rowan</span>・${workTypeLabel("support", "zh-TW")}`);
-      // #134 之後 demo 有進行中的交辦，進行中的列同樣帶工作類型
-      const rows = [...data.failing, ...data.awaiting, ...data.inProgress];
-      expect(html.match(/class="crew-home__employee"/g)).toHaveLength(rows.length);
-      for (const a of rows) expect(html).toContain(`${a.employee.displayName}</span>・${workTypeLabel(a.workTypeId, "zh-TW")}`);
-    }
-  });
-});
-
-describe("HomeTodayCard：等確認的守則（#145）", () => {
-  it("manager：「等你決定」有 Rowan 整理的「客戶回覆」守則一列與小字", async () => {
-    const { createElement } = await import("react");
-    const { renderToStaticMarkup } = await import("react-dom/server");
-    const { HomeTodayCard } = await import("./HomeToday");
-    const { workTypeLabel } = await import("./labels");
-    const { crewStrings } = await import("../i18n");
+  it("manager：前 5 件、只有第一列有「驗收」、其他列是箭頭；「全部 7 件」；沒通過的列是 ✕ 與簡短原因；等你決定兩列", async () => {
     const t = crewStrings("home", "zh-TW");
-    const data = homeToday(await read("manager"));
+    const data = await read("manager");
+    const html = await render(data);
+    expect(HOME_TODAY_LIMIT).toBe(5);
+    expect(html.match(/class="ui-row crew-home__row"/g)).toHaveLength(HOME_TODAY_LIMIT + 2);
+    expect(html.match(/crew-home__review/g)).toHaveLength(1);
+    expect(html.match(/crew-home__chev/g)).toHaveLength(HOME_TODAY_LIMIT - 1 + 2);
+    expect(html).toContain(`>${t.actionReview}</span>`);
+    expect(html).toContain(">全部 7 件</button>");
+    expect(html.match(/crew-home__lead is-bad/g)).toHaveLength(2);
+    expect(html).toContain('<span class="crew-home__fail">報價對不上</span>');
+    expect(html).toContain("Sorrel</span> 可以只看標記處了");
+    expect(html).toContain("<span>10 次沒做錯</span>");
+    expect(html).toContain("Rowan</span> 提了一條守則");
+    expect(html).toContain(">遇到重複扣款，先請客戶提…</span>");
+    // 拿掉的元素（#217）：分組、「開始驗收」「查看」、工作類型與來源
+    for (const gone of ["crew-home__group", "crew-home__employee", "crew-home__primary", "開始驗收", "查看", "客戶回覆"]) expect(html).not.toContain(gone);
+  });
+
+  it("staff：沒有「驗收」，沒有等你決定", async () => {
+    const html = await render(await read("staff"), "staff");
+    expect(html).not.toContain("crew-home__review");
+    expect(html).not.toContain("crew-home-decide");
+    expect(html.match(/class="ui-row crew-home__row"/g)).toHaveLength(3);
+  });
+
+  it("guest 與空的卡片：都不顯示（最近的變化在讀取後才顯示）", async () => {
+    expect(await render(await read("guest"), "guest")).toBe("");
+    expect(await render(home({}))).toBe("");
+  });
+
+  it("讀取失敗：今天的工作顯示錯誤", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { HomeCrewGrid } = await import("./HomeToday");
     const html = renderToStaticMarkup(
-      createElement(HomeTodayCard, { state: { identity: "manager", data, awaiting: 6 }, identity: "manager", language: "zh-TW", phone: false, onOpen: () => {} }),
+      createElement(HomeCrewGrid, { db: null, state: { identity: "manager", data: "failed", awaiting: null }, identity: "manager", language: "zh-TW", onOpen: () => {} }),
     );
-    expect(html).toContain(`Rowan</span> 整理了一條「${workTypeLabel("support", "zh-TW")}」守則，等你決定是否採用`);
-    expect(html).toContain(t.guidelineNote);
-    expect(html).toContain(`aria-label="${t.actionGuideline}：Rowan"`);
+    expect(html).toContain('role="alert"');
+    expect(html).toContain(crewStrings("home", "zh-TW").loadFailed);
   });
 });
