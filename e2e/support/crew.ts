@@ -287,22 +287,20 @@ export function firstScreenText(root: Locator, { exclude, hidden = ".visually-hi
 }
 export const wordCount = (text: string) => (language === "en" ? text.split(/\s+/).filter(Boolean).length : text.replace(/\s/g, "").length);
 
-// ---- 第一次來的導覽（#122）：首頁頁首的入口按鈕（#217）與導覽對話框；walkTour() 走完 8 步，每一步確認切到的畫面與標出的區塊 ----
+// ---- 第一次來的導覽（#122）：首頁頁首的入口按鈕（#217）與導覽對話框；walkTour() 走完 5 步（#220），每一步確認切到的畫面與標出的區塊 ----
 export const tourButton = (page: Page) => page.getByRole("button", { name: ct.tour.homeButton, exact: true });
 export const tourDialog = (page: Page) => page.getByRole("dialog").filter({ has: page.locator(".crew-tour__title") });
 
-// 每一步：標題、應在的畫面（首頁或 crew 的子頁）、標出的區塊（owner：區塊所在的員工卡）
-const TOUR = [
-  { title: () => ct.tour.todayTitle, section: null, target: ".crew-home" },
-  { title: () => ct.tour.reviewTitle, section: () => ct.common.sectionWorks, target: ".crew-review__pane" },
-  { title: () => ct.tour.returnTitle, section: () => ct.common.sectionWorks, target: ".crew-review__decision" },
-  { title: () => ct.tour.guidelinesTitle, section: () => ct.common.sectionEmployees, target: ".crew-employees__guidelines[data-pending]", owner: "rowan" },
-  { title: () => ct.tour.trustTitle, section: () => ct.common.sectionEmployees, target: ".crew-employees__work" },
-  // 抽查（k17 的「這次抽查」卡）與事後更正（k01 的更正紀錄）（#171）
-  { title: () => ct.tour.spotTitle, section: () => ct.common.sectionWorks, target: ".crew-review__spot" },
-  { title: () => ct.tour.correctionTitle, section: () => ct.common.sectionWorks, target: ".crew-review__correction" },
-  { title: () => ct.tour.flowbackTitle, section: () => ct.common.sectionWorks, target: ".crew-review__knowledge" },
+// 每一步：id、標題、應在的畫面（首頁或 crew 的子頁）、標出的區塊（#220：5 步）
+export const TOUR = [
+  { id: "today", title: () => ct.tour.todayTitle, section: null, target: ".crew-home" },
+  { id: "review", title: () => ct.tour.reviewTitle, section: () => ct.common.sectionWorks, target: ".crew-review__pane" },
+  { id: "return", title: () => ct.tour.returnTitle, section: () => ct.common.sectionWorks, target: ".crew-review__decision" },
+  { id: "trust", title: () => ct.tour.trustTitle, section: () => ct.common.sectionEmployees, target: ".crew-employees__work" },
+  { id: "flowback", title: () => ct.tour.flowbackTitle, section: () => ct.common.sectionWorks, target: ".crew-review__knowledge" },
 ] as const;
+/** #220 拿掉的三步：守則、抽查、補記錯誤 */
+export const REMOVED_TOUR_STEPS = ["guidelines", "spot", "correction"] as const;
 
 // 外框包住目標，對話框在畫面內（不被裁掉），沒有橫向捲動
 async function expectSpotOn(page: Page, target: string): Promise<void> {
@@ -345,20 +343,33 @@ async function expectTargetMostlyVisible(page: Page, target: string): Promise<vo
     .toBe(true);
 }
 
-// 從首頁的入口開始走完 8 步；keyboard 時以 Enter 按「下一步」（開始時焦點在「下一步」）。結束後回到首頁不必要：停在最後一步的畫面
-export async function walkTour(page: Page, opts: { keyboard?: boolean } = {}): Promise<void> {
+// 從首頁的入口開始走完 5 步；keyboard 時以 Enter 按「下一步」（開始時焦點在「下一步」）。結束後回到首頁不必要：停在最後一步的畫面
+// 回傳走過的步驟 id（對話框的 data-step）
+export async function walkTour(page: Page, opts: { keyboard?: boolean } = {}): Promise<string[]> {
   await tourButton(page).click();
+  const walked: string[] = [];
   for (const [i, step] of TOUR.entries()) {
     const dialog = tourDialog(page);
     await expect(dialog.getByRole("heading", { level: 2 })).toHaveText(step.title());
-    await expect(dialog).toContainText(crewFill(ct.tour.progress, { current: i + 1, total: TOUR.length }));
+    await expect(dialog).toHaveAttribute("data-step", step.id);
+    walked.push((await dialog.getAttribute("data-step"))!);
+    // 進度：畫面上只寫「N / 5」，輔助技術讀「導覽，第 N 步，共 5 步」（#220）
+    const progress = { current: i + 1, total: TOUR.length };
+    await expect(dialog.locator('.crew-tour__progress [aria-hidden="true"]')).toHaveText(crewFill(ct.tour.progress, progress));
+    await expect(dialog.locator(".crew-tour__progress .visually-hidden")).toHaveText(crewFill(ct.tour.progressLabel, progress));
+    // 沒有 Esc 的提示（#220）
+    await expect(dialog.locator(".crew-tour__hint")).toHaveCount(0);
+    await expect(dialog).not.toContainText("Esc");
     if (step.section === null) await expect(page.locator('[data-view="home"][aria-current="page"]').first()).toBeVisible();
     else await expect(crewSections(page).getByRole("button", { name: step.section(), exact: true })).toHaveAttribute("aria-current", "page");
     await expectSpotOn(page, step.target);
-    // 守則一步（#151）：標出的是 Rowan 卡（有一條等確認）的守則區塊
-    if ("owner" in step) await expect(page.locator(".crew-employees__card", { has: page.locator(step.target) }).first()).toContainText(employeeName(step.owner));
     const last = i === TOUR.length - 1;
+    // 左邊「結束」（ghost），右邊「下一步」或「完成」（primary）
+    const end = dialog.getByRole("button", { name: ct.tour.end, exact: true });
     const button = dialog.getByRole("button", { name: last ? ct.tour.finish : ct.tour.next, exact: true });
+    await expect(end).toHaveClass(/ui-btn--ghost/);
+    await expect(button).toHaveClass(/ui-btn--primary/);
+    expect((await end.boundingBox())!.x).toBeLessThan((await button.boundingBox())!.x);
     if (opts.keyboard) {
       await expect(button).toBeFocused();
       await page.keyboard.press("Enter");
@@ -366,6 +377,7 @@ export async function walkTour(page: Page, opts: { keyboard?: boolean } = {}): P
   }
   await expect(tourDialog(page)).toHaveCount(0);
   await expect(page.locator(".crew-tour__spot")).toHaveCount(0);
+  return walked;
 }
 
 

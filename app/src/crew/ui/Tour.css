@@ -65,11 +65,6 @@
   line-height: 1.6;
 }
 
-.crew-tour__hint {
-  margin: 8px 0 0;
-  font-size: 12px;
-}
-
 .crew-tour__buttons {
   display: flex;
   justify-content: flex-end;
@@ -77,13 +72,9 @@
   margin-top: 12px;
 }
 
-.crew-tour__buttons button {
+/* 觸控目標至少 44px（.ui-btn 的 --ui-hit 在桌機是 40px） */
+.crew-tour__buttons .ui-btn {
   min-height: 44px;
-  padding: 0 14px;
-}
-
-.crew-tour__next {
-  font-weight: 600;
 }
 
 /* 手機與平板：左右各留 16px；下方讓出底部分頁列，上方讓出頂端列 */
@@ -102,9 +93,5 @@
 
   .crew-tour[data-place="top"] {
     top: 76px;
-  }
-
-  .crew-tour__hint {
-    display: none;
   }
 }

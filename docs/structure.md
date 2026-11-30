@@ -310,7 +310,7 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/SourceOrigin.css`：原文面板的「這條知識經過的把關」區塊（#147）與「這條守則的來歷」區塊（#149：已收回時淡色底與左側色條）
 - `ui/SourceOrigin.tsx`：原文的接入點：回流的文件在原文面板（`ui/SourcePanel.tsx`、`ui/SourceSheet.tsx` 的 `origin`）顯示「這條知識經過的把關」（#147：「{員工} 整理・{驗收者} 驗收通過（日期）」與當時的審查層級、退回次數、自動檢查、依照的守則），「看這次驗收」切到「工作與驗收」的那一件（`App.tsx` 經 `CrewPage` 的 `request`；測試在 `SourceOrigin.test.ts`）；守則的文件顯示「這條守則的來歷」（#149）
 - `ui/today.ts`：首頁「等你決定」的資料整理（`readDecisions()`：建議改看重點、等確認的守則與開頭文字（#145、#217），只給能驗收的身分）與 `canReviewOf()`；測試在 `today.test.ts`
-- `ui/tour-steps.ts`：第一次來的導覽（#122）的步驟與目標區塊、看過的紀錄（`localStorage`，讀寫包在 try/catch，讀不到時當成沒看過）、對話框的位置、驗收與退回的步驟打開 demo 的 s14（#202）、回流那一步的工作（`readTourFlowback()`；測試在 `tour-steps.test.ts`）
+- `ui/tour-steps.ts`：第一次來的導覽（#122）的步驟（5 步，#220）與目標區塊、看過的紀錄（`localStorage`，讀寫包在 try/catch，讀不到時當成沒看過）、對話框的位置、驗收與退回的步驟打開 demo 的 s14（#202）、回流那一步的工作（`readTourFlowback()`；測試在 `tour-steps.test.ts`）
 - `ui/Tour.css`：第一次來的導覽的入口按鈕（#217）、導覽對話框與標出區塊的外框（只用 theme 的 CSS 變數）
 - `ui/Tour.tsx`：第一次來的導覽：首頁 `headerActions` 插槽的入口按鈕（`CrewTourButton`，不自動彈出，看過後不顯示，#217）與逐步切到首頁或 crew 頁、標出區塊的對話框（`CrewTour`，`App.tsx` 提供切換畫面；`Esc` 結束）
 - `ui/trust-report.ts`：「紀錄」的統計表（#121、#210）：`trustReport()` 以 `readTrust()` 的列與紀錄的事件整理每個「員工 × 工作類型」的驗收次數、第一次就通過、三種退回原因、目前審查方式、抽查、補記錯誤與錯在沒標記的地方（純函式；測試在 `trust-report.test.ts`）
@@ -376,7 +376,7 @@ Playwright 的端對端測試（`*.spec.ts`）；設定在根目錄的 `playwrig
 - `crew-guideline-documents.spec.ts`：守則進知識庫（#149）：確認 g02 後知識庫出現文件、原文的「這條守則的來歷」（生效中、已收回）、「到員工頁」與「看那次退回」（1280 與 390），一般員工的可見範圍；只在有 `crew/demo.json` 的客戶執行
 - `crew-overview.spec.ts`：AI 員工頁的看板（#134 的「總覽」；#191 起是「工作」的「看板」）：篩選列與專案進度、4 欄的標題與件數上限、「另 N 件」與「全部」的去處、拿掉的元素、點工作切回清單、員工與訪客的呈現（1280 與 390，#202）；只在有 `crew/demo.json` 的客戶執行
 - `crew-sections.spec.ts`：AI 員工的 4 個子頁（#191）：工作的「清單｜看板」、員工頁的審查方式（同意與收回）、紀錄的「事件｜統計」、從首頁「等你決定」、驗收面板與統計表的數字點過去的位置（1280 與 390）；只在有 `crew/demo.json` 的客戶執行
-- `crew-tour.spec.ts`：第一次來的導覽（#122）：首頁頁首的入口按鈕（#217）、8 步、鍵盤與 `Esc`（1280 與 390）；只在有 `crew/demo.json` 的客戶執行
+- `crew-tour.spec.ts`：第一次來的導覽（#122）：首頁頁首的入口按鈕（#217）、5 步（#220）、鍵盤與 `Esc`（1280 與 390）；只在有 `crew/demo.json` 的客戶執行
 - `demo.spec.ts`：線上 demo 的設定，只在 `VITE_ONLINE_DEMO=1` 的 build 執行
 - `entry-touch.spec.ts`：入口（手機與平板）與觸控目標（#255 PR 4）
 - `evals-desktop.spec.ts`：桌機的評測台與品質報告（1440×900，#347）

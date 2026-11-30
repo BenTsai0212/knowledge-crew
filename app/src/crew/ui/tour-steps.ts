@@ -1,4 +1,4 @@
-// 第一次來的導覽（#122）：步驟、目標區塊、看過的紀錄與對話框位置的純函式；畫面在 Tour.tsx。
+// 第一次來的導覽（#122；#220 起 5 步：今天的工作／驗收／退回／審查方式／收進知識庫）：步驟、目標區塊、看過的紀錄與對話框位置的純函式；畫面在 Tour.tsx。
 // 每一步切到對應的畫面（首頁或 crew 頁的某個位置），再以 CSS 選擇器找出要標出的區塊。
 import type { Database } from "../../db/database";
 import type { CrewScreenKeys } from "../i18n";
@@ -24,24 +24,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   { id: "today", title: "todayTitle", body: "todayBody", go: { kind: "home" }, targets: [".crew-home", ".home__top"] },
   { id: "review", title: "reviewTitle", body: "reviewBody", go: WORKS, targets: [".crew-review__pane", ".crew-review__panel"] },
   { id: "return", title: "returnTitle", body: "returnBody", go: WORKS, targets: [".crew-review__decision", ".crew-review__panel"] },
-  {
-    id: "guidelines",
-    title: "guidelinesTitle",
-    body: "guidelinesBody",
-    go: { kind: "crew", target: { section: "employees" } },
-    // 有等確認守則的員工卡（demo 是 Rowan）；沒有時是第一張卡的守則區塊（#151）
-    targets: [".crew-employees__guidelines[data-pending]", ".crew-employees__guidelines"],
-  },
   { id: "trust", title: "trustTitle", body: "trustBody", go: { kind: "crew", target: { section: "employees" } }, targets: [".crew-employees__work", ".crew-employees"] },
-  // 抽查（#166）：demo 的 k17 是 Linden 看重點期間的第 5 件；事後更正（#164）：demo 的 k01 已通過後更正（#171）
-  { id: "spot", title: "spotTitle", body: "spotBody", go: { kind: "crew", target: { section: "works", assignmentId: "k17" } }, targets: [".crew-review__spot", ".crew-review__panel"] },
-  {
-    id: "correction",
-    title: "correctionTitle",
-    body: "correctionBody",
-    go: { kind: "crew", target: { section: "works", assignmentId: "k01" } },
-    targets: [".crew-review__correction", ".crew-review__panel"],
-  },
   { id: "flowback", title: "flowbackTitle", body: "flowbackBody", go: { kind: "flowback" }, targets: [".crew-review__knowledge", ".crew-review__panel"] },
 ];
 

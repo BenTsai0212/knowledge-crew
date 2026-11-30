@@ -1,5 +1,6 @@
 // 第一次來的導覽（#122）：步驟、看過的紀錄、對話框的位置，以及回流知識庫那一步選到的工作。
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { fill } from "../../client/i18n";
 import { clientConfig } from "../../client/load";
 import { openDatabase, type Database } from "../../db/database";
 import { crewMigrations } from "../db/migrate";
@@ -27,18 +28,17 @@ const lang = clientConfig.client.defaultLanguage;
 const DB_TIMEOUT = 20_000;
 
 describe("TOUR_STEPS", () => {
-  it("8 步：今天的工作 → 驗收面板 → 退回原因 → 守則 → 信任 → 抽查 → 事後更正 → 回流知識庫（#171）", () => {
-    expect(TOUR_STEPS.map((s) => s.id)).toEqual(["today", "review", "return", "guidelines", "trust", "spot", "correction", "flowback"]);
-    expect(TOUR_STEPS.map((s) => s.go.kind)).toEqual(["home", "crew", "crew", "crew", "crew", "crew", "crew", "flowback"]);
+  it("5 步：今天的工作 → 驗收 → 退回 → 審查方式 → 收進知識庫（#220）", () => {
+    expect(TOUR_STEPS.map((s) => s.id)).toEqual(["today", "review", "return", "trust", "flowback"]);
+    expect(TOUR_STEPS.map((s) => s.go.kind)).toEqual(["home", "crew", "crew", "crew", "flowback"]);
   });
 
-  it("抽查與事後更正切到「工作與驗收」並選取 demo 的 k17、k01，退路是驗收面板（#171）", () => {
-    const spot = TOUR_STEPS.find((s) => s.id === "spot")!;
-    expect(spot.go).toEqual({ kind: "crew", target: { section: "works", assignmentId: "k17" } });
-    expect(spot.targets).toEqual([".crew-review__spot", ".crew-review__panel"]);
-    const correction = TOUR_STEPS.find((s) => s.id === "correction")!;
-    expect(correction.go).toEqual({ kind: "crew", target: { section: "works", assignmentId: "k01" } });
-    expect(correction.targets).toEqual([".crew-review__correction", ".crew-review__panel"]);
+  it("守則、抽查、補記錯誤三步不在導覽中，文字也已移除（#220）", () => {
+    for (const id of ["guidelines", "spot", "correction"]) expect(TOUR_STEPS.map((s) => s.id)).not.toContain(id);
+    for (const language of clientConfig.client.languages) {
+      const keys = Object.keys(crewStrings("tour", language));
+      for (const gone of ["guidelinesTitle", "guidelinesBody", "spotTitle", "spotBody", "correctionTitle", "correctionBody", "escHint", "dialogLabel"]) expect(keys, language).not.toContain(gone);
+    }
   });
 
   it("驗收與退回的步驟打開 demo 的 s14（#202：手機進到「工作」不自動打開）", () => {
@@ -46,15 +46,9 @@ describe("TOUR_STEPS", () => {
   });
 
   // #217：首頁的入口是頁首的「第一次來？看導覽」，不寫步數（原本的入口小卡寫步數，#171）
-  it("8 步；首頁入口按鈕的文字不寫步數", () => {
-    expect(TOUR_STEPS).toHaveLength(8);
-    for (const language of clientConfig.client.languages) expect(crewStrings("tour", language).homeButton, language).not.toMatch(/\d|Eight/);
-  });
-
-  it("守則一步切到「員工」，先標出有等確認守則的區塊（#151）", () => {
-    const step = TOUR_STEPS.find((s) => s.id === "guidelines")!;
-    expect(step.go).toEqual({ kind: "crew", target: { section: "employees" } });
-    expect(step.targets).toEqual([".crew-employees__guidelines[data-pending]", ".crew-employees__guidelines"]);
+  it("5 步；首頁入口按鈕的文字不寫步數", () => {
+    expect(TOUR_STEPS).toHaveLength(5);
+    for (const language of clientConfig.client.languages) expect(crewStrings("tour", language).homeButton, language).not.toMatch(/\d|Five/);
   });
 
   it("審查方式一步切到「員工」（#191：原本的「信任」子頁移到員工卡內），標出第一個審查方式的列", () => {
@@ -72,6 +66,22 @@ describe("TOUR_STEPS", () => {
         expect(t[step.body], `${step.id}.${language}`).not.toBe("");
       }
     }
+  });
+
+  // #220：每步一句話，中文不含標點與空白 30 字內；英文 20 個字內
+  it("中文每步的說明不含標點與空白 30 字內，英文 20 個字內", () => {
+    const zh = crewStrings("tour", "zh-TW");
+    const en = crewStrings("tour", "en");
+    for (const step of TOUR_STEPS) {
+      expect(zh[step.body].replace(/[\p{P}\p{S}\s]/gu, "").length, step.id).toBeLessThanOrEqual(30);
+      expect(en[step.body].split(/\s+/).filter(Boolean).length, step.id).toBeLessThanOrEqual(20);
+    }
+  });
+
+  it("進度畫面上寫「N / 5」，輔助技術讀「導覽，第 N 步，共 5 步」（#220）", () => {
+    const zh = crewStrings("tour", "zh-TW");
+    expect(fill(zh.progress, { current: 2, total: TOUR_STEPS.length }, "zh-TW")).toBe("2 / 5");
+    expect(fill(zh.progressLabel, { current: 2, total: TOUR_STEPS.length }, "zh-TW")).toBe("導覽，第 2 步，共 5 步");
   });
 });
 
