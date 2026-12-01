@@ -29,13 +29,14 @@ export function useTimelineMarks(
       current = false;
     };
   }, [db, identity, enabled]);
-  const t = crewStrings("knowledge", language);
+  // 沒有 AI 員工的客戶沒有 crew 的翻譯檔（crewStrings() 會拋錯）：只在有標示的文件才讀文字
+  const t = () => crewStrings("knowledge", language);
   return (documentId) => ({
     icon: marks.guidelines.has(documentId) && (
-      <svg className="crew-timeline-guideline" width="16" height="16" viewBox="0 0 24 24" role="img" aria-label={t.timelineGuideline}>
+      <svg className="crew-timeline-guideline" width="16" height="16" viewBox="0 0 24 24" role="img" aria-label={t().timelineGuideline}>
         <path d={BOOKMARK} fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
       </svg>
     ),
-    badge: marks.corrected.has(documentId) && <span className="badge danger">{t.timelineCorrected}</span>,
+    badge: marks.corrected.has(documentId) && <span className="badge danger">{t().timelineCorrected}</span>,
   });
 }
