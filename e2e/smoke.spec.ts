@@ -1,6 +1,6 @@
 // 冒煙測試（#66）：各頁籤能打開並完成基本操作。/api/ask 一律是假的回應（support/fake-ask.ts）。
 import { expect, test } from "@playwright/test";
-import { EVALS_PATH, expandTimelineEntry, openApp, openTab, presetQuestions, s, sourcePanel, switchIdentity, uploadAndReview } from "./support/app";
+import { EVALS_PATH, expandTimelineEntry, openApp, openTab, presetQuestions, s, sourcePanel, switchIdentity, uploadAndReview, uploadButton } from "./support/app";
 import { access, language, NO_REVIEWER, NO_REVIEWING_UPLOADER, NO_UPLOADER, reviewer, reviewingUploader, uploader } from "./support/client";
 import { FAKE_ANSWER_LEAD } from "./support/fake-ask";
 
@@ -76,7 +76,7 @@ test("上傳：可見等級預設為各身分能選的最嚴格等級，不指�
     await expect(page.locator("label").filter({ hasText: new RegExp(`^${literal(s.uploadVisibility)}`) }).locator("select")).toHaveValue(level.id);
 
     await page.getByLabel(s.uploadFile).setInputFiles("e2e/fixtures/upload-note.md");
-    await page.getByRole("button", { name: s.uploadPreview }).click();
+    await uploadButton(page).click();
     const dialog = page.getByRole("dialog", { name: s.uploadConfirmTitle });
     const audience = dialog.locator("dt").filter({ hasText: new RegExp(`^${literal(s.uploadAudience)}$`) }).locator("xpath=following-sibling::dd");
     const expected = access.roles.filter((r) => rank.get(r.visibility)! >= max).map((r) => r.label[language]);

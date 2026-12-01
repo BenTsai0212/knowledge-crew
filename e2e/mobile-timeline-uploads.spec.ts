@@ -4,7 +4,7 @@
 // 「更多」的數字是 0 時沒有徽章。每一步檢查沒有橫向捲動、觸控目標至少 44px，截圖附在測試報告（CI 的 E2E artifact）。
 // /api/ask 一律是假的回應（openApp）
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { field, gotoView, openApp, s, switchIdentity } from "./support/app";
+import { field, gotoView, openApp, s, switchIdentity, uploadButton } from "./support/app";
 import { NO_REVIEWER, NO_UPLOADER, nonReviewer, reviewer, uploader } from "./support/client";
 import { hasCrewDemo } from "./support/crew";
 import { FAKE_ENTITY_NAME } from "./support/fake-ask";
@@ -80,10 +80,10 @@ test("上傳：h1 與分段切換、提示是說明列、確認視窗只有一�
   const mineTab = tabs.getByRole("tab", { name: s.myUploads.tabMine });
   await expect(newTab).toHaveAttribute("aria-selected", "true");
   await expect(page.locator("section.card.upload")).toHaveCount(0);
-  // 提示：surfaceRaised 底的說明列，不是外框
-  const hint = root.locator(".upload-hint");
-  await expect(hint).toHaveCSS("background-color", await tokenColor(page, "surfaceRaised"));
-  await expect(hint).toHaveCSS("border-top-style", "none");
+  // 少字版（knowledge-crew #222）：上方沒有提示條；標題、語言、可見等級窄時上下排，「上傳」在最下方
+  await expect(root.locator(".upload-hint")).toHaveCount(0);
+  const titleBox = (await field(page, s.uploadDocTitle, "input").boundingBox())!;
+  expect((await field(page, s.uploadLanguage, "select").boundingBox())!.y).toBeGreaterThan(titleBox.y + titleBox.height);
   await expectTouchTargets(tabs.getByRole("tab"));
   expect(await noHorizontalScroll(page)).toBe(true);
   await screenshot(page, testInfo, "upload-new-390px.png");
@@ -91,7 +91,7 @@ test("上傳：h1 與分段切換、提示是說明列、確認視窗只有一�
   // 確認視窗：只有五段進度列與目前步驟；沒有四步進度與萃取的進度條
   await page.getByPlaceholder(s.uploadPastePlaceholder).fill(`${FAKE_ENTITY_NAME} 負責檢查手機的上傳頁。`);
   await field(page, s.uploadDocTitle, "input").fill(title);
-  await page.getByRole("button", { name: s.uploadPreview }).click();
+  await uploadButton(page).click();
   const dialog = page.getByRole("dialog", { name: s.uploadConfirmTitle });
   await dialog.getByRole("button", { name: s.uploadSubmit, exact: true }).click();
   await expect(dialog.getByText(s.uploadDone)).toBeVisible();

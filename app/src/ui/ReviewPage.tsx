@@ -105,6 +105,8 @@ interface Props {
   desktop?: boolean;
   // 手機（≤ 600px，展示模式除外，#282）：需要決定的項目畫成一行摘要、以底部面板處理，「核准這份文件的全部」固定在下方
   phone?: boolean;
+  // 清單下方的一行（knowledge-crew #222：有 AI 員工時說明交件在哪裡驗收）；不傳時不顯示
+  footer?: ReactNode;
 }
 
 // 撤銷的對象：決定 id 與這次寫入的項目 id（撤銷後這些列在原位重新展開，#243）
@@ -129,7 +131,7 @@ const typeColor = (type: string) => knowledgeModel.entityTypes.find((t) => t.id 
 // 待審實體沒有主要名稱（name），依介面語言取 names
 const pendingName = (e: ReviewEntity, language: string) => e.names[language] || Object.values(e.names)[0] || e.id;
 
-export function ReviewPage({ db, identity, language, extracting, onOpenSource, onChanged, onGotoGraph, onGotoUpload, onViewInGraph, desktop = false, phone = false }: Props) {
+export function ReviewPage({ db, identity, language, extracting, onOpenSource, onChanged, onGotoGraph, onGotoUpload, onViewInGraph, desktop = false, phone = false, footer }: Props) {
   const s = strings(language);
   const [tab, setTab] = useState<Tab>("pending");
   const ids = useId();
@@ -881,7 +883,6 @@ export function ReviewPage({ db, identity, language, extracting, onOpenSource, o
         lead={s.reviewLead}
         actions={
           <button type="button" className="ui-btn ui-btn--sm review-refresh" disabled={busy} onClick={refresh}>
-            <span aria-hidden="true">↻</span>
             {s.reviewRefresh}
           </button>
         }
@@ -1204,6 +1205,7 @@ export function ReviewPage({ db, identity, language, extracting, onOpenSource, o
           );
         })}
       </div>
+      {footer}
       {sheet !== null && (
         <BottomSheet open={sheetView?.open ?? false} onClose={() => setSheet(null)} title={sheetView?.title ?? ""} language={language} className="review-sheet">
           {sheetView?.body}

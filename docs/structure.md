@@ -133,7 +133,7 @@
 - `RequestAsk.tsx`：上傳者首頁「有更新」的請上傳者確認（提問、選項與回答；ADR 0011，見 `docs/extraction.md`「待審頁的接縫」）
 - `requests.ts`：切換身分或語言時捨棄進行中的提問
 - `review-helpers.ts`：待審頁的核准計畫
-- `ReviewPage.tsx`：待審頁（含「說法不同」的並列與處理；桌機照畫板 `F-Review`、`F-Empty`，#345）
+- `ReviewPage.tsx`：待審頁（含「說法不同」的並列與處理；桌機照畫板 `F-Review`、`F-Empty`，#345）；`footer` 是 knowledge-crew 的接入點（清單下方的一行，#222）
 - `same-name.ts`：問答的同名反問：問題提到的同類型、同顯示名稱的實體與選項（ADR 0012 決定 1，見 `docs/qa.md`「同名」）
 - `script.ts`：劇本的純函式（分組與順序、第 N／M 題、已問過、是否切換身分）
 - `ScriptPanel.tsx`：展示模式問答頁左欄的劇本（畫板 `H-QA`，#349），見 `docs/qa.md`「展示模式」
@@ -234,7 +234,7 @@
 
 ### `app/src/crew/`
 
-knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew 的功能只放這裡。介面文字只經 `i18n.ts` 讀 `client/i18n/crew/`；knowledge-kit 檔案的接入點只限 ADR 0004 的清單（`App.tsx`、`ui/online-demo.ts`、`ui/Sidebar.tsx`、`ui/layout.ts`、`vitest.config.ts`、本文件，以及 ADR 0004 修訂加入的 `e2e/mobile.spec.ts`、`e2e/mobile-pages.spec.ts`、`e2e/tablet.spec.ts`，與 crew ADR 0005 加入的 `ui/SignInPanel.tsx`、`ui/sign-in.ts`，以及 ADR 0004 的 2026-11-22 修訂加入的原文元件 `ui/SourcePanel.tsx`、`ui/SourceSheet.tsx`，與 #96 加入的 `ui/HomePage.tsx`、`ui/app.css`（`.crew-tab-count`），與 #207 加入的 `ui/QuestionPanel.tsx`（`presetsOnly`）、#222 加入的 `ui/TimelinePage.tsx`（`decorate`）、`ui/UploadPage.tsx`（`sample`、`extractNote`），與 #122 加入的 `ui/access-code.test.ts`（`localStorage` 的例外加上 `crew/ui/tour-steps.ts`））。
+knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew 的功能只放這裡。介面文字只經 `i18n.ts` 讀 `client/i18n/crew/`；knowledge-kit 檔案的接入點只限 ADR 0004 的清單（`App.tsx`、`ui/online-demo.ts`、`ui/Sidebar.tsx`、`ui/layout.ts`、`vitest.config.ts`、本文件，以及 ADR 0004 修訂加入的 `e2e/mobile.spec.ts`、`e2e/mobile-pages.spec.ts`、`e2e/tablet.spec.ts`，與 crew ADR 0005 加入的 `ui/SignInPanel.tsx`、`ui/sign-in.ts`，以及 ADR 0004 的 2026-11-22 修訂加入的原文元件 `ui/SourcePanel.tsx`、`ui/SourceSheet.tsx`，與 #96 加入的 `ui/HomePage.tsx`、`ui/app.css`（`.crew-tab-count`），與 #207 加入的 `ui/QuestionPanel.tsx`（`presetsOnly`）、#222 加入的 `ui/TimelinePage.tsx`（`decorate`）、`ui/ReviewPage.tsx`（`footer`）、`ui/UploadPage.tsx`（`sample`、`extractNote`），與 #122 加入的 `ui/access-code.test.ts`（`localStorage` 的例外加上 `crew/ui/tour-steps.ts`））。
 
 - `db/constraints.test.ts`：crew migration 的 CHECK 與 UNIQUE
 - `db/migrate.ts`：crew 的 migration 清單（版本加 `crew/` 前綴，由 `openDatabase()` 的 `migrations` 選項套用；測試在 `migrate.test.ts`）
@@ -281,6 +281,7 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/home-today.ts`：首頁的 crew 區塊的資料整理（#96、#217，設計規格 v5 第 3 節）：`readHomeToday()`（待驗收沿用 `readWorkList()`，等你決定是 `readDecisions()`）、`homeSummary()`（頁首的一行）、`homeRowStatus()`、`guidelineNote()`、`workTarget()`／`decideTarget()`、`awaitingCount()`；測試在 `home-today.test.ts`
 - `ui/HomeToday.css`：首頁的「今天的工作」：分組、總結與主要按鈕（列與卡片沿用首頁的 `home__*`）
 - `ui/HomeToday.tsx`：首頁的接入點（#96、#217）：`useCrewToday()`（App 讀一次，首頁、側欄與子導覽共用）、`HomeTodaySummary`（頁首的一行）、`HomeCrewGrid`（兩欄：今天的工作前 5 件、等你決定、最近的變化 3 則；空的卡片不顯示）、`CrewHomeAsk`（兩欄下方的問知識庫，`askSection` 插槽）、`CrewTabCount`（側欄與手機導覽「AI 員工」的待驗收件數）
+- `ui/KitReviewHint.tsx`：待審的接入點（#222 PR 3）：給 `ReviewPage` 的 `footer`，清單下方一行「AI 員工的交件在「AI 員工 › 工作」驗收。」（看得到 AI 員工頁時才傳入）
 - `ui/labels.ts`：各畫面共用的名稱（`workTypeLabel()`：工作類型名稱，沒有翻譯時顯示 id）
 - `ui/ledger.ts`：「紀錄」的事件的資料整理（`readLedger()`：交辦、交件、驗收、層級決定與改回逐項看、守則的事件（#145：提出、記成、確認、修改後確認、不採用、收回，由守則與決定推得，每個事件帶當時的文字）、補記錯誤，依時間新到舊；交件與驗收的 `spot`（#210，由 `spotChecks()` 推得）；`filterLedger()`：依員工與事件篩選（審查方式改變、退回、守則、補記錯誤）；`ledgerEmployees()`：員工選單的選項；`ledgerTone()`：層級改變與退回（做錯了）的樣式；測試在 `ledger.test.ts`）
 - `ui/LedgerView.tsx`：「紀錄」的事件表（#210 照 v5 的 15-records.html）：日期、事件、員工、工作四欄（`ui-tbl`，手機每列一張），審查方式改變與補記錯誤是灰底列，抽查的交件與驗收有「抽查」徽章，人做的審查方式改變寫「・你」；工作名稱打開那一件（#202）；「更早的紀錄」；只讀

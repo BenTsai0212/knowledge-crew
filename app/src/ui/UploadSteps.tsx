@@ -1,4 +1,4 @@
-// 上傳頁頁首的五個步驟（#242）：完成的步驟下方是 primary 細條，進行中的顯示真實數字（例如批次 2／3）。
+// 上傳頁頁首的步驟（#242；knowledge-crew #222 起是上傳、整理、審核三步）：完成的步驟下方是 primary 細條，進行中的顯示真實數字（例如批次 2／3）。
 // 步驟的狀態由 upload-helpers.ts 的 uploadSteps() 算出。
 // 手機（compact，#282）縮成一條進度列（每步一段，填滿比例由 stepBar() 算出），下方一行寫目前步驟與真實批數
 import type { CSSProperties } from "react";
@@ -15,10 +15,8 @@ export function UploadSteps({ steps, language, compact = false }: Props) {
   const s = strings(language);
   const names: Record<UploadStepName, string> = {
     upload: s.uploadStepUpload,
-    chunk: s.uploadStepChunk,
-    extract: s.uploadStepExtract,
+    organize: s.uploadStepOrganize,
     review: s.uploadStepReview,
-    merge: s.uploadStepMerge,
   };
   const detail = (d: UploadStepDetail) =>
     d.kind === "passages"

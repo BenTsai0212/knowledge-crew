@@ -1,5 +1,5 @@
 // 桌機的評測台與品質報告（#347，畫板 docs/design/v1/boards/F-Evals.dc.html、J-Report.dc.html）：1440×900 時評測台有 h1、
-// 按鈕列三個按鈕（開始評測、下載 JSON、下載品質報告）；跑完評測後總覽是表格、點一列在下方展開，「下載品質報告」直接用這次的結果產生，
+// 設定卡片只有「開始評測」，「下載 JSON」「下載品質報告」在頁首右側（knowledge-crew #222，07-evals.html）；跑完評測後總覽是表格、點一列在下方展開，「下載品質報告」直接用這次的結果產生，
 // HTML 有兩個以上的頁面區塊（section.page）與每頁的頁碼。截圖附在報告（evals-1440px.png、quality-report.png）。
 // /api/ask 一律是假的回應（openApp）；語意模型的下載被擋下，選用語意向量的客戶以 keyword-hash 評測
 import { readFileSync } from "node:fs";
@@ -9,7 +9,9 @@ import { NO_REVIEWER, reviewer } from "./support/client";
 
 const screenshot = async (page: Page, testInfo: TestInfo, name: string) =>
   testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
-const actions = (page: Page) => page.locator(".eval-actions button");
+// 開始評測在設定卡片；下載 JSON、下載品質報告在頁首右側（knowledge-crew #222）
+const start = (page: Page) => page.locator(".eval-actions button");
+const downloads = (page: Page) => page.locator(".eval-header .ui-page-head__actions button");
 const pageLabel = (page: number, pages: number) => s.evalReport.page.replace("{page}", String(page)).replace("{pages}", String(pages));
 
 test.describe("1440×900", () => {
@@ -22,23 +24,24 @@ test.describe("1440×900", () => {
     await openTab(page, s.tabEvals);
   });
 
-  test("頁首 h1、按鈕列三個按鈕；評測前只能開始評測", async ({ page }) => {
+  test("頁首 h1、右側是兩個下載；設定卡片只有開始評測；評測前只能開始評測", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1, name: s.tabEvals })).toBeVisible();
-    await expect(actions(page)).toHaveText([s.evalStart, s.evalDownload, s.evalReport.download]);
-    await expect(actions(page).nth(0)).toBeEnabled();
-    await expect(actions(page).nth(1)).toBeDisabled();
-    await expect(actions(page).nth(2)).toBeDisabled();
-    // 三個按鈕在同一列
-    const tops = await actions(page).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    await expect(start(page)).toHaveText([s.evalStart]);
+    await expect(downloads(page)).toHaveText([s.evalDownload, s.evalReport.download]);
+    await expect(start(page)).toBeEnabled();
+    await expect(downloads(page).nth(0)).toBeDisabled();
+    await expect(downloads(page).nth(1)).toBeDisabled();
+    // 兩個下載在頁首的同一列、h1 的右側（knowledge-crew #222：原本與開始評測同一列）
+    const tops = await downloads(page).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
     expect(new Set(tops).size).toBe(1);
   });
 
   test("跑完評測：總覽是表格、點一列在下方展開；品質報告有兩頁以上與頁碼", async ({ page }, testInfo) => {
     test.setTimeout(300_000);
-    await actions(page).nth(0).click();
+    await start(page).click();
     const dialog = page.getByRole("dialog", { name: s.evalConfirmTitle });
     await dialog.getByRole("button", { name: s.evalConfirmStart, exact: true }).click();
-    await expect(actions(page).nth(2)).toBeEnabled({ timeout: 240_000 });
+    await expect(downloads(page).nth(1)).toBeEnabled({ timeout: 240_000 });
 
     await expect(page.locator(".eval-summary table")).toBeVisible();
     await expect(page.locator(".eval-summary tbody tr")).toHaveCount(4);
@@ -56,7 +59,7 @@ test.describe("1440×900", () => {
     await expect(question).toHaveAttribute("aria-expanded", "false");
 
     const download = page.waitForEvent("download");
-    await actions(page).nth(2).click();
+    await downloads(page).nth(1).click();
     const html = readFileSync((await (await download).path())!, "utf8");
     const pages = html.match(/<section class="page /g)?.length ?? 0;
     expect(pages).toBeGreaterThanOrEqual(2);

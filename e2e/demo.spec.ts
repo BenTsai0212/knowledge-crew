@@ -1,7 +1,7 @@
 // 線上 demo 的設定（#100，docs/qa.md「線上 demo」）：只在 VITE_ONLINE_DEMO=1 的 build 執行（playwright.config.ts）。
 // 公開試用碼預先填入、問答與上傳頁的提醒、評測台隱藏，上傳與待審照常可用。/api/ask 一律是假的回應。
 import { expect, test, type Page } from "@playwright/test";
-import { blockModelDownload, chooseAccount, identitySheet, openTab, presetQuestions, s, switchIdentity, tab, signInPanel, uploadAndReview } from "./support/app";
+import { blockModelDownload, chooseAccount, identitySheet, openTab, presetQuestions, s, switchIdentity, tab, signInPanel, uploadAndReview, uploadButton } from "./support/app";
 import { NO_REVIEWER, NO_REVIEWING_UPLOADER, reviewer, reviewingUploader } from "./support/client";
 import { hasCrewDemo } from "./support/crew";
 import { FAKE_ANSWER_LEAD, routeFakeAsk } from "./support/fake-ask";
@@ -72,7 +72,14 @@ test("上傳頁提醒內容會傳給模型供應商；上傳後萃取的實體�
   await start(page);
   await switchIdentity(page, reviewingUploader!.id);
   await openTab(page, s.tabUpload);
-  await expect(page.getByText(s.demoUploadNotice)).toBeVisible();
+  // knowledge-crew #222：「上傳」旁一行小字；傳給模型供應商的提醒在確認視窗中送出之前
+  await expect(page.locator(".upload-submit").getByText(s.demoUploadHint)).toBeVisible();
+  await page.getByLabel(s.uploadFile).setInputFiles("e2e/fixtures/upload-note.md");
+  await uploadButton(page).click();
+  const dialog = page.getByRole("dialog", { name: s.uploadConfirmTitle });
+  await expect(dialog.getByText(s.demoUploadNotice)).toBeVisible();
+  await dialog.getByRole("button", { name: s.uploadBack }).click();
+  await expect(dialog).toBeHidden();
   await uploadAndReview(page);
 });
 

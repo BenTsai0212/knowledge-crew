@@ -1,0 +1,6 @@
+/* 待審清單下方的一行（#222 PR 3）：與 06-kit-review.html 的 .hint 相同，小字、次要色 */
+.crew-kit-review-hint {
+  margin: 0.75rem 0 0;
+  font-size: 0.85rem;
+  color: var(--color-textMuted);
+}

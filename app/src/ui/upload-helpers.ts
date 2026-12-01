@@ -39,9 +39,9 @@ export function passagesWordCount(passages: readonly string[]): number {
   return passages.reduce((n, p) => n + wordCount(p), 0);
 }
 
-// 頁首的五個步驟（#242）：上傳 → 切段 → 模型萃取 → 人工審核 → 併入圖譜。
-// 上傳頁不知道審核進度：萃取完成後「人工審核」為進行中並顯示送審筆數，「併入圖譜」保持未完成（#242 決定 3）
-export type UploadStepName = "upload" | "chunk" | "extract" | "review" | "merge";
+// 頁首的三個步驟（#242；knowledge-crew #222 PR 3 起由五步併成三步）：上傳 → 整理（切段與模型萃取）→ 審核（人工審核與併入圖譜）。
+// 上傳頁不知道審核進度：萃取完成後「審核」為進行中並顯示送審筆數（#242 決定 3）
+export type UploadStepName = "upload" | "organize" | "review";
 export type UploadStepStatus = "done" | "active" | "todo";
 // batch 的 done 是顯示的批次（執行中的那一批，沒有執行中時是完成的批數）；finished 是已完成的批數（手機進度列的填滿比例）
 export type UploadStepDetail =
@@ -73,20 +73,21 @@ export function uploadSteps(p: UploadProgress): UploadStep[] {
   const running = batches.findIndex((b) => b.status === "running");
   const sent = batches.reduce((n, b) => n + b.entities + b.relations, 0);
   const read = p.passages !== null;
+  // 整理的細節：萃取開始後是批次，之前（已切段）是段落數
+  const organize: UploadStepDetail | undefined =
+    batches.length > 0
+      ? { kind: "batch", done: running >= 0 ? running + 1 : finished, finished, total: batches.length }
+      : read
+        ? { kind: "passages", count: p.passages! }
+        : undefined;
   return [
     { name: "upload", status: p.hasInput || read ? "done" : "active" },
     {
-      name: "chunk",
-      status: read ? "done" : p.hasInput || p.parsing ? "active" : "todo",
-      ...(read && { detail: { kind: "passages", count: p.passages! } }),
-    },
-    {
-      name: "extract",
-      status: extracted ? "done" : p.written ? "active" : "todo",
-      ...(p.batches !== null && batches.length > 0 && { detail: { kind: "batch", done: running >= 0 ? running + 1 : finished, finished, total: batches.length } }),
+      name: "organize",
+      status: extracted ? "done" : p.hasInput || p.parsing || read || p.written ? "active" : "todo",
+      ...(organize !== undefined && { detail: organize }),
     },
     { name: "review", status: extracted ? "active" : "todo", ...(extracted && { detail: { kind: "sent", count: sent } }) },
-    { name: "merge", status: "todo" },
   ];
 }
 
@@ -164,8 +165,8 @@ export function flyPath(from: Box, to: Box, size: number): FlyPath {
 export const sentForReview = (steps: readonly UploadStep[]): boolean =>
   steps.some((s) => s.name === "review" && s.status === "active" && s.detail?.kind === "sent" && s.detail.count > 0);
 
-// 手機的進度列（#282，docs/design.md「時間軸、上傳、待審、評測台與更多（手機）」）：五步各一段，完成的段填滿；
-// 進行中的段依真實進度填滿（模型萃取是完成的批數／總批數，其他步驟沒有可量的進度，為 0）。
+// 手機的進度列（#282，docs/design.md「時間軸、上傳、待審、評測台與更多（手機）」）：每步一段，完成的段填滿；
+// 進行中的段依真實進度填滿（整理在萃取中是完成的批數／總批數，其他時候沒有可量的進度，為 0）。
 // current 是下方一行寫的目前步驟：進行中的步驟；沒有時（已切段、還沒送出）是最後一個完成的步驟
 export interface StepBar {
   fills: number[];
