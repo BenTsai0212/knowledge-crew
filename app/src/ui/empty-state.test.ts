@@ -12,7 +12,7 @@ const action = (label: string) => ({ label, onClick: () => {} });
 
 // 空狀態新增的原因與按鈕文字
 const NEW_KEYS = [
-  "emptyAnswerReason", "emptyAnswerAction", "graphEmptyReason", "switchIdentity", "pathNotFoundReason", "pathChangeEnd",
+  "graphEmptyReason", "switchIdentity", "pathNotFoundReason", "pathChangeEnd",
   "timelineEmptyReason", "timelineFilterEmptyReason", "timelineShowAll", "uploadNotAllowedReason", "reviewEmptyReason",
   "reviewEmptyAuto", "reviewEmptyAutoReason", "reviewUploadAnother", "reportsEmptyReason", "evalEmptyTitle", "evalEmptyReason", "evalEmptyAction",
 ] as const;
@@ -55,10 +55,8 @@ describe("空狀態", () => {
       for (const key of VISIBILITY_TEXTS) expect(s[key], key).not.toMatch(HIDDEN_HINT);
     });
 
-    it(`${language}：空狀態的按鈕與預設問題、開始評測不同名（同名的按鈕會讓操作與 E2E 選不到）`, () => {
+    it(`${language}：空狀態的按鈕與開始評測不同名（同名的按鈕會讓操作與 E2E 選不到）`, () => {
       expect(s.evalEmptyAction.toLowerCase()).not.toContain(s.evalStart.toLowerCase());
-      const presets = clientConfig.scenarios.scenarios.flatMap((x) => x.questions.map((q) => q.text[language]));
-      expect(presets).not.toContain(s.emptyAnswerAction);
     });
   }
 });

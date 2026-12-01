@@ -36,9 +36,7 @@ interface Props {
 export const QUESTION_INPUT_ID = "question-input";
 const HINT_ID = "question-hint";
 
-const roleLabel = (id: string, language: string) => clientConfig.access.roles.find((r) => r.id === id)?.label[language] ?? id;
-
-// 固定在問答頁下方的輸入區（#195）：一行可橫向捲動的預設問題（依情境分組）、自由提問、「每題獨立回答」的說明
+// 固定在問答頁下方的輸入區（#195）：一行可橫向捲動的預設問題（只寫問題本身，knowledge-crew #222）、自由提問、「每題獨立回答」的說明
 export function QuestionPanel({ language, disabled, text, onText, onAsk, limit, role, presets = true, compact = false, line = false, presetsOnly, placeholder = strings(language).questionPlaceholder }: Props) {
   const s = strings(language);
   const scenarios = role === undefined ? clientConfig.scenarios.scenarios : roleScenarios(clientConfig.scenarios, role);
@@ -49,34 +47,19 @@ export function QuestionPanel({ language, disabled, text, onText, onAsk, limit, 
   // 預設問題（首頁是依身分的「常見問題」）：一般在輸入框上方，compact 時在下方
   const presetList = presets && (
     <div id={PRESETS_ID} className="presets" role="group" aria-label={role === undefined ? s.presetQuestions : s.home.commonQuestions}>
-      {role !== undefined ? (
-        // 首頁：不顯示情境名稱與情境角色（docs/design.md「展示功能的位置」：改成「常見問題」，依身分顯示）
-        scenarios.length > 0 && (
-          <div className="scenario">
-            <span className="muted">{s.home.commonQuestions}</span>
-            {scenarios.flatMap((scenario) =>
-              scenario.questions.map((q) => (
-                <button key={q.id} type="button" disabled={off} onClick={() => onAsk(q.text[language])}>
-                  {q.text[language]}
-                </button>
-              )),
-            )}
-          </div>
-        )
-      ) : scenarios.map((scenario) => (
-        <div key={scenario.id} className="scenario" role="group" aria-label={scenario.title[language]}>
-          <span className="muted">
-            {scenario.title[language]} · {s.scenarioRole}
-            {s.colon}
-            {roleLabel(scenario.role, language)}
-          </span>
-          {scenario.questions.map((q) => (
-            <button key={q.id} type="button" disabled={off} onClick={() => onAsk(q.text[language])}>
-              {q.text[language]}
-            </button>
-          ))}
+      {scenarios.length > 0 && (
+        // 只寫問題本身（knowledge-crew #222：不顯示情境名稱與情境角色）；首頁（#283）前面是「常見問題」
+        <div className="scenario">
+          {role !== undefined && <span className="muted">{s.home.commonQuestions}</span>}
+          {scenarios.flatMap((scenario) =>
+            scenario.questions.map((q) => (
+              <button key={q.id} type="button" disabled={off} onClick={() => onAsk(q.text[language])}>
+                {q.text[language]}
+              </button>
+            )),
+          )}
         </div>
-      ))}
+      )}
     </div>
   );
   const presetsOnlyNote = presetsOnly && <p className="muted question-presets-only">{presetsOnly}</p>;

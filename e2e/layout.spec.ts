@@ -52,7 +52,7 @@ test.describe("1280×720", () => {
 
     await switchIdentity(page, access.roles.find((r) => r.id !== question.role)!.id);
     await expect(answers(page)).toHaveCount(0);
-    await expect(page.getByText(s.emptyAnswer)).toBeVisible();
+    await expect(page.locator(".conversation > *")).toHaveCount(0); // 沒有對話時不顯示空狀態卡（knowledge-crew #222）
   });
 
   test("回答串流中停用送出與預設問題，結束後恢復", async ({ page }) => {

@@ -375,14 +375,10 @@ export interface UiStrings {
   detailsTipSeparator: string;
   presetQuestions: string;
   // 預設問題旁標示情境的角色；提問一律以目前選的身分（#26 決定 1）
-  scenarioRole: string;
   questionLabel: string;
   questionPlaceholder: string;
   askButton: string;
   answering: string;
-  emptyAnswer: string;
-  emptyAnswerReason: string;
-  emptyAnswerAction: string;
   // 三欄的問答頁（#195）：輸入框下方的說明（每題獨立回答）、左側導覽「這次的問題」
   qaIndependent: string;
   // 桌機問答頁的頁首右側的說明（#335，畫板 QA）

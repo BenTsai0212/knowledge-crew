@@ -53,14 +53,14 @@ test("串流回答中切換身分：回答不再出現，之後到的內容也�
 
   await switchIdentity(page, roles[0]);
   await expect(answer).toBeHidden();
-  await expect(page.getByText(s.emptyAnswer)).toBeVisible();
+  await expect(page.locator(".conversation > *")).toHaveCount(0); // 沒有對話時不顯示空狀態卡（knowledge-crew #222）
 
   // 切換後才到的內容：前端讀到後捨棄並取消串流，畫面不變
   await pushAskStream(page, event("delta", { text: `${PARTIAL} [1]` }) + event("done", { stopReason: "end_turn" }));
   await expect.poll(() => askStreamCancelled(page)).toBe(true);
   await expect(page.getByText(PARTIAL)).toHaveCount(0);
   await expect(page.getByRole("heading", { name: question!.text })).toHaveCount(0);
-  await expect(page.getByText(s.emptyAnswer)).toBeVisible();
+  await expect(page.locator(".conversation > *")).toHaveCount(0); // 沒有對話時不顯示空狀態卡（knowledge-crew #222）
 });
 
 test("對話依身分分開保存：切到另一個身分時畫面上沒有前一個身分的問答，切回來看得到（#303）", async ({ page }) => {
@@ -78,7 +78,7 @@ test("對話依身分分開保存：切到另一個身分時畫面上沒有前�
   await switchIdentity(page, b);
   await expect(answer).toHaveCount(0);
   await expect(page.getByText(question)).toHaveCount(0);
-  await expect(page.getByText(s.emptyAnswer)).toBeVisible();
+  await expect(page.locator(".conversation > *")).toHaveCount(0); // 沒有對話時不顯示空狀態卡（knowledge-crew #222）
 
   await switchIdentity(page, a);
   await expect(answer).toHaveCount(1);
