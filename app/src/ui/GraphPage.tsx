@@ -377,21 +377,24 @@ export function GraphPage({ db, identity, language, onOpenSource, onAskAbout, ca
       </label>
     </>
   );
-  // 桌機的篩選（#336，畫板 G-Scale）：類型圖例膠囊（核取方塊畫成類型的形狀，沒勾時是空心）、「只顯示關聯 ≥ N」、「清單模式」
+  // 桌機的篩選（#336；knowledge-crew #222 照 03-graph.html）：左邊是類型膠囊（核取方塊畫成類型的形狀，沒勾時是空心），
+  // 右邊是「至少幾條關係」與「改用清單」；層級路徑在兩者之間
   const shapeStyle = (color: string) => ({ "--type-color": color }) as CSSProperties;
+  const typeChips = (
+    <ul className="legend legend--chips" aria-label={s.legend}>
+      {entityTypes.map((t) => (
+        <li key={t.id}>
+          <label className="graph-chip">
+            <input type="checkbox" className={`type-check shape-${entityTypeShape(t.id)}`} style={shapeStyle(t.color)} checked={types.has(t.id)} onChange={() => toggleType(t.id)} />
+            {t.label[language]}
+          </label>
+        </li>
+      ))}
+    </ul>
+  );
   const chips = (
     <div className="graph-chips">
-      <ul className="legend legend--chips" aria-label={s.legend}>
-        {entityTypes.map((t) => (
-          <li key={t.id}>
-            <label className="graph-chip">
-              <input type="checkbox" className={`type-check shape-${entityTypeShape(t.id)}`} style={shapeStyle(t.color)} checked={types.has(t.id)} onChange={() => toggleType(t.id)} />
-              {t.label[language]}
-            </label>
-          </li>
-        ))}
-      </ul>
-      <label className="graph-min graph-chip">
+      <label className="graph-min">
         {z.minRelations}
         {minInput}
       </label>
@@ -717,6 +720,7 @@ export function GraphPage({ db, identity, language, onOpenSource, onAskAbout, ca
         <section className="graph-main" aria-labelledby="graph-title">
           <PageHeader className="graph-head" titleId="graph-title" title={s.tabGraph} actions={graphActions} />
           <div className="graph-toolbar">
+            {typeChips}
             {trail}
             {chips}
           </div>
@@ -739,18 +743,9 @@ export function GraphPage({ db, identity, language, onOpenSource, onAskAbout, ca
                   </button>
                 </div>
                 {frameElement}
-                {/* 畫布左下的圖例：工具列的類型膠囊已給報讀器，這裡只給看的人 */}
-                <ul className="graph-legend" aria-hidden="true">
-                  {entityTypes.map((t) => (
-                    <li key={t.id}>
-                      <span className={`type-dot shape-${entityTypeShape(t.id)}`} style={shapeStyle(t.color)} />
-                      {t.label[language]}
-                    </li>
-                  ))}
-                  <li className="muted">{s.graphLegendNote}</li>
-                </ul>
               </div>
               {keysAndHelp}
+              <p className="graph-hint muted">{s.graphHint}</p>
             </>
           )}
           {announcerElement}

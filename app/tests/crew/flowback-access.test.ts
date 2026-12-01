@@ -295,12 +295,12 @@ describe("回流的來源", { timeout: 60_000 }, () => {
     expect(await origin("manager", SEEDED)).toEqual({
       assignmentId: "k12", title: (DEMO_RAW as DemoFile).assignments.find((a) => a.id === "k12")!.title[lang], employeeName: "Linden",
       decidedAt: new Date("2026-10-27T15:00:00+08:00").toISOString(),
-      // 知識的來歷（#147）：驗收者、當時看重點、第一次就通過、檢查 2/2、依照守則 1 條（g05）
-      decidedBy: "manager", level: "light", returned: 0, checks: { passed: 2, total: 2 }, guidelines: 1, correctedAt: null,
+      // 知識的來歷（#147；#222 少字版）：通過的時間與當時看重點
+      level: "light", correctedAt: null,
     });
-    // 事後更正過的 k01-2（#161）：通過那時是逐項看、退回 1 次後通過；「通過後發現有錯（日期）」是更正的時間
+    // 事後更正過的 k01-2（#161）：通過那時是逐項看；「{日期} 補記錯誤」是更正的時間
     expect(await origin("manager", CORRECTED)).toMatchObject({
-      assignmentId: "k01", employeeName: "Linden", level: "item", returned: 1, correctedAt: new Date("2026-09-04T16:00:00+08:00").toISOString(),
+      assignmentId: "k01", employeeName: "Linden", level: "item", correctedAt: new Date("2026-09-04T16:00:00+08:00").toISOString(),
     });
     expect(await origin("staff", CORRECTED)).toBeNull();
     expect(await readFlowbackPassage(db, "manager", "k12-w1")).toBe(`${SEEDED}-1`);

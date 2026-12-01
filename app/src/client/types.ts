@@ -375,14 +375,10 @@ export interface UiStrings {
   detailsTipSeparator: string;
   presetQuestions: string;
   // 預設問題旁標示情境的角色；提問一律以目前選的身分（#26 決定 1）
-  scenarioRole: string;
   questionLabel: string;
   questionPlaceholder: string;
   askButton: string;
   answering: string;
-  emptyAnswer: string;
-  emptyAnswerReason: string;
-  emptyAnswerAction: string;
   // 三欄的問答頁（#195）：輸入框下方的說明（每題獨立回答）、左側導覽「這次的問題」
   qaIndependent: string;
   // 桌機問答頁的頁首右側的說明（#335，畫板 QA）
@@ -459,11 +455,11 @@ export interface UiStrings {
   graphFindPath: string;
   graphZoomIn: string;
   graphZoomOut: string;
-  graphLegendNote: string;
   // 手機圖譜右下的看得到的實體與關係數（#357）
   graphCounts: string;
   graphJustExpanded: string;
   graphListMode: string;
+  graphHint: string;
   // 圖譜的鍵盤操作與報讀（#289，docs/design.md「圖譜的鍵盤操作與螢幕報讀器」）：外框的 aria-roledescription 與 aria-label、
   // 報讀的句型（enter 接 current；move 的 {relations} 是以 sentenceJoin 接起來的 relation 句子，同一方向的多種關係以 relationJoin 合併）
   graphKeyboard: {
@@ -598,7 +594,6 @@ export interface UiStrings {
   timelineMentionsLine: string;
   // 桌機時間軸的卡片：展開與收合段落清單（{count} 是段落數）
   timelineShowPassages: string;
-  timelineHidePassages: string;
   // 桌機時間軸的頁首：文件數、月份範圍（{from}、{to}）、範圍與文件數（{range}、{documents}）
   timelineDocuments: string;
   timelineSummary: string;

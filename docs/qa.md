@@ -292,7 +292,7 @@ Rules:
     - 下載後到可以提問：約 0.4 秒（wasm 已在快取）；第一次約 1.1 秒加上下載時間（#26 計畫時的量測）。
   - `vite.config.ts` 設 `optimizeDeps.exclude: ["@electric-sql/pglite"]`：開發伺服器預先打包會改變 PGlite 載入 wasm 與資料檔的路徑。
 - **邀請碼**：存在 React state 與 `sessionStorage`（`ui/access-code.ts`），關閉分頁就清除；不放會保留到下次開啟的瀏覽器儲存（`access-code.test.ts` 掃描 `app/src/`），也不放網址（只放在 `X-Access-Code` header）。收到 `invalid_access_code` 時清除並回到輸入畫面；被拒的碼只留在 React state 中、填回輸入框（#246）。
-- **提問**：預設問題與自由提問都以**送出當下**選的身分與語言提問（#26 決定 1、2）；預設問題旁標示的情境角色只是說明。
+- **提問**：預設問題與自由提問都以**送出當下**選的身分與語言提問（#26 決定 1、2）；預設問題只寫問題本身，不標示情境與情境角色（knowledge-crew #222）。
 - **每一題獨立回答**（#195）：問答依序往下累積，但每題只送出該題的文字，不帶上一題的問題與回答（`app/src/qa/` 的流程不變）；輸入框下方（桌機與手機在頁首）標明這一點。回答串流中停用送出與預設問題，不以新提問中斷前一題（#195 決定 3）。
 - **動態**（#227，刻度與對照表見 [docs/design.md](design.md)「動態」）：時間與曲線是 `ui/motion.ts` 產生的 CSS 變數（`--motion-*`、`--ease-*`，`main.tsx` 放進 `<style>`），`prefers-reduced-motion: reduce` 時時間都是 0ms，直接到位。
   - 問題從輸入區升上對話區；回答的句子在串流中出現時升起，回答完成時還沒出現的句子依序升起（80ms，超過 6 句不再延遲），每句升起後引用標號才彈出（`ui/answer-motion.ts` 切句，句尾規則在語言模組的 `sentencePieces()`）；「回答提到」在最後一句之後依序出現（60ms）。

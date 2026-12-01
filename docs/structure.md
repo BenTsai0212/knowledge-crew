@@ -153,7 +153,7 @@
 - `Tabs.tsx`：分頁元件，一種外觀兩種語意：`tabs`（tablist，左右鍵切換；待審、上傳）與 `nav`（`aria-current`；AI 員工的子頁）；放不下時橫向捲動、目前的分頁置中（#179），樣式是 `ui.css` 的 `ui-tabs`
 - `theme.ts`：由 `client/theme.json` 設定 CSS 變數（深色模式用 `darkColors`）
 - `timeline-view.ts`：時間軸的區段與篩選、桌機與手機的年份分組、範圍與說法不同的純函式
-- `TimelinePage.tsx`：時間軸（見 `docs/graph.md`；桌機與手機是精簡卡片，#346、#358）
+- `TimelinePage.tsx`：時間軸（見 `docs/graph.md`；桌機與手機是精簡卡片，#346、#358）；`decorate` 是 knowledge-crew 的接入點（精簡卡片標題前的圖示與徽章，#222）
 - `TipBubble.tsx`、`tip.ts`：「?」與「詳細」共用的小泡泡（`details/summary`）與開關規則：同一時間只開一個、Esc 關閉並把焦點放回按鈕（對話框中只關泡泡）、點泡泡外面關閉（測試在 `tip.test.ts`）
 
 ### `app/src/graph/`
@@ -234,7 +234,7 @@
 
 ### `app/src/crew/`
 
-knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew 的功能只放這裡。介面文字只經 `i18n.ts` 讀 `client/i18n/crew/`；knowledge-kit 檔案的接入點只限 ADR 0004 的清單（`App.tsx`、`ui/online-demo.ts`、`ui/Sidebar.tsx`、`ui/layout.ts`、`vitest.config.ts`、本文件，以及 ADR 0004 修訂加入的 `e2e/mobile.spec.ts`、`e2e/mobile-pages.spec.ts`、`e2e/tablet.spec.ts`，與 crew ADR 0005 加入的 `ui/SignInPanel.tsx`、`ui/sign-in.ts`，以及 ADR 0004 的 2026-11-22 修訂加入的原文元件 `ui/SourcePanel.tsx`、`ui/SourceSheet.tsx`，與 #96 加入的 `ui/HomePage.tsx`、`ui/app.css`（`.crew-tab-count`），與 #207 加入的 `ui/QuestionPanel.tsx`（`presetsOnly`）、`ui/UploadPage.tsx`（`sample`、`extractNote`），與 #122 加入的 `ui/access-code.test.ts`（`localStorage` 的例外加上 `crew/ui/tour-steps.ts`））。
+knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew 的功能只放這裡。介面文字只經 `i18n.ts` 讀 `client/i18n/crew/`；knowledge-kit 檔案的接入點只限 ADR 0004 的清單（`App.tsx`、`ui/online-demo.ts`、`ui/Sidebar.tsx`、`ui/layout.ts`、`vitest.config.ts`、本文件，以及 ADR 0004 修訂加入的 `e2e/mobile.spec.ts`、`e2e/mobile-pages.spec.ts`、`e2e/tablet.spec.ts`，與 crew ADR 0005 加入的 `ui/SignInPanel.tsx`、`ui/sign-in.ts`，以及 ADR 0004 的 2026-11-22 修訂加入的原文元件 `ui/SourcePanel.tsx`、`ui/SourceSheet.tsx`，與 #96 加入的 `ui/HomePage.tsx`、`ui/app.css`（`.crew-tab-count`），與 #207 加入的 `ui/QuestionPanel.tsx`（`presetsOnly`）、#222 加入的 `ui/TimelinePage.tsx`（`decorate`）、`ui/UploadPage.tsx`（`sample`、`extractNote`），與 #122 加入的 `ui/access-code.test.ts`（`localStorage` 的例外加上 `crew/ui/tour-steps.ts`））。
 
 - `db/constraints.test.ts`：crew migration 的 CHECK 與 UNIQUE
 - `db/migrate.ts`：crew 的 migration 清單（版本加 `crew/` 前綴，由 `openDatabase()` 的 `migrations` 選項套用；測試在 `migrate.test.ts`）
@@ -256,7 +256,7 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `i18n.ts`：crew 介面文字唯一的讀取模組（`crewStrings()`；一個畫面一份翻譯檔，`CrewScreenKeys` 一行一個畫面）
 - `knowledge/flowback.ts`：知識庫條目的回流：`toFlowbackDocument()`（交件全文 → 文件標題、段落與 `#owner` 的部門名稱，不是一個知識庫條目時是 null）、`flowbackDocumentId()`、`flowbackOwnerPendingId()`（測試在 `flowback.test.ts`）
 - `knowledge/guideline-document.ts`：守則進知識庫（#149，crew ADR 0007 決定 7）：`toGuidelineDocument()`（確認的守則 → 文件標題與兩段：守則的文字、來歷）、`guidelineDocumentId()`（`crew-guideline-<守則 id>`）、`reasonLabel()`、`identityName()`（測試在 `guideline-document.test.ts`）
-- `knowledge/origin.ts`：回流文件的來源與當時的把關：`readFlowbackOrigin()`（文件 → 哪位 AI 員工、誰驗收、當時的審查層級、退回次數、自動檢查、依照的守則數，#147；純函式的測試在 `origin.test.ts`）、`readFlowbackPassage()`（工作 → 回流文件的第一段）；看不到回流紀錄時是 null（測試在 `app/tests/crew/flowback-access.test.ts`）；守則的文件：`readGuidelineOrigin()`（#149）
+- `knowledge/origin.ts`：回流文件的來源與當時的把關：`readFlowbackOrigin()`（文件 → AI 員工、通過時間、當時的審查層級、補記錯誤，#147、#222；測試在 `origin.test.ts`）、`readDocumentMarks()`（時間軸的守則文件與補記錯誤的回流文件，#222）、`readFlowbackPassage()`（工作 → 回流文件的第一段）；看不到回流紀錄時是 null（`app/tests/crew/flowback-access.test.ts`）；守則的文件：`readGuidelineOrigin()`（#149）
 - `qa/recorded.ts`：問答的示意版（crew-only，#207，crew ADR 0005 的 2026-11-29 修訂）：`findRecorded()`（問題文字 → 預設問題的預錄回答）、`recordedAnswer()`（以目前身分檢查被引用的段落，看不到時拒答；格式同 `ask()`，測試在 `recorded.test.ts` 與 `app/tests/crew/recorded-access.test.ts`）
 - `time.ts`：時間戳的顯示一律用展示公司的時區（`client/crew/settings.json` 的 `timeZone`，沒有這個檔時是 UTC；不合法的時區拋錯）：`shortDate()`、`shortDateTime()`、`formatInZone()`、`isSameDay()`；只有日期的欄位（到期日、demo 的 `today`）不經過這裡（#153，測試在 `time.test.ts`）
 - `trust/demo-params.ts`：第 0 階段 demo 的虛構示範參數（第 5 階段加上抽查的 `spotEvery`，#161）
@@ -308,7 +308,8 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/sections.ts`：子導覽的位置與名稱的鍵（工作、員工、交辦、紀錄，#191）、預設位置（`DEFAULT_CREW_SECTION`：工作）、舊的 id（總覽、信任、工作帳本）對應到新位置的 `resolveCrewTarget()`、畫面元件的 props（`ledgerFilter`、`view`：看板或統計；測試在 `sections.test.ts`）
 - `ui/SignInHero.css`、`ui/SignInHero.tsx`：登入頁左側的標語（#222）：一句標語、一行說明與三點怎麼運作；App 只在有 AI 員工的客戶顯示，沒有時登入頁只有卡片
 - `ui/SourceOrigin.css`：原文面板的「這條知識經過的把關」區塊（#147）與「這條守則的來歷」區塊（#149：已收回時淡色底與左側色條）
-- `ui/SourceOrigin.tsx`：原文的接入點：回流的文件在原文面板（`ui/SourcePanel.tsx`、`ui/SourceSheet.tsx` 的 `origin`）顯示「這條知識經過的把關」（#147：「{員工} 整理・{驗收者} 驗收通過（日期）」與當時的審查層級、退回次數、自動檢查、依照的守則），「看這次驗收」切到「工作與驗收」的那一件（`App.tsx` 經 `CrewPage` 的 `request`；測試在 `SourceOrigin.test.ts`）；守則的文件顯示「這條守則的來歷」（#149）
+- `ui/SourceOrigin.tsx`：原文的接入點：回流的文件在原文面板（`ui/SourcePanel.tsx`、`ui/SourceSheet.tsx` 的 `origin`）顯示「來歷」（#147；#222 少字版：「{員工} 整理・{日期} 通過・當時全部看（或只看標記處）」、補記錯誤時「{日期} 補記錯誤」），「看這次驗收」切到「工作與驗收」的那一件（`App.tsx` 經 `CrewPage` 的 `request`；測試在 `SourceOrigin.test.ts`）；守則的文件顯示「這條守則的來歷」（#149）
+- `ui/TimelineMarks.tsx`：時間軸的接入點（#222）：`useTimelineMarks()` 給 `TimelinePage` 的 `decorate`（守則的文件在標題前加書籤、補記錯誤的回流文件加 `danger` 徽章；資料是 `readDocumentMarks()`）
 - `ui/today.ts`：首頁「等你決定」的資料整理（`readDecisions()`：建議改看重點、等確認的守則與開頭文字（#145、#217），只給能驗收的身分）與 `canReviewOf()`；測試在 `today.test.ts`
 - `ui/tour-steps.ts`：第一次來的導覽（#122）的步驟（5 步，#220）與目標區塊、看過的紀錄（`localStorage`，讀寫包在 try/catch，讀不到時當成沒看過）、對話框的位置、驗收與退回的步驟打開 demo 的 s14（#202）、回流那一步的工作（`readTourFlowback()`；測試在 `tour-steps.test.ts`）
 - `ui/Tour.css`：第一次來的導覽的入口按鈕（#217）、導覽對話框與標出區塊的外框（只用 theme 的 CSS 變數）

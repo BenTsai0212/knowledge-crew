@@ -85,6 +85,7 @@ import { RecentChangesBell } from "./crew/ui/RecentChanges";
 import { SignInHero } from "./crew/ui/SignInHero";
 import type { CrewTarget } from "./crew/ui/sections";
 import { SourceOrigin } from "./crew/ui/SourceOrigin";
+import { useTimelineMarks } from "./crew/ui/TimelineMarks";
 import { CrewTour, CrewTourButton, useCrewTour } from "./crew/ui/Tour";
 import { CREW_ONLY_ACCESS_CODE, crewDefaultView, crewDirectEntryLabel, crewOnlyMode, crewRecordedNotes, crewSeed, crewStartIdentity, crewUploadDemo, entryPoints, focusWhenShown, hasCrewDemo, withCrew } from "./crew/ui/entry";
 import { endedExtractions, seenUploads, showsUploadDot } from "./ui/my-uploads";
@@ -696,6 +697,8 @@ export function App() {
         onOpenEmployee={(employeeId) => (closeSource(), openCrew({ section: "employees", employeeId }))}
       />
     );
+  // knowledge-crew：時間軸的守則書籤與補記錯誤（#222）；打開時間軸時讀取（驗收、補記後回來會更新），看不到 crew 頁籤時不標示
+  const timelineMarks = useTimelineMarks(db, identity, language, view === "timeline" && views(canReview).includes("crew"));
   // 桌機原文欄的 ✕：焦點回到引用標號（還在畫面上時）
   const closeSourcePanel = () => {
     closeSource();
@@ -1024,6 +1027,7 @@ export function App() {
               focus={focusDocument}
               onFocused={() => setFocusDocument(null)}
               onOpenSource={onOpenSource}
+              decorate={timelineMarks}
             />
           )}
           {!overlay && sidePanel()}

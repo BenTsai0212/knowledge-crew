@@ -1,13 +1,8 @@
 {
   "originTitle": "Origin",
-  "originBy": "Prepared by {employee} · accepted by {reviewer} ({date})",
-  "originLevelItem": "Check everything at the time",
-  "originLevelLight": "Check marked spots at the time",
-  "originFirstTime": "Accepted the first time",
-  "originReturned": "Accepted after {count, plural, one {# return} other {# returns}}",
-  "originChecks": "{passed}/{total} system checks passed",
-  "originGuidelines": "Followed {count, plural, one {# guideline} other {# guidelines}}",
-  "originSeparator": " · ",
+  "originBy": "Prepared by {employee} · accepted {date} · {level}",
+  "originLevelItem": "everything checked at the time",
+  "originLevelLight": "only marked spots checked at the time",
   "originOpen": "View this review",
   "guidelineTitle": "Where this guideline came from",
   "guidelineBy": "{employee}'s “{workType}” guideline · adopted by {confirmer} on {date}",
@@ -18,10 +13,12 @@
   "guidelineRevoked": "Retired ({date}); later work no longer follows it",
   "guidelineOpenReturn": "View that return",
   "guidelineOpenEmployee": "Go to employee",
-  "guidelineDocTitle": "{employee}'s “{workType}” guideline: {text}",
+  "guidelineDocTitle": "{employee}'s guideline: {text}",
   "guidelineDocOrigin": "{employee}'s “{workType}” guideline. From the return on {returnDate} ({reason}){drafted}; adopted by {confirmer} on {confirmDate}{revised}.",
   "guidelineDocDrafted": ", drafted by {employee}",
   "guidelineDocRevised": " (edited and adopted)",
   "guidelineDocEllipsis": "…",
-  "originCorrected": "Missed error recorded ({date})"
+  "originCorrected": "Missed error recorded {date}",
+  "timelineGuideline": "Guideline",
+  "timelineCorrected": "Missed error recorded"
 }

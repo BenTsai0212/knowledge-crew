@@ -4,8 +4,6 @@ import { fill, strings } from "../client/i18n";
 import type { AnswerReport, ReportCategory } from "../reports/store";
 import { AnswerView, type AnswerState, type OpenEntity } from "./AnswerView";
 import { AskCard } from "./AskCard";
-import { focusPresets } from "./empty-state";
-import { EmptyState } from "./EmptyState";
 import type { SameNameAsk } from "./same-name";
 import type { Interpretation } from "../conflicts/interpretations";
 import type { SeamRecord } from "./SeamDialogue";
@@ -70,16 +68,8 @@ export function Conversation({ language, turns, canUpload, onOpenSource, openPas
 
   return (
     <div className="conversation">
-      {turns.length === 0 ? (
-        // 尚未提問（#245）：下一步是輸入區的預設問題
-        <EmptyState
-          icon="question"
-          title={s.emptyAnswer}
-          reason={s.emptyAnswerReason}
-          actions={[{ label: s.emptyAnswerAction, onClick: focusPresets, disabled: askDisabled }]}
-        />
-      ) : (
-        turns.map((turn) =>
+      {/* 尚未提問時不顯示空狀態（knowledge-crew #222）：輸入區的預設問題就是下一步 */}
+      {turns.map((turn) =>
           turn.sameName !== undefined ? (
             // 同名的反問：問題泡泡與「問你」的卡片（畫板 S-QA），選了之後才送出；不呼叫模型
             <section key={turn.id} id={turn.id} ref={turn.id === latest ? latestRef : undefined} className="answer same-name-ask">
@@ -123,8 +113,7 @@ export function Conversation({ language, turns, canUpload, onOpenSource, openPas
               seamActions={{ record: (x) => onRecordSeam(turn, x), skip: () => onSkipSeam(turn), read: () => onReadSeam(turn) }}
             />
           ),
-        )
-      )}
+        )}
     </div>
   );
 }

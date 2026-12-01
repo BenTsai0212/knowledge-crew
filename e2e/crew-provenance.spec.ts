@@ -69,16 +69,17 @@ for (const width of [1280, 390]) {
 
       const origin = page.getByRole("region", { name: ct.knowledge.originTitle, exact: true });
       await expect(origin).toBeVisible();
-      const [by, facts] = [origin.locator("p").nth(0), origin.locator("p").nth(1)];
+      const by = origin.locator("p").nth(0);
       await expect(by).toContainText(employeeName("linden"));
       // #151：員工名字有 AI 標記；日期是短格式（MM/DD）
       await expect(by.locator(".crew-employee-name .crew-ai-mark")).toHaveCount(1);
       await expect(by.locator(".crew-employee-name")).toContainText(employeeName("linden"));
       await expect(by).not.toContainText("2026");
-      await expect(by).toContainText(managerLabel);
-      // k13 是看重點時通過的（10/13 同意看重點之後沒有做錯），第一次就通過
-      await expect(facts).toContainText(ct.knowledge.originLevelLight);
-      await expect(facts).toContainText(ct.knowledge.originFirstTime);
+      // #222：來歷只有「{員工} 整理・{日期} 通過・當時的審查方式」與「看這次驗收」：驗收者、一次就過等不在面板
+      await expect(by).not.toContainText(managerLabel);
+      // k13 是看重點時通過的（10/13 同意看重點之後沒有做錯）
+      await expect(by).toContainText(ct.knowledge.originLevelLight);
+      await expect(origin.locator("p")).toHaveCount(2);
 
       await origin.getByRole("button", { name: ct.knowledge.originOpen, exact: true }).click();
       await expect(crewSections(page).getByRole("button", { name: ct.common.sectionWorks, exact: true })).toHaveAttribute("aria-current", "page");

@@ -1,5 +1,6 @@
 {
   "errors": {
     "global_daily_limit": "Today's shared question limit has been reached for all users. Please try again tomorrow."
-  }
+  },
+  "graphHint": "Click a product, manufacturer, hospital, person, tender, or policy to see which documents it appears in."
 }

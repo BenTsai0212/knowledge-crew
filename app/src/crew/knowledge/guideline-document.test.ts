@@ -49,6 +49,18 @@ describe("toGuidelineDocument", () => {
   });
 });
 
+describe("標題：{name} 的守則：{第一句}（#222）", () => {
+  it("zh-TW 照 HTML：「Linden 的守則：保養方式依材質分段」；en 是「Linden's guideline: …」；不含工作類型", () => {
+    const linden = { ...input, employeeName: "Linden", workTypeId: "product_copy", text: "保養方式依材質分段，每段開頭寫材質名稱" };
+    expect(toGuidelineDocument(linden, "zh-TW").title).toBe("Linden 的守則：保養方式依材質分段");
+    expect(toGuidelineDocument({ ...linden, text: "Split care instructions into sections by material, and start each section" }, "en").title)
+      .toBe("Linden's guideline: Split care instructions into sections by material");
+    for (const language of clientConfig.client.languages) {
+      expect(toGuidelineDocument(input, language).title, language).not.toContain(workTypeLabel("support", language));
+    }
+  });
+});
+
 describe("文件 id", () => {
   it("crew-guideline-<守則 id>，與回流的 crew-<工作 id> 分得開", () => {
     expect(guidelineDocumentId("g01")).toBe("crew-guideline-g01");

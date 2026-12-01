@@ -37,6 +37,5 @@ export type EmptyIconName = keyof typeof EMPTY_ICONS;
 export const IDENTITY_SELECT_ID = "identity-select";
 export const focusIdentity = () => document.getElementById(IDENTITY_SELECT_ID)?.focus();
 
-// 問答尚未提問時的「從預設問題開始」：把焦點移到第一個預設問題（輸入區的預設問題列）
+// 輸入區的預設問題列（展示模式是劇本）的 id
 export const PRESETS_ID = "preset-questions";
-export const focusPresets = () => document.querySelector<HTMLButtonElement>(`#${PRESETS_ID} button:not(:disabled)`)?.focus();

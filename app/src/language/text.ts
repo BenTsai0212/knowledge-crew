@@ -1,5 +1,5 @@
 // 語言模組的對外函式（#83）：檢索的切詞（retrieval/tokenize.ts）與上傳的切段（upload/chunk.ts）經由這裡處理語言規則。
-import { FULLWIDTH_PUNCTUATION, OTHER, SCRIPTS, SENTENCE_ENDS, type ScriptRule } from "./scripts";
+import { CLAUSE_ENDS, FULLWIDTH_PUNCTUATION, OTHER, SCRIPTS, SENTENCE_ENDS, type ScriptRule } from "./scripts";
 import { STOPWORDS } from "./stopwords";
 
 export interface Segment {
@@ -88,6 +88,13 @@ export function sentencePieces(text: string): { text: string; ends: boolean }[] 
   }
   if (start < text.length) pieces.push({ text: text.slice(start), ends: false });
   return pieces;
+}
+
+const CLAUSE_BREAK = new RegExp(`[${CLAUSE_ENDS.fullwidth}]|[${CLAUSE_ENDS.halfwidth}](?:\\s|$)`);
+
+// 第一句：取到第一個「，」「；」「。」（半形的 , ; . 之後接空白或在結尾）為止，不含標點、去掉前後空白
+export function firstClause(text: string): string {
+  return text.trim().split(CLAUSE_BREAK)[0]!.trim();
 }
 
 // 依句尾斷開段落，去掉前後空白與空句
