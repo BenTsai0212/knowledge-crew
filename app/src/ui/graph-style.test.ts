@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { clientConfig } from "../client/load";
 import { iconDataUri } from "./entity-icons";
-import { heroShape } from "./entry-hero";
+import { entityShape } from "./entity-shape";
 import {
   DARK_ENTITY_MIX,
   DIMMED_OPACITY,
@@ -78,10 +78,10 @@ describe("圖譜的節點與線（#199）", () => {
 });
 
 describe("圖譜套用設計系統 v1（#240）", () => {
-  it("節點是「形狀＋填色」：形狀與入口頁主視覺一致，Light 填類型色、Dark 調亮，圖示是 surface 色", () => {
+  it("節點是「形狀＋填色」：形狀依 entity-shape.ts，Light 填類型色、Dark 調亮，圖示是 surface 色", () => {
     for (const t of clientConfig.knowledgeModel.entityTypes) {
       const selector = `node[type = "${t.id}"]`;
-      const shape = NODE_SHAPES[heroShape(t.icon)];
+      const shape = NODE_SHAPES[entityShape(t.icon)];
       expect(rule(selector)).toEqual({ ...shape, "background-color": t.color, "background-image": iconDataUri(t.icon, colors.surface) });
       expect(rule(selector, darkStyle)).toEqual({
         ...shape,

@@ -3,7 +3,7 @@
 // 這裡不計算、也不回傳任何與看不到的文件有關的資訊。
 import type { TimelineEntry } from "../graph/timeline";
 import { clientConfig } from "../client/load";
-import { heroShape, type HeroShape } from "./entry-hero";
+import { entityShape, type EntityShape } from "./entity-shape";
 
 export interface TimelineRow {
   entry: TimelineEntry;
@@ -47,9 +47,9 @@ export function timelineEmptyKind(sections: TimelineSections, filter: string | n
   return filter !== null && !rows.some((r) => r.matches) ? "filtered" : null;
 }
 
-// 實體類型的形狀：人員圓形、部門圓角方形、專案小圓角方形（docs/design.md「實體顏色」），與入口頁主視覺相同的歸類
-export function entityTypeShape(type: string): HeroShape {
-  return heroShape(clientConfig.knowledgeModel.entityTypes.find((t) => t.id === type)?.icon);
+// 實體類型的形狀：人員圓形、部門圓角方形、專案小圓角方形（docs/design.md「實體顏色」），與圖譜節點相同的歸類（entity-shape.ts）
+export function entityTypeShape(type: string): EntityShape {
+  return entityShape(clientConfig.knowledgeModel.entityTypes.find((t) => t.id === type)?.icon);
 }
 
 // 桌機（#346，畫板 F-Timeline）：有日期的文件依年份分組（年份是分組標題，日期欄只放 MM-DD）。rows 已由新到舊，各組保持原本的順序；

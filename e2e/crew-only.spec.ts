@@ -116,7 +116,7 @@ async function enter(page: Page, path = "/"): Promise<void> {
 test.describe("桌機", () => {
   test.use({ viewport: { width: 1440, height: 900 } });
 
-  test("登入頁：不要求邀請碼，「使用邀請碼體驗」換成「直接體驗」；保留虛構資料與展示用權限的標示", async ({ page }) => {
+  test("登入頁：不要求邀請碼，「只用邀請碼」換成「直接體驗」；頂端列只有「虛構資料」的標示（#222 拿掉「展示用權限」）", async ({ page }) => {
     await page.goto("/");
     const panel = signInPanel(page);
     await expect(panel).toBeVisible();
@@ -124,7 +124,7 @@ test.describe("桌機", () => {
     await expect(panel.getByRole("button", { name: s.signInWithCode, exact: true })).toHaveCount(0);
     await expect(directEntry(page)).toBeVisible();
     await expect(page.getByText(s.fictionalData, { exact: true }).first()).toBeVisible();
-    await expect(page.getByText(s.demoPermissions, { exact: true }).first()).toBeVisible();
+    await expect(page.getByText(s.demoPermissions, { exact: true })).toHaveCount(0);
   });
 
   test("直接體驗：以主管進入首頁，今天的工作有待驗收；左側欄是首頁、問答、圖譜、時間軸、上傳、待審、AI 員工，沒有「更換邀請碼」", async ({ page }) => {

@@ -1,5 +1,6 @@
-// 登入頁的面板（#287，docs/design.md「日常工具」的「登入」）：帳號登入（主要，展示）與「使用邀請碼體驗」，在同一個面板內切換（#334，畫板 K-Login）。
-// 帳號登入只是展示：帳號是各角色展示帳號的單選卡，密碼欄停用；不用 <form>，帳號與密碼不送出、不保存，瀏覽器不會當成登入表單
+// 登入頁的面板（#287，docs/design.md「日常工具」的「登入」）：帳號登入（主要，展示）與「只用邀請碼」，在同一個面板內切換（#334）。
+// 少字版（knowledge-crew #222，設計規格 v5 的 00-signin.html）：標題「登入」、展示帳號的單選卡（身分名稱粗體、帳號小字等寬）、邀請碼、「登入」與下方的文字按鈕；
+// 沒有密碼欄與說明段落。帳號只是展示：不用 <form>，帳號不送出、不保存，瀏覽器不會當成登入表單
 // （單選鈕的 name 只用來把同一組歸在一起，讓方向鍵能在卡片間移動）。
 // 展示模式（?mode=presentation）只顯示邀請碼（#287 決定 2）。fork 時把帳號登入換成客戶的身分驗證（docs/client-config.md「登入（展示）」）
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
@@ -25,7 +26,7 @@ interface Props {
   onCode(accessCode: string): void;
   // 手機（#355，畫板 K-Mobile）：語意模型的下載進度列，放在「登入」（或「開始使用」）上方；其他寬度在面板下方另外顯示
   progress?: ReactNode;
-  // 不需要邀請碼的部署（knowledge-crew 的 crew-only，#84）：帳號登入不顯示邀請碼欄，「使用邀請碼體驗」換成以 label 直接進入（code 是登入用的固定值）
+  // 不需要邀請碼的部署（knowledge-crew 的 crew-only，#84）：帳號登入不顯示邀請碼欄，「只用邀請碼」換成以 label 直接進入（code 是登入用的固定值）
   direct?: { label: string; code: string };
 }
 
@@ -34,12 +35,12 @@ export function SignInPanel({ language, identity, rejected, presentation, onAcco
   const [withCode, setWithCode] = useState(!offersAccountSignIn(presentation) || rejected?.via === "code");
   const [role, setRole] = useState(identity);
   const [code, setCode] = useState(rejected?.via === "account" ? rejected.code : "");
-  const ids = { title: useId(), account: useId(), group: useId(), hint: useId(), error: useId() };
+  const ids = { title: useId(), account: useId(), group: useId(), error: useId() };
   const needsCode = needsAccessCode(onlineDemo.publicAccessCode, direct?.code);
   const accessCode = accountAccessCode(onlineDemo.publicAccessCode, code, direct?.code);
   const invalid = rejected?.via === "account";
 
-  // 「使用邀請碼體驗」與「改用帳號登入」切換後，焦點移到新的標題（第一次顯示時不搶焦點）
+  // 「只用邀請碼」與「返回帳號登入」切換後，焦點移到新的標題（第一次顯示時不搶焦點）
   const title = useRef<HTMLHeadingElement>(null);
   const switched = useRef(false);
   useEffect(() => {
@@ -69,9 +70,6 @@ export function SignInPanel({ language, identity, rejected, presentation, onAcco
   const onKeyDown = (e: KeyboardEvent) => e.key === "Enter" && e.target instanceof HTMLInputElement && submit();
   return (
     <section className="card access-code sign-in" aria-labelledby={ids.title} onKeyDown={onKeyDown}>
-      <p className="entry-eyebrow" aria-hidden="true">
-        {s.signInEyebrow}
-      </p>
       <h2 id={ids.title} ref={title} tabIndex={-1}>
         {s.signInTitle}
       </h2>
@@ -84,20 +82,16 @@ export function SignInPanel({ language, identity, rejected, presentation, onAcco
           <label key={r.id} className="account-card">
             <input type="radio" name={ids.group} value={r.id} checked={role === r.id} onChange={() => setRole(r.id)} />
             <span className="account-card__text">
+              <strong className="account-card__role">{r.label[language]}</strong>
               <span className="account-card__account">{demoAccount(r.id)}</span>
-              <span className="account-card__role">{r.label[language]}</span>
             </span>
           </label>
         ))}
       </div>
-      <label>
-        <span className="sign-in__field">{s.signInPassword}</span>
-        <input type="password" className="sign-in__password" disabled autoComplete="off" placeholder={s.signInNoPassword} aria-describedby={ids.hint} />
-      </label>
-      {/* 沒有公開碼的部署：/api/ask 仍以邀請碼把關，帳號登入也要輸入（#287）；放在密碼欄下方 */}
+      {/* 沒有公開碼的部署：/api/ask 仍以邀請碼把關，帳號登入也要輸入（#287） */}
       {needsCode && (
         <label>
-          {s.accessCodeLabel}
+          <span className="sign-in__label">{s.accessCodeLabel}</span>
           <input
             type="password"
             className="entry-code"
@@ -109,9 +103,6 @@ export function SignInPanel({ language, identity, rejected, presentation, onAcco
           />
         </label>
       )}
-      <p id={ids.hint} className="muted">
-        {s.signInAccountHint}
-      </p>
       {invalid && (
         <div className="access-code__error">
           <p id={ids.error} className="error">
@@ -123,9 +114,6 @@ export function SignInPanel({ language, identity, rejected, presentation, onAcco
       <button type="button" className="entry-primary" disabled={accessCode === null} onClick={submit}>
         {s.signInSubmit}
       </button>
-      <p className="sign-in__or" aria-hidden="true">
-        {s.signInOr}
-      </p>
       <button type="button" className="secondary sign-in__alt" onClick={() => (direct ? onCode(direct.code) : switchTo(true))}>
         {direct ? direct.label : s.signInWithCode}
       </button>

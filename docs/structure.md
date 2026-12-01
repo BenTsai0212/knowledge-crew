@@ -88,12 +88,11 @@
 - `cross-fade.ts`：切換語言、Light／Dark 的交叉淡換
 - `DetailsTip.tsx`：「詳細」（#193）：文字按鈕打開小泡泡，內容是以分隔字（翻譯檔的 `detailsTipSeparator`）連接的項目，空的項目略過；開關規則同 `Qmark.tsx`
 - `entity-icons.ts`：實體類型的圖示集
+- `entity-shape.ts`：實體類型的形狀（人員圓形、部門圓角方形、專案小圓角方形），圖譜的節點與時間軸共用
 - `EntityIcon.tsx`：圖例的圖示
 - `EntityPanel.tsx`：圖譜頁的實體面板；桌機（`wide`）是右側整高欄的列與卡片（#336），展示模式的桌機也用（#349，相關實體依實體合併成一列）；手機（`sheet`）是底部面板的版面（#357）
 - `EntitySearch.tsx`：以名稱搜尋實體；`field` 是桌機圖譜頁首與手機圖譜上方的搜尋框（#336、#357）
-- `entry-hero.ts`：入口頁主視覺版面的純函式
-- `EntryBar.tsx`：桌機登入頁的頂端列（登入前沒有左側導覽，#334）
-- `EntryHero.tsx`：入口頁的主視覺（見 `docs/design.md`「入口頁主視覺」）
+- `EntryBar.tsx`：登入頁的頂端列（桌機與手機登入前沒有導覽，#334、knowledge-crew #222）
 - `eval-helpers.ts`：評測台的純函式
 - `EvalPage.tsx`：評測台；桌機（`eval-page--desktop`）是 h1、按鈕列、總覽表與可點的每題結果列（#347）
 - `ExtractionStatus.tsx`：萃取狀態
@@ -307,6 +306,7 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/ReviewView.tsx`：「工作與驗收」畫面：呈現 `review.ts` 的清單（標題列放 `WorksView` 的切換、底部連到「紀錄」），面板交給 `review/ReviewPanel.tsx`；桌機進入時選取第一筆，手機只顯示清單或面板（#202）；從其他地方切過來時選那一件（#92、#96）；已回流的在一行說明顯示「已收進知識庫」（#197）；「通過」「退回」只給能驗收的身分，寫入後重新讀取並通知 App 更新待驗收件數（#96）
 - `ui/section-counts.ts`：子導覽的數字（`sectionCounts()`：「工作」是待驗收件數，「員工」是等你決定的件數＝看重點的建議＋等確認的守則（#191），只給能驗收的身分；測試在 `section-counts.test.ts`，#103）
 - `ui/sections.ts`：子導覽的位置與名稱的鍵（工作、員工、交辦、紀錄，#191）、預設位置（`DEFAULT_CREW_SECTION`：工作）、舊的 id（總覽、信任、工作帳本）對應到新位置的 `resolveCrewTarget()`、畫面元件的 props（`ledgerFilter`、`view`：看板或統計；測試在 `sections.test.ts`）
+- `ui/SignInHero.css`、`ui/SignInHero.tsx`：登入頁左側的標語（#222）：一句標語、一行說明與三點怎麼運作；App 只在有 AI 員工的客戶顯示，沒有時登入頁只有卡片
 - `ui/SourceOrigin.css`：原文面板的「這條知識經過的把關」區塊（#147）與「這條守則的來歷」區塊（#149：已收回時淡色底與左側色條）
 - `ui/SourceOrigin.tsx`：原文的接入點：回流的文件在原文面板（`ui/SourcePanel.tsx`、`ui/SourceSheet.tsx` 的 `origin`）顯示「這條知識經過的把關」（#147：「{員工} 整理・{驗收者} 驗收通過（日期）」與當時的審查層級、退回次數、自動檢查、依照的守則），「看這次驗收」切到「工作與驗收」的那一件（`App.tsx` 經 `CrewPage` 的 `request`；測試在 `SourceOrigin.test.ts`）；守則的文件顯示「這條守則的來歷」（#149）
 - `ui/today.ts`：首頁「等你決定」的資料整理（`readDecisions()`：建議改看重點、等確認的守則與開頭文字（#145、#217），只給能驗收的身分）與 `canReviewOf()`；測試在 `today.test.ts`

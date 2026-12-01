@@ -37,5 +37,11 @@
   "dueToday": "今天到期",
   "dueTomorrow": "明天到期",
   "dueInDays": "{days} 天後到期",
-  "priorityHigh": "優先：高"
+  "priorityHigh": "優先：高",
+  "signInTitle": "交辦給 AI 員工，\n你來驗收。",
+  "signInLead": "做對越多，看得越少。",
+  "signInPointsLabel": "怎麼運作",
+  "signInPoint1": "員工標出沒把握的地方",
+  "signInPoint2": "系統另外檢查",
+  "signInPoint3": "看多細，由你決定"
 }

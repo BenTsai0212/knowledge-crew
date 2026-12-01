@@ -131,6 +131,8 @@ describe("頁面外層與清單的欄寬", () => {
     ".sidebar__client": [".app"],
     // 桌機登入頁的頂端列（#334）：flex 容器，在 .app 的第一列
     ".entry-bar__wordmark": [".app"],
+    // 手機登入前的頂端列（knowledge-crew #222）：與桌機相同的 flex 容器，.app--phone 是 display: block
+    ".app--phone-entry :is(.entry-bar__brand, .entry-bar__tag)": [".app"],
     // 手機的頂端列與分頁列（#255）：flex 容器，.app--phone 是 display: block
     ".mobile-brand__client": [".app"],
     ".identity-badge": [".app"],

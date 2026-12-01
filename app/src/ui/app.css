@@ -5958,27 +5958,32 @@ main.page:has(> .eval-page--desktop) {
   line-height: 1.7;
 }
 
-/* 入口頁（#228）：左側主視覺、右側登入面板；窄螢幕時主視覺在上、面板在下。
-   桌機（#334，畫板 K-Login）：主視覺佔滿左側，登入面板是右側寬 380～520px 的一欄（surface 底、左邊 1px border），內容垂直置中 */
+/* 入口頁（#228、#334；少字版 knowledge-crew #222，docs/crew/design/v5/screens/00-signin.html）：
+   有 AI 員工的客戶左側是標語（crew/ui/SignInHero.tsx）、右側是寬 360～460px 的登入卡片；沒有標語（entry--solo）時只有置中的卡片。
+   ≤ 860px 一欄，卡片在上、標語在下 */
 .app > main.entry {
-  grid-template-columns: minmax(0, 1fr) clamp(380px, 26vw, 520px);
-  grid-template-rows: minmax(0, 1fr);
-  gap: 0;
-  padding: 0;
-  overflow: hidden;
+  grid-template-columns: minmax(0, 1fr) minmax(360px, 460px);
+  align-items: start;
+  gap: 32px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 48px 32px;
+  box-sizing: border-box;
+}
+
+.app > main.entry.entry--solo {
+  grid-template-columns: minmax(0, 460px);
+  justify-content: center;
 }
 
 .entry__panel {
   display: grid;
-  align-content: center;
-  gap: 1rem;
-  min-height: 0;
-  overflow-y: auto;
-  padding: 1.5rem;
-  border-left: 1px solid var(--color-border);
+  gap: 16px;
+  min-width: 0;
 }
 
-/* 桌機登入前（#334）：沒有左側導覽，上方是頂端列（EntryBar.tsx），下方是入口頁 */
+/* 桌機與手機登入前（#334、#222）：沒有左側導覽與分頁列，上方是頂端列（EntryBar.tsx），下方是入口頁 */
 .app.app--entry {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto minmax(0, 1fr);
@@ -5990,8 +5995,9 @@ main.page:has(> .eval-page--desktop) {
   align-items: center;
   gap: 12px;
   min-width: 0;
-  padding: 14px clamp(16px, 3vw, 40px);
+  padding: 12px clamp(16px, 3vw, 40px);
   border-bottom: 1px solid var(--color-border);
+  background: var(--color-surface);
 }
 
 .entry-bar__brand {
@@ -6021,7 +6027,7 @@ main.page:has(> .eval-page--desktop) {
   color: var(--color-textMuted);
 }
 
-/* 「虛構資料」「展示用權限」：虛線的 mono 小標籤 */
+/* 「虛構資料」：虛線的 mono 小標籤 */
 .entry-bar__tag {
   display: inline-flex;
   align-items: center;
@@ -6033,40 +6039,73 @@ main.page:has(> .eval-page--desktop) {
   font-size: 11px;
 }
 
-.entry-bar__language {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin-left: auto;
-  font-size: 13px;
-  color: var(--color-textMuted);
-}
-
-/* 右側內距留給自繪的下拉箭頭（select 的 background-image），文字不壓到箭頭 */
-.entry-bar__language select {
+/* 語言選單：靠右；右側內距留給自繪的下拉箭頭（select 的 background-image），文字不壓到箭頭 */
+select.entry-bar__language {
+  width: auto;
   height: 40px;
+  margin-left: auto;
   padding: 0 2rem 0 10px;
   font-size: 14px;
 }
 
-/* 登入面板（#287）：欄位一欄一列（帳號單選卡除外，見 .account-card） */
-.sign-in label:not(.account-card) {
-  display: grid;
+/* 登入卡片（#287、#222）：一欄一列，輸入框與按鈕滿寬 */
+.entry__panel .access-code {
+  gap: 16px;
+  max-width: none;
+  padding: 24px;
 }
 
-.sign-in input:disabled {
-  cursor: not-allowed;
-}
-
-.sign-in p {
+.entry__panel h2 {
   margin: 0;
+  font-size: 24px;
+  font-weight: 700;
 }
 
-.entry__panel button.link {
+.entry__panel .access-code label:not(.account-card) {
+  display: grid;
+  gap: 6px;
+}
+
+.entry__panel .access-code p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+:is(.sign-in__label, .access-code__label) {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.entry__panel input.entry-code {
+  height: 48px;
+  padding: 0 14px;
+  font-family: var(--font-mono);
+  font-size: 16px;
+}
+
+.entry-primary {
+  min-height: 48px;
+  font-weight: 700;
+}
+
+/* 「只用邀請碼（可以切換身分）」：ghost 按鈕（沒有框線與底色，primary 字色） */
+.sign-in__alt {
+  min-height: 44px;
+  border-color: transparent;
+  background: transparent;
+  font-weight: 700;
+}
+
+.sign-in__back {
   justify-self: start;
+  min-height: 44px;
+  padding: 0 4px;
+  font-weight: 600;
+  text-decoration: none;
 }
 
-/* 標題上方的 mono 小字（#334）：「SIGN IN」「ACCESS」 */
+/* 標題上方的 mono 小字（#334）：「ACCESS」 */
 .entry-eyebrow {
   margin: 0;
   font-family: var(--font-mono);
@@ -6075,20 +6114,18 @@ main.page:has(> .eval-page--desktop) {
   color: var(--color-primary);
 }
 
-/* 帳號的單選卡（#334）：mono 的展示帳號＋角色名稱，整張卡可點，選中的卡用 primary 1.5px 框 */
+/* 展示帳號的單選卡（#334、#222）：身分名稱粗體、帳號小字等寬；整張卡可點，選中的卡是 text 色的 2px 框 */
 .account-cards {
   display: grid;
-  gap: 6px;
+  gap: 8px;
 }
 
 .account-card {
   display: flex;
   flex-wrap: nowrap;
-  align-items: center;
-  gap: 10px;
-  min-height: 52px;
-  padding: 0 14px;
-  box-sizing: border-box;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 12px 16px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-medium);
   background: var(--color-surface);
@@ -6096,8 +6133,8 @@ main.page:has(> .eval-page--desktop) {
 }
 
 .account-card:has(input:checked) {
-  border: 1.5px solid var(--color-primary);
-  padding: 0 13.5px;
+  border-color: var(--color-text);
+  box-shadow: inset 0 0 0 1px var(--color-text);
 }
 
 .account-card:has(input:focus-visible) {
@@ -6107,250 +6144,48 @@ main.page:has(> .eval-page--desktop) {
 
 .account-card input {
   flex: none;
-  width: 16px;
-  height: 16px;
-  margin: 0;
+  width: 18px;
+  height: 18px;
+  margin: 3px 0 0;
   accent-color: var(--color-primary);
 }
 
 .account-card__text {
-  flex: 1;
   display: grid;
-  gap: 1px;
+  gap: 2px;
   min-width: 0;
   overflow-wrap: anywhere;
 }
 
+.account-card__role {
+  font-weight: 700;
+}
+
 .account-card__account {
   font-family: var(--font-mono);
-  font-size: 15px;
-  font-weight: 500;
-}
-
-.account-card__role {
-  font-size: 12px;
-  color: var(--color-textMuted);
-}
-
-/* 「登入」與「使用邀請碼體驗」之間的「或」：兩側是細線 */
-.sign-in__or {
-  display: flex;
-  align-items: center;
-  gap: 12px;
   font-size: 13px;
   color: var(--color-textMuted);
 }
 
-.sign-in__or::before,
-.sign-in__or::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--color-border);
-}
-
-/* 桌機的登入面板（#334）：面板本身就是欄，表單不再是浮動的卡片；標題 28px、輸入框與「登入」52px、「使用邀請碼體驗」48px，都是滿寬 */
-@media (min-width: 981px) {
-  .entry__panel {
-    gap: 16px;
-    padding: 40px clamp(16px, 3vw, 48px);
-    background: var(--color-surface);
-  }
-
-  .entry__panel .access-code {
-    gap: 12px;
-    max-width: none;
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    background: none;
-  }
-
-  .entry__panel h2 {
-    margin: 0;
-    font-size: 28px;
-    font-weight: 700;
-  }
-
-  /* 標籤在上、輸入框滿寬（「使用邀請碼體驗」的表單也一樣） */
-  .entry__panel .access-code label:not(.account-card) {
-    display: grid;
-    gap: 6px;
-    font-size: 13px;
-    font-weight: 600;
-  }
-
-  .entry__panel .access-code p {
-    font-size: 13px;
-    line-height: 1.6;
-  }
-
-  .entry__panel .entry-eyebrow {
-    font-size: 11px;
-  }
-
-  .sign-in__label {
-    font-size: 13px;
-    font-weight: 600;
-  }
-
-  /* 停用的密碼欄：虛線框、透明底，看得出不能輸入；placeholder 與一般輸入框同字級，不另外降低不透明度。
-     選擇器要比共用的 input:not([type="checkbox"], [type="radio"]) 具體，否則框線與字級被蓋掉 */
-  .entry__panel input.sign-in__password {
-    height: 48px;
-    padding: 0 14px;
-    border: 1px dashed var(--color-textMuted);
-    background-color: transparent;
-    font-size: 16px;
-    font-weight: 500;
-    opacity: 1;
-  }
-
-  .entry__panel input.entry-code {
-    height: 52px;
-    padding: 0 14px;
-    font-family: var(--font-mono);
-    font-size: 17px;
-    letter-spacing: 0.04em;
-  }
-
-  .entry-primary {
-    height: 52px;
-    font-weight: 700;
-  }
-
-  .sign-in__alt {
-    height: 48px;
-    border-color: var(--color-border);
-    background: transparent;
-    color: var(--color-text);
-    font-weight: 600;
-  }
-
-  .sign-in__back {
-    min-height: 44px;
-    padding: 0 4px;
-    font-weight: 600;
-    text-decoration: none;
-  }
-}
-
-/* 手機與平板（≤ 980px，layout.ts 的 TABLET_MAX；docs/design.md「入口（手機）」、平板的登入頁沿用手機版）：
-   主視覺縮成上方 330px，帳號、密碼、登入與模型下載進度在下方；輸入框與按鈕高 52px，文字連結的觸控範圍補到 44px */
-@media (max-width: 980px) {
+/* 窄螢幕（≤ 860px，00-signin.html）：一欄，卡片在上；輸入框與按鈕高 52px，文字按鈕的觸控範圍 44px */
+@media (max-width: 860px) {
   .app > main.entry {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 330px auto;
-    overflow-y: auto;
+    gap: 24px;
+    padding: 16px;
   }
 
   .entry__panel {
-    align-content: start;
-    overflow-y: visible;
-    border-left: none;
-    border-top: 1px solid var(--color-border);
+    order: -1;
   }
 
   .entry__panel :is(input:not([type="checkbox"], [type="radio"]), select, button:not(.link)) {
     min-height: 52px;
   }
-
-  .entry__panel button.link {
-    min-height: 44px;
-  }
 }
 
-/* 手機的登入頁（#355，畫板 K-Mobile）：登入前沒有頂端列與分頁列（App 的 app--phone-entry）。
-   帳號登入：上方 330px 是主視覺，左上是產品名稱與「虛構資料」；表單不包卡片，直接接在下方（surface 底、上緣 1px border），
-   帳號單選列、虛線的密碼欄，下載進度列、「登入」與「使用邀請碼體驗」靠下。
-   使用邀請碼體驗：不顯示主視覺，「ACCESS」、標題、邀請碼欄與說明在中間，「開始使用」與「← 改用帳號登入」在下方 */
-.app--phone-entry > main.entry {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-height: calc(100dvh - env(safe-area-inset-bottom));
-  overflow: visible;
-}
-
-.app--phone-entry > main.entry > .hero {
-  flex: none;
-  height: 330px;
-}
-
-.entry-brand {
-  position: absolute;
-  z-index: 1;
-  top: 18px;
-  left: 16px;
-  right: 16px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.entry-brand__name {
-  margin: 0;
-  font-family: var(--font-display);
-  font-size: 15px;
-  font-weight: 700;
-}
-
-.entry-brand__tag {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 8px;
-  border: 1px dashed var(--color-textMuted);
-  border-radius: var(--radius-small);
-  font-family: var(--font-mono);
-  font-size: 10px;
-}
-
-.app--phone-entry .entry__panel {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 18px 20px 26px;
-  border-top: 1px solid var(--color-border);
-  background: var(--color-surface);
-}
-
-.app--phone-entry .entry__panel .access-code {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  max-width: none;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-}
-
-/* 密碼欄與邀請碼欄滿寬，與「登入」「開始使用」同寬（標籤只給輔助技術，label 本身是 grid） */
-.app--phone-entry .entry__panel .access-code label:not(.account-card) {
-  display: grid;
-}
-
-.app--phone-entry .entry__panel .access-code label:not(.account-card) > input {
-  width: 100%;
-}
-
-.app--phone-entry .entry__panel h2 {
-  margin: 0;
-  font-size: 22px;
-  font-weight: 700;
-}
-
-/* 帳號登入不顯示「SIGN IN」與「或」；「帳號」「密碼」的標籤只給輔助技術（畫板以單選列與 placeholder 表示） */
-.app--phone-entry .sign-in > .entry-eyebrow,
-.app--phone-entry .sign-in__or {
-  display: none;
-}
-
-.app--phone-entry :is(.sign-in__label, .sign-in__field, .access-code__label) {
+/* 手機登入前（#355、#222）：頂端列不顯示客戶名稱（保留給輔助技術） */
+.app--phone-entry :is(.entry-bar__sep, .entry-bar__client) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -6361,46 +6196,25 @@ main.page:has(> .eval-page--desktop) {
   white-space: nowrap;
 }
 
-/* 帳號單選列：高 46px、mono 14px 的展示帳號，角色名稱在同一列右側 */
-.app--phone-entry .account-card {
-  min-height: 46px;
-  padding: 0 12px;
+.app--phone-entry .entry-bar {
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 8px 16px;
 }
 
-.app--phone-entry .account-card:has(input:checked) {
-  padding: 0 11.5px;
+.app--phone-entry :is(.entry-bar__brand, .entry-bar__tag) {
+  flex: none;
+  flex-wrap: nowrap;
+  gap: 8px;
+  white-space: nowrap;
 }
 
-.app--phone-entry .account-card input {
-  width: 14px;
-  height: 14px;
+.app--phone-entry select.entry-bar__language {
+  min-width: 0;
+  padding-right: 1.75rem;
+  font-size: 13px;
 }
 
-.app--phone-entry .account-card__text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 2px 8px;
-}
-
-.app--phone-entry .account-card__account {
-  font-size: 14px;
-}
-
-.app--phone-entry .entry__panel input.sign-in__password {
-  height: 52px;
-  padding: 0 14px;
-  border: 1px dashed var(--color-textMuted);
-  background-color: transparent;
-  font-size: 15px;
-  opacity: 1;
-}
-
-.app--phone-entry .sign-in > p.muted {
-  font-size: 12px;
-  line-height: 1.5;
-}
 
 /* 語意模型的下載進度列（RetrievalNotice 的 bar）：mono 11px 的標題與 MB，下方 4px 的進度條 */
 .model-bar {
@@ -6440,332 +6254,6 @@ main.page:has(> .eval-page--desktop) {
 
 .model-bar progress::-moz-progress-bar {
   background: var(--color-primary);
-}
-
-.app--phone-entry .entry-primary {
-  height: 52px;
-  margin-top: auto;
-  border-radius: 12px;
-  font-size: 16px;
-  font-weight: 700;
-}
-
-.app--phone-entry .model-bar + .entry-primary {
-  margin-top: 0;
-}
-
-.app--phone-entry .sign-in__alt {
-  height: 52px;
-  border-radius: 12px;
-  border-color: var(--color-border);
-  background: transparent;
-  color: var(--color-text);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-/* 使用邀請碼體驗：沒有主視覺，背景是頁面底色 */
-.app--phone-entry > main.entry:has(form.access-code) > :is(.hero, .entry-brand) {
-  display: none;
-}
-
-.app--phone-entry > main.entry:has(form.access-code) > .entry__panel {
-  padding: 24px 20px 32px;
-  border-top: none;
-  background: none;
-}
-
-.app--phone-entry form.access-code {
-  gap: 14px;
-}
-
-/* 「ACCESS」到說明垂直置中（上下的 auto 平分剩下的高度），「開始使用」靠下 */
-.app--phone-entry form.access-code > .entry-eyebrow {
-  margin-top: auto;
-}
-
-.app--phone-entry .entry__panel form.access-code h2 {
-  font-size: 24px;
-}
-
-.app--phone-entry .entry__panel input.entry-code {
-  height: 52px;
-  padding: 0 14px;
-  border: 1.5px solid var(--color-text);
-  border-radius: 12px;
-  background: var(--color-surface);
-  font-family: var(--font-mono);
-  font-size: 17px;
-  font-weight: 500;
-}
-
-.app--phone-entry .entry__panel input.entry-code[aria-invalid="true"] {
-  border-color: var(--color-danger);
-}
-
-.app--phone-entry form.access-code > p {
-  margin: 0;
-  font-size: 13px;
-  line-height: 1.6;
-}
-
-.app--phone-entry .sign-in__back {
-  min-height: 44px;
-  font-size: 14px;
-  font-weight: 600;
-  text-align: center;
-  text-decoration: none;
-}
-
-/* 主視覺（docs/design.md「入口頁主視覺」）：三層景深在 3D 透視中緩慢擺動；顏色只讀 token 與實體類型色 */
-.hero {
-  position: relative;
-  min-height: 0;
-  overflow: hidden;
-  contain: layout paint;
-  background: var(--color-background);
-  perspective: 1100px;
-  pointer-events: none;
-}
-
-.hero__scene {
-  position: absolute;
-  inset: 0;
-  transform-style: preserve-3d;
-  animation: kOrbit 26s ease-in-out infinite;
-}
-
-.hero__layer {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  animation: kFade 1s var(--ease-enter) backwards;
-}
-
-.hero__layer svg {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-
-/* 往後推的層放大回來，仍填滿畫面（1 + 深度 ÷ 透視距離） */
-.hero__layer--far {
-  transform: translateZ(-520px) scale(1.47);
-  filter: blur(1.2px);
-}
-
-.hero__layer--mid {
-  transform: translateZ(-220px) scale(1.2);
-  animation-delay: 300ms;
-}
-
-.hero--lite .hero__layer--far,
-.hero--phone .hero__layer--far {
-  filter: none;
-}
-
-.hero svg * {
-  transform-box: fill-box;
-  transform-origin: center;
-}
-
-.hero__link {
-  stroke: var(--color-border);
-  stroke-width: 0.15;
-}
-
-.hero__link--front {
-  stroke: color-mix(in srgb, var(--color-textMuted) 55%, transparent);
-  stroke-width: 0.25;
-  stroke-dasharray: 1;
-  animation: kDraw 900ms var(--ease-enter) backwards;
-  animation-delay: calc(900ms + var(--i) * 40ms);
-}
-
-.hero__dot {
-  fill: var(--color-textMuted);
-  opacity: 0.45;
-  animation: kTwinkle 5s ease-in-out infinite;
-  animation-delay: calc(var(--i) * -0.7s);
-}
-
-.hero__ghost {
-  fill: color-mix(in srgb, var(--color-primary) 30%, transparent);
-  stroke: color-mix(in srgb, var(--color-primary) 45%, transparent);
-  stroke-width: 0.15;
-}
-
-.hero__float {
-  animation: kFloat 6s ease-in-out infinite;
-  animation-delay: calc(var(--i) * -1.3s);
-}
-
-.hero__node {
-  animation: kPop 600ms var(--ease-enter) backwards;
-  animation-delay: calc(600ms + var(--i) * 60ms);
-}
-
-.hero__shape {
-  fill: var(--type-color);
-  stroke: var(--color-background);
-  stroke-width: 0.4;
-}
-
-.hero__glow {
-  fill: color-mix(in srgb, var(--color-primary) 22%, transparent);
-  opacity: 0;
-  animation: kGlow 4s ease-in-out infinite;
-  animation-delay: calc(2s + var(--i) * 0.8s);
-}
-
-/* 關係線上流動的光點：只有一小段的虛線沿著線移動；第一條是證據色 */
-.hero__travel {
-  stroke: var(--color-primary);
-  stroke-width: 0.8;
-  stroke-linecap: round;
-  stroke-dasharray: 0.07 2;
-  stroke-dashoffset: 0.08;
-  opacity: 0;
-  animation: kTravel 4.2s linear infinite backwards;
-  animation-delay: calc(1.8s + var(--i) * 0.55s);
-}
-
-.hero__travel--evidence {
-  stroke: var(--color-mark);
-}
-
-/* 新連線：每 2.5 秒一條，4 條輪流（entry-hero.ts 的 FORMING_COUNT） */
-.hero__form {
-  stroke: var(--color-primary);
-  stroke-width: 0.25;
-  stroke-dasharray: 1;
-  stroke-dashoffset: 1;
-  animation: kForm 10s var(--ease-enter) infinite backwards;
-  animation-delay: calc(2.5s + var(--i) * 2.5s);
-}
-
-/* 實體類型色在 Dark 調亮（design.md 的 OKLCH 公式以 srgb 混入 text 近似） */
-:root[data-scheme="dark"] {
-  .hero__shape {
-    fill: color-mix(in srgb, var(--type-color) 75%, var(--color-text));
-  }
-}
-
-/* 減少動態：靜止的完整網路（不擺動、不流動、不形成新連線） */
-@media (prefers-reduced-motion: reduce) {
-  .hero * {
-    animation: none;
-  }
-
-  .hero__travel,
-  .hero__form,
-  .hero__glow {
-    display: none;
-  }
-}
-
-@keyframes kOrbit {
-  0%,
-  100% {
-    transform: rotateY(-9deg) rotateX(5deg);
-  }
-  50% {
-    transform: rotateY(9deg) rotateX(-4deg);
-  }
-}
-
-@keyframes kPop {
-  0% {
-    opacity: 0;
-    transform: scale(0);
-  }
-  60% {
-    opacity: 1;
-    transform: scale(1.15);
-  }
-  100% {
-    transform: none;
-  }
-}
-
-/* 主視覺的 SVG 以 viewBox 100 為單位，畫布的 -5px 在這裡約是場景的 5%；位移縮小（motion-reference.md「例外」） */
-@keyframes kFloat {
-  0%,
-  100% {
-    transform: translate(0, 0);
-  }
-  50% {
-    transform: translate(0, -0.8px);
-  }
-}
-
-@keyframes kTwinkle {
-  0%,
-  100% {
-    opacity: 0.35;
-  }
-  50% {
-    opacity: 0.9;
-  }
-}
-
-/* 線段的 pathLength 是 1（EntryHero.tsx），虛線長度與畫布相同 */
-@keyframes kDraw {
-  from {
-    stroke-dashoffset: 1;
-  }
-}
-
-@keyframes kTravel {
-  0% {
-    stroke-dashoffset: 0.08;
-    opacity: 0;
-  }
-  6% {
-    opacity: 1;
-  }
-  60% {
-    stroke-dashoffset: -1;
-    opacity: 1;
-  }
-  61%,
-  100% {
-    stroke-dashoffset: -1;
-    opacity: 0;
-  }
-}
-
-@keyframes kForm {
-  0%,
-  8% {
-    stroke-dashoffset: 1;
-    opacity: 1;
-  }
-  24% {
-    stroke-dashoffset: 0;
-  }
-  70% {
-    stroke-dashoffset: 0;
-    opacity: 1;
-  }
-  85%,
-  100% {
-    stroke-dashoffset: 0;
-    opacity: 0;
-  }
-}
-
-/* 光暈是 SVG 的圓，box-shadow 對 SVG 無效；改以圓的不透明度與縮放呈現（motion-reference.md「例外」） */
-@keyframes kGlow {
-  0%,
-  100% {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-  50% {
-    opacity: 1;
-    transform: scale(1);
-  }
 }
 
 /* 空狀態（#245，docs/design.md「狀態的共同語言」）：虛線框與線條圖示用 textMuted 系，不用插圖；
