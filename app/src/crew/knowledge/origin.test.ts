@@ -10,7 +10,7 @@ import { demoSeed } from "../demo/seed";
 import { demoWorkId } from "../demo/types";
 import type { LevelDecision, Review } from "../trust/types";
 import { flowbackDocumentId } from "./flowback";
-import { checkTally, levelAt, readFlowbackOrigin, returnedBefore } from "./origin";
+import { levelAt, readDocumentMarks, readFlowbackOrigin } from "./origin";
 
 const open = () => openDatabase(clientConfig, { migrations: crewMigrations, seed: demoSeed(DEMO_RAW, clientConfig) });
 const at = (s: string) => new Date(s).toISOString();
@@ -40,19 +40,6 @@ describe("levelAt（純函式）", () => {
   });
 });
 
-describe("returnedBefore、checkTally（純函式）", () => {
-  it("退回次數只算通過之前的退回", () => {
-    const k01 = reviews.slice(0, 2);
-    expect(returnedBefore(k01, k01[1].decidedAt)).toBe(1);
-    expect(returnedBefore([ok("k09-1", "2026-10-11T15:00:00+08:00")], at("2026-10-11T15:00:00+08:00"))).toBe(0);
-  });
-
-  it("自動檢查：通過數與總數；沒有檢查時是 null", () => {
-    expect(checkTally([{ name: "a", status: "pass" }, { name: "b", status: "fail" }, { name: "c", status: "pass" }])).toEqual({ passed: 2, total: 3 });
-    expect(checkTally([])).toBeNull();
-  });
-});
-
 describe("readFlowbackOrigin：匯入虛構資料後", () => {
   let db: Database;
   beforeAll(async () => {
@@ -62,10 +49,9 @@ describe("readFlowbackOrigin：匯入虛構資料後", () => {
   const lang = clientConfig.client.defaultLanguage;
   const read = (identity: string | null, workId: string) => readFlowbackOrigin(db, identity, flowbackDocumentId(workId), lang);
 
-  it("k12（10/13 同意看重點之後）：主管驗收、看重點、第一次就通過、檢查 2/2、依照守則 1 條", async () => {
-    expect(await read("manager", demoWorkId("k12", 1))).toMatchObject({
-      assignmentId: "k12", employeeName: "Linden", decidedBy: "manager", decidedAt: at("2026-10-27T15:00:00+08:00"),
-      level: "light", returned: 0, checks: { passed: 2, total: 2 }, guidelines: 1,
+  it("k12（10/13 同意看重點之後）：通過的時間、看重點", async () => {
+    expect(await read("manager", demoWorkId("k12", 1))).toEqual({
+      assignmentId: "k12", title: expect.any(String), employeeName: "Linden", decidedAt: at("2026-10-27T15:00:00+08:00"), level: "light", correctedAt: null,
     });
   });
 
@@ -83,7 +69,7 @@ describe("readFlowbackOrigin：退回後通過", () => {
   });
   afterAll(() => db.close());
 
-  it("k13 第 1 輪「做錯了」退回 → 第 2 輪通過：退回 1 次後通過、當時逐項看（做錯了改回逐項看）、檢查是通過那一輪的結果", async () => {
+  it("k13 第 1 輪「做錯了」退回 → 第 2 輪通過：當時逐項看（做錯了改回逐項看）", async () => {
     const [first] = await getAssignmentWorks(db, "manager", "k13");
     await createReview(db, "manager", { workId: first.id, verdict: "returned", reason: "wrong" });
     const second = await createWork(db, "manager", {
@@ -94,7 +80,25 @@ describe("readFlowbackOrigin：退回後通過", () => {
     const { flowback } = await createReview(db, "manager", { workId: second.id, verdict: "accepted" });
     expect(flowback).toBe("flowed");
     expect(await readFlowbackOrigin(db, "manager", flowbackDocumentId(second.id), clientConfig.client.defaultLanguage)).toMatchObject({
-      assignmentId: "k13", level: "item", returned: 1, checks: { passed: 2, total: 2 }, guidelines: 1,
+      assignmentId: "k13", level: "item",
     });
+  });
+});
+
+describe("readDocumentMarks（時間軸的標示，#222）", () => {
+  let db: Database;
+  beforeAll(async () => {
+    db = await open();
+  });
+  afterAll(() => db.close());
+
+  it("主管：守則的文件與補記錯誤的回流文件（k01）；一般員工看不到回流紀錄所以沒有補記錯誤；沒有身分時都沒有", async () => {
+    const manager = await readDocumentMarks(db, "manager");
+    expect(manager.guidelines.size).toBeGreaterThan(0);
+    for (const id of manager.guidelines) expect(id).toMatch(/^crew-guideline-/);
+    expect([...manager.corrected]).toEqual([flowbackDocumentId(demoWorkId("k01", 2))]);
+    expect((await readDocumentMarks(db, "staff")).corrected.size).toBe(0);
+    const none = await readDocumentMarks(db, null);
+    expect([none.guidelines.size, none.corrected.size]).toEqual([0, 0]);
   });
 });

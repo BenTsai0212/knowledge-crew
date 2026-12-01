@@ -598,7 +598,6 @@ export interface UiStrings {
   timelineMentionsLine: string;
   // 桌機時間軸的卡片：展開與收合段落清單（{count} 是段落數）
   timelineShowPassages: string;
-  timelineHidePassages: string;
   // 桌機時間軸的頁首：文件數、月份範圍（{from}、{to}）、範圍與文件數（{range}、{documents}）
   timelineDocuments: string;
   timelineSummary: string;

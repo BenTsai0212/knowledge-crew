@@ -1,5 +1,6 @@
-// 原文的接入點（#92 的 `## 決定` 1，crew ADR 0004 的 2026-11-22 修訂）：回流的文件在原文面板顯示「這條知識經過的把關」（#147，ADR 0007 決定 8）：
-// 「{員工} 整理・{驗收者} 驗收通過（日期）」與當時的審查層級、退回次數、自動檢查、依照的守則；「看這次驗收」回到「工作與驗收」的那一件。
+// 原文的接入點（#92 的 `## 決定` 1，crew ADR 0004 的 2026-11-22 修訂）：回流的文件在原文面板顯示「來歷」（#147，ADR 0007 決定 8；
+// #222 少字版，`docs/crew/design/v5/screens/02-qa.html`）：「{員工} 整理・{日期} 通過・當時全部看（或只看標記處）」、
+// 補記錯誤時「{日期} 補記錯誤」（danger＋旗子），「看這次驗收」回到「工作與驗收」的那一件。退回次數、系統檢查與依照的守則只在驗收面板。
 // 守則的文件（#149，ADR 0007 決定 7）顯示「這條守則的來歷」：誰的守則、誰確認、來自哪一次退回、生效中或已收回；
 // 「看那次退回」回到「工作與驗收」的來源交辦，「到員工頁」捲到員工卡。兩種文件的 id 格式不同，不會同時出現。
 // 不是這兩種文件、或目前身分看不到紀錄時不顯示（原文照常）。
@@ -83,10 +84,16 @@ export function SourceOrigin({ db, identity, language, documentId, onOpen, onOpe
         {t.originTitle}
       </h3>
       <p>{lines.by}</p>
-      <p className="muted">{lines.facts}</p>
-      {lines.corrected !== null && <p className="crew-source-origin__corrected">{lines.corrected}</p>}
+      {lines.corrected !== null && (
+        <p className="crew-source-origin__corrected">
+          <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M5 21V4M5 4h11l-2 4 2 4H5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {lines.corrected}
+        </p>
+      )}
       <p>
-        <button type="button" className="chip" onClick={() => onOpen(origin.assignmentId)}>
+        <button type="button" className="link" onClick={() => onOpen(origin.assignmentId)}>
           {t.originOpen}
         </button>
       </p>
@@ -95,23 +102,16 @@ export function SourceOrigin({ db, identity, language, documentId, onOpen, onOpe
 }
 
 /**
- * 兩行：「{員工} 整理・{驗收者} 驗收通過（日期）」，與以「・」連接的當時的把關（沒有的項目不顯示）。
- * 通過後被事後更正時（#164，crew ADR 0008 第 5 點）加一行「通過後發現有錯（日期）」；沒有更正時 `corrected` 是 null。
- * 員工名字加 AI 標記（EmployeeName）；驗收者是身分的名稱（client/access.json）；日期與員工卡、工作帳本相同的 MM/DD（shortDate，#151）。
+ * 一行「{員工} 整理・{日期} 通過・當時全部看（或只看標記處）」；通過後補記錯誤時（#164，crew ADR 0008 第 5 點）
+ * 另一行「{日期} 補記錯誤」，沒有時 `corrected` 是 null（#222）。
+ * 員工名字加 AI 標記（EmployeeName）；日期與員工卡、工作帳本相同的 MM/DD（shortDate，#151）。
  */
-export function originLines(origin: FlowbackOrigin, language: LanguageCode): { by: ReactNode; facts: string; corrected: string | null } {
+export function originLines(origin: FlowbackOrigin, language: LanguageCode): { by: ReactNode; corrected: string | null } {
   const t = crewStrings("knowledge", language);
   const date = shortDate(origin.decidedAt, language);
-  const reviewer = actorName(clientConfig.access, [], origin.decidedBy, language) ?? origin.decidedBy;
-  const facts = [
-    origin.level === "light" ? t.originLevelLight : t.originLevelItem,
-    origin.returned === 0 ? t.originFirstTime : fill(t.originReturned, { count: origin.returned }, language),
-    origin.checks && fill(t.originChecks, { passed: origin.checks.passed, total: origin.checks.total }, language),
-    origin.guidelines > 0 && fill(t.originGuidelines, { count: origin.guidelines }, language),
-  ].filter((x): x is string => typeof x === "string");
+  const level = origin.level === "light" ? t.originLevelLight : t.originLevelItem;
   return {
-    by: withEmployee(t.originBy, { reviewer, date }, origin.employeeName, language),
-    facts: facts.join(t.originSeparator),
+    by: withEmployee(t.originBy, { date, level }, origin.employeeName, language),
     corrected: origin.correctedAt === null ? null : fill(t.originCorrected, { date: shortDate(origin.correctedAt, language) }),
   };
 }

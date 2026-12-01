@@ -14,8 +14,11 @@ export const guidelineDocumentId = (guidelineId: string): string => `crew-guidel
 export const guidelineIdOfDocument = (documentId: string): string | null =>
   documentId.startsWith("crew-guideline-") ? documentId.slice("crew-guideline-".length) : null;
 
-/** 標題中守則文字的長度上限（超過時截斷並加省略號）；同一員工 × 工作類型可以有多條守則，只寫前半句會重複 */
-export const TITLE_TEXT_LENGTH = 24;
+/** 標題中守則第一句的長度上限（以字元計；英文的第一句較長，沒有標點、第一句太長時截斷並加省略號） */
+export const TITLE_TEXT_LENGTH = 60;
+
+/** 守則的第一句：取到第一個「，」「；」「。」（英文的 , ; .）為止，不含標點（#222：標題「{name} 的守則：{第一句}」） */
+export const firstClause = (text: string): string => text.trim().split(/[，；。,;.]/)[0]!.trim();
 
 export interface GuidelineDocumentInput {
   employeeName: string;
@@ -52,8 +55,9 @@ export const identityName = (access: AccessFile, id: string, language: LanguageC
 export function toGuidelineDocument(input: GuidelineDocumentInput, language: LanguageCode): GuidelineDocument {
   const t = crewStrings("knowledge", language);
   const text = input.text.trim();
-  const chars = [...text];
-  const short = chars.length > TITLE_TEXT_LENGTH ? `${chars.slice(0, TITLE_TEXT_LENGTH).join("").trimEnd()}${t.guidelineDocEllipsis}` : text;
+  const clause = firstClause(text) || text;
+  const chars = [...clause];
+  const short = chars.length > TITLE_TEXT_LENGTH ? `${chars.slice(0, TITLE_TEXT_LENGTH).join("").trimEnd()}${t.guidelineDocEllipsis}` : clause;
   const names = { employee: input.employeeName, workType: workTypeLabel(input.workTypeId, language) };
   const origin = fill(t.guidelineDocOrigin, {
     ...names,
@@ -64,5 +68,5 @@ export function toGuidelineDocument(input: GuidelineDocumentInput, language: Lan
     confirmDate: input.confirmDate,
     revised: input.revised ? t.guidelineDocRevised : "",
   }, language);
-  return { title: fill(t.guidelineDocTitle, { ...names, text: short }, language), passages: [text, origin] };
+  return { title: fill(t.guidelineDocTitle, { employee: input.employeeName, text: short }, language), passages: [text, origin] };
 }

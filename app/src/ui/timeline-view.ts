@@ -65,9 +65,6 @@ export function yearGroups(rows: readonly TimelineRow[]): Array<{ year: string |
   return groups;
 }
 
-// 卡片的語言短標（#346）：語言代碼的主要部分轉大寫（zh-TW → ZH、en → EN）
-export const languageTag = (code: string): string => code.split("-")[0].toUpperCase();
-
 // 卡片的說法不同小膠囊（#346）：各段落已處理為「並存」的另一份文件，依第一次出現的順序、同一份文件只列一次。
 // 標示經 RLS 讀出，只有看得到另一段時才有（readPassageMarks()）
 export function conflictDocuments(entry: TimelineEntry): Array<{ documentId: string; title: string }> {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TimelineEntry } from "../graph/timeline";
 import css from "./app.css?raw";
-import { conflictDocuments, dateParts, entityTypeShape, languageTag, mentionedEntityIds, timelineEmptyKind, timelineSections, yearGroups } from "./timeline-view";
+import { conflictDocuments, dateParts, entityTypeShape, mentionedEntityIds, timelineEmptyKind, timelineSections, yearGroups } from "./timeline-view";
 
 const entry = (documentId: string, date: string | null, passages: string[][]): TimelineEntry => ({
   documentId,
@@ -66,11 +66,6 @@ describe("桌機的時間軸（#346，畫板 F-Timeline）", () => {
       ["2026", ["a", "b"]],
       ["2025", ["c"]],
     ]);
-  });
-
-  it("語言短標是語言代碼的主要部分轉大寫", () => {
-    expect(languageTag("zh-TW")).toBe("ZH");
-    expect(languageTag("en")).toBe("EN");
   });
 
   it("說法不同的小膠囊：只列並存的另一份文件，同一份文件只列一次", () => {

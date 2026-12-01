@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Database } from "../db/database";
 import { readGraph, type Graph } from "../graph/read";
 import { readTimeline, type TimelineEntry } from "../graph/timeline";
-import { AccessBadges } from "./AccessBadges";
+import { AccessBadges, ProjectBadge } from "./AccessBadges";
 import { entityOptionLabel } from "./graph-labels";
 import { PassageMarks } from "./PassageMarks";
 import { createRequestGate } from "./requests";
@@ -10,7 +10,7 @@ import { PageHeader } from "./PageHeader";
 import { EmptyState } from "./EmptyState";
 import { goneDelay, withGone } from "./gone-motion";
 import { prefersReducedMotion, staggerIndex } from "./motion";
-import { conflictDocuments, dateParts, entityTypeShape, languageTag, timelineEmptyKind, timelineSections, yearGroups, type TimelineRow } from "./timeline-view";
+import { conflictDocuments, dateParts, entityTypeShape, timelineEmptyKind, timelineSections, yearGroups, type TimelineRow } from "./timeline-view";
 import { useLayout } from "./layout";
 import { presentationMode } from "./online-demo";
 import { fill, strings } from "../client/i18n";
@@ -26,6 +26,8 @@ interface Props {
   focus: string | null;
   onFocused(): void;
   onOpenSource(passageId: string): void;
+  // 精簡卡片標題前的圖示與標題後的徽章（knowledge-crew #222：守則文件的書籤、補記錯誤）；沒有時不加
+  decorate?: (documentId: string) => { icon?: ReactNode; badge?: ReactNode };
 }
 
 // 標示由 CSS 的 timeline-flash 動畫（約 2.5 秒）淡出，animationend 時結束；動畫沒有觸發時（例如瀏覽器停用動畫）以此保底清除
@@ -68,7 +70,7 @@ function DateText({ date, monthOnly }: { date: string; monthOnly: boolean }) {
 // 只切換身分時，讀完前保留舊清單，新身分看不到的文件模糊淡出並收合，其餘補位（gone-motion.ts，#246）
 const documentKey = (entry: TimelineEntry) => entry.documentId;
 
-export function TimelinePage({ db, identity, language, uploaded, focus, onFocused, onOpenSource }: Props) {
+export function TimelinePage({ db, identity, language, uploaded, focus, onFocused, onOpenSource, decorate }: Props) {
   const s = strings(language);
   const [graph, setGraph] = useState<Graph | null>(null);
   const [entityId, setEntityId] = useState<string | null>(null);
@@ -221,36 +223,43 @@ export function TimelinePage({ db, identity, language, uploaded, focus, onFocuse
     </ul>
   );
 
-  // 桌機的精簡卡片（#346）：標題、可見範圍、語言短標、說法不同的小膠囊、「提到：…」一行；段落清單與「打開原文」在展開後顯示。
-  // 手機（#358）：標題、可見範圍、說法不同的小膠囊，不列語言短標與「提到」
+  // 桌機（#346）與手機（#358）的精簡卡片（#222 少字版，`docs/crew/design/v5/screens/04-timeline.html`）：一列只有標題、專案、
+  // 接入點的徽章（補記錯誤）與「原文 N 段」；「提到」、說法不同的小膠囊、段落清單與「打開原文」在展開後顯示。可見等級與語言不顯示
   const compactCard = (entry: TimelineEntry, mentioned: string[]) => {
     const open = expanded.has(entry.documentId);
     const passagesId = `timeline-passages-${entry.documentId}`;
+    const extra = decorate?.(entry.documentId);
     return (
       <div className="card timeline-card">
         <div className="timeline-card__head">
-          <h3>{entry.title}</h3>
-          <AccessBadges visibility={entry.visibility} project={entry.project} language={language} />
-          {desktop && (
-            <abbr className="timeline-lang" title={languageNames.of(entry.language) ?? entry.language}>
-              {languageTag(entry.language)}
-            </abbr>
-          )}
+          <h3>
+            {extra?.icon}
+            {entry.title}
+          </h3>
+          {extra?.badge}
+          {entry.project !== null && <ProjectBadge project={entry.project} language={language} />}
           {uploaded.has(entry.documentId) && <span className="badge primary">{s.timelineUploaded}</span>}
         </div>
-        {conflictDocuments(entry).map((d) => (
-          <span key={d.documentId} className="timeline-note">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-              <path d="M7 4v16M17 4v16M3 8h8M13 16h8" />
-            </svg>
-            {fill(s.conflictMarks.conflict, { title: d.title })}
-          </span>
-        ))}
-        {desktop && mentioned.length > 0 && <p className="timeline-mentions-line">{fill(s.timelineMentionsLine, { names: mentioned.map(label).join(s.listSeparator) })}</p>}
         <button type="button" className="timeline-toggle" aria-expanded={open} aria-controls={open ? passagesId : undefined} onClick={() => toggle(entry.documentId)}>
-          {open ? s.timelineHidePassages : fill(s.timelineShowPassages, { count: entry.passages.length }, language)}
+          <svg className="timeline-toggle__chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M9 6l6 6-6 6" />
+          </svg>
+          {fill(s.timelineShowPassages, { count: entry.passages.length }, language)}
         </button>
-        {open && <div id={passagesId}>{passageList(entry)}</div>}
+        {open && (
+          <div id={passagesId} className="timeline-card__more">
+            {mentioned.length > 0 && <p className="timeline-mentions-line">{fill(s.timelineMentionsLine, { names: mentioned.map(label).join(s.listSeparator) })}</p>}
+            {conflictDocuments(entry).map((d) => (
+              <span key={d.documentId} className="timeline-note">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M7 4v16M17 4v16M3 8h8M13 16h8" />
+                </svg>
+                {fill(s.conflictMarks.conflict, { title: d.title })}
+              </span>
+            ))}
+            {passageList(entry)}
+          </div>
+        )}
       </div>
     );
   };
@@ -284,11 +293,6 @@ export function TimelinePage({ db, identity, language, uploaded, focus, onFocuse
     >
       <PageHeader className="timeline-head" title={s.tabTimeline} lead={summary} />
       <div className="timeline-filter" role="group" aria-label={s.timelineFilter}>
-        {desktop && (
-          <span className="timeline-filter__label" aria-hidden="true">
-            {s.timelineFilter}
-          </span>
-        )}
         <button type="button" className="chip" aria-pressed={entityId === null} onClick={() => setEntityId(null)}>
           {s.timelineAll}
         </button>

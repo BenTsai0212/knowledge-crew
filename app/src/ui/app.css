@@ -3762,7 +3762,7 @@ button.chip.graph-chip[aria-pressed="true"] {
 }
 
 /* 手機的時間軸（#358，畫板 G-Mobile-Pages；TimelinePage 的 timeline-page--phone，展示模式不套用）：頁首是 h1「時間軸」＋文件數，
-   日期欄只放 MM-DD（年份是分組標題，沿用桌機的 .timeline-year h2），精簡卡片（標題、可見範圍、說法不同的小膠囊），段落在展開後才列出 */
+   日期欄只放 MM-DD（年份是分組標題，沿用桌機的 .timeline-year h2），精簡卡片（標題、專案、「原文 N 段」，#222），說法不同與段落在展開後才列出 */
 .timeline-page--phone .timeline-head {
   align-items: baseline;
   gap: 8px;
@@ -3931,7 +3931,7 @@ main.page:has(> .timeline-page--desktop) {
   font-size: 14px;
 }
 
-/* 篩選：標籤＋一列膠囊（36px），放不下時在列內橫向捲動，頁面不出現橫向捲動 */
+/* 篩選：一列膠囊（36px；「依實體篩選」只給輔助技術，#222），放不下時在列內橫向捲動，頁面不出現橫向捲動 */
 .timeline-page--desktop .timeline-filter {
   flex-wrap: nowrap;
   align-items: center;
@@ -3939,13 +3939,6 @@ main.page:has(> .timeline-page--desktop) {
   overflow-x: auto;
   scrollbar-width: thin;
   padding-bottom: 2px;
-}
-
-.timeline-filter__label {
-  flex: none;
-  margin-right: 4px;
-  font-size: 13px;
-  color: var(--color-textMuted);
 }
 
 .timeline-page--desktop .timeline-filter button.chip {
@@ -4017,18 +4010,25 @@ main.page:has(> .timeline-page--desktop) {
 }
 
 .timeline-card__head h3 {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 16px;
   font-weight: 700;
 }
 
-.timeline-lang {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  padding: 2px 6px;
-  border-radius: 6px;
-  border: 1px solid var(--color-border);
-  color: var(--color-textMuted);
-  text-decoration: none;
+.timeline-card__head h3 svg {
+  flex: none;
+}
+
+/* 展開後（#222）：提到、說法不同與段落 */
+.timeline-card__more {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  width: 100%;
 }
 
 /* 說法不同的小膠囊（conflictSoft 底、conflictText 字） */
@@ -4053,20 +4053,25 @@ main.page:has(> .timeline-page--desktop) {
   color: var(--color-textMuted);
 }
 
-/* 展開段落的按鈕：次要文字色的小按鈕（沿用畫板的次要文字與外框） */
+/* 展開段落的按鈕（#222 照 04-timeline.html 的「原文 N 段」）：沒有外框的次要文字，前面的箭頭展開時轉向下 */
 .timeline-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   min-height: 32px;
-  padding: 0 12px;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-medium);
-  background: var(--color-surface);
+  padding: 0 4px;
+  border: 0;
+  background: none;
   color: var(--color-textMuted);
   font-size: 13px;
 }
 
 .timeline-toggle:hover {
-  border-color: var(--color-primary);
   color: var(--color-text);
+}
+
+.timeline-toggle[aria-expanded="true"] .timeline-toggle__chev {
+  transform: rotate(90deg);
 }
 
 .timeline-page--desktop .timeline-passages {
