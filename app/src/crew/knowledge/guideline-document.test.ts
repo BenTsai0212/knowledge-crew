@@ -4,7 +4,7 @@ import { fill } from "../../client/i18n";
 import { clientConfig } from "../../client/load";
 import { crewStrings } from "../i18n";
 import { workTypeLabel } from "../ui/labels";
-import { firstClause, guidelineDocumentId, guidelineIdOfDocument, reasonLabel, TITLE_TEXT_LENGTH, toGuidelineDocument, type GuidelineDocumentInput } from "./guideline-document";
+import { guidelineDocumentId, guidelineIdOfDocument, reasonLabel, TITLE_TEXT_LENGTH, toGuidelineDocument, type GuidelineDocumentInput } from "./guideline-document";
 
 const input: GuidelineDocumentInput = {
   employeeName: "Rowan", workTypeId: "support", text: "  Answer first  ", proposerKind: "human", returnDate: "2026-09-17",
@@ -50,14 +50,6 @@ describe("toGuidelineDocument", () => {
 });
 
 describe("標題：{name} 的守則：{第一句}（#222）", () => {
-  it("第一句取到第一個「，」「；」「。」（英文 , ; .）為止", () => {
-    expect(firstClause("先回答能不能併用，再說明原因")).toBe("先回答能不能併用");
-    expect(firstClause("退貨期限寫錯了；以合約為準。")).toBe("退貨期限寫錯了");
-    expect(firstClause("保養方式依材質分段")).toBe("保養方式依材質分段");
-    expect(firstClause("Split care by material, and start each section")).toBe("Split care by material");
-    expect(firstClause("The return period is wrong; follow the contract")).toBe("The return period is wrong");
-  });
-
   it("zh-TW 照 HTML：「Linden 的守則：保養方式依材質分段」；en 是「Linden's guideline: …」；不含工作類型", () => {
     const linden = { ...input, employeeName: "Linden", workTypeId: "product_copy", text: "保養方式依材質分段，每段開頭寫材質名稱" };
     expect(toGuidelineDocument(linden, "zh-TW").title).toBe("Linden 的守則：保養方式依材質分段");

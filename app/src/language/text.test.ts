@@ -1,7 +1,7 @@
 // 語言模組的單元測試；切詞與切段的整體行為另見 retrieval/tokenize.test.ts、upload/chunk.test.ts
 import { describe, expect, it } from "vitest";
 import { OTHER, type ScriptRule } from "./scripts";
-import { joinLine, joinSentence, segments, sentencePieces, splitSentences } from "./text";
+import { firstClause, joinLine, joinSentence, segments, sentencePieces, splitSentences } from "./text";
 
 const brief = (text: string, scripts?: readonly ScriptRule[]) => segments(text, scripts).map((s) => [s.text, s.mode]);
 
@@ -93,5 +93,16 @@ describe("相連與句尾", () => {
       { text: "Two v1.2 ok!", ends: true },
     ]);
     expect(sentencePieces("")).toEqual([]);
+  });
+});
+
+describe("firstClause：標題用的第一句（knowledge-crew #222）", () => {
+  it("取到第一個「，」「；」「。」為止；半形的 , ; . 之後接空白或在結尾才斷開", () => {
+    expect(firstClause("先回答能不能併用，再說明原因")).toBe("先回答能不能併用");
+    expect(firstClause("退貨期限寫錯了；以合約為準。")).toBe("退貨期限寫錯了");
+    expect(firstClause("  保養方式依材質分段  ")).toBe("保養方式依材質分段");
+    expect(firstClause("Split care by material, and start each section")).toBe("Split care by material");
+    expect(firstClause("The return period is wrong; follow the contract")).toBe("The return period is wrong");
+    expect(firstClause("Use version 3.5 only.")).toBe("Use version 3.5 only");
   });
 });

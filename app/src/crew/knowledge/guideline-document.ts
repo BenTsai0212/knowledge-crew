@@ -1,6 +1,7 @@
 // 守則進知識庫（#149 的計畫第 2 節，crew ADR 0007 決定 7）：確認的守則 → 一份 knowledge-kit 文件（兩段：守則的文字、來歷）。
 // 純函式：不讀資料庫、不呼叫模型；固定文字在 client/i18n/crew/knowledge.<語言>.json。寫入在 db/store.ts 的 writeGuidelineDocument()。
 import { fill } from "../../client/i18n";
+import { firstClause } from "../../language/text";
 import type { AccessFile, LanguageCode } from "../../client/types";
 import type { ProposerKind } from "../guidelines/status";
 import { crewStrings } from "../i18n";
@@ -17,8 +18,7 @@ export const guidelineIdOfDocument = (documentId: string): string | null =>
 /** 標題中守則第一句的長度上限（以字元計；英文的第一句較長，沒有標點、第一句太長時截斷並加省略號） */
 export const TITLE_TEXT_LENGTH = 60;
 
-/** 守則的第一句：取到第一個「，」「；」「。」（英文的 , ; .）為止，不含標點（#222：標題「{name} 的守則：{第一句}」） */
-export const firstClause = (text: string): string => text.trim().split(/[，；。,;.]/)[0]!.trim();
+
 
 export interface GuidelineDocumentInput {
   employeeName: string;
@@ -55,6 +55,7 @@ export const identityName = (access: AccessFile, id: string, language: LanguageC
 export function toGuidelineDocument(input: GuidelineDocumentInput, language: LanguageCode): GuidelineDocument {
   const t = crewStrings("knowledge", language);
   const text = input.text.trim();
+  // 標題「{name} 的守則：{第一句}」（#222）：第一句取到第一個「，」「；」「。」為止（language/text.ts）
   const clause = firstClause(text) || text;
   const chars = [...clause];
   const short = chars.length > TITLE_TEXT_LENGTH ? `${chars.slice(0, TITLE_TEXT_LENGTH).join("").trimEnd()}${t.guidelineDocEllipsis}` : clause;

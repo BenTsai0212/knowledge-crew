@@ -41,3 +41,6 @@ export const FULLWIDTH_PUNCTUATION = "\\u3000-\\u303f\\uff00-\\uffef";
 
 // 句尾：全形句尾之後直接斷開；半形句尾之後接空白才斷開
 export const SENTENCE_ENDS = { fullwidth: "。！？", halfwidth: ".!?" };
+
+// 句中的停頓（標題取第一句用，knowledge-crew #222）：全形之後直接斷開；半形之後接空白或在結尾才斷開
+export const CLAUSE_ENDS = { fullwidth: "，；。", halfwidth: ",;." };

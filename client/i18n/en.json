@@ -100,10 +100,10 @@
   "graphFindPath": "Find path",
   "graphZoomIn": "Zoom in",
   "graphZoomOut": "Zoom out",
-  "graphLegendNote": "Shape + color, not color alone",
   "graphCounts": "{entities, plural, one {# entity} other {# entities}} · {relations, plural, one {# relation} other {# relations}}",
   "graphJustExpanded": "Just expanded",
-  "graphListMode": "List mode",
+  "graphListMode": "Switch to list",
+  "graphHint": "Click a person, team, or project to see which documents it appears in.",
   "graphKeyboard": {
     "roleDescription": "knowledge graph",
     "label": "Arrow keys move along relations, Enter goes there",
@@ -142,7 +142,7 @@
     "other": "Other",
     "segments": "{count, plural, one {# link} other {# links}}",
     "moreMembers": "+{count, plural, one {# member} other {# members}} · Expand",
-    "minRelations": "Only with relations ≥"
+    "minRelations": "At least this many relations"
   },
   "askAboutEntity": "What do we know about {name}?",
   "relatedEntities": "Related entities",

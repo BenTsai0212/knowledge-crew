@@ -100,10 +100,10 @@
   "graphFindPath": "找路徑",
   "graphZoomIn": "放大",
   "graphZoomOut": "縮小",
-  "graphLegendNote": "形狀＋顏色雙重區分",
   "graphCounts": "{entities} 實體 · {relations} 關係",
   "graphJustExpanded": "剛展開",
-  "graphListMode": "清單模式",
+  "graphListMode": "改用清單",
+  "graphHint": "點一個人、部門或專案，看它出現在哪些文件。",
   "graphKeyboard": {
     "roleDescription": "知識圖譜",
     "label": "方向鍵沿著關係移動，Enter 前往",
@@ -142,7 +142,7 @@
     "other": "其他",
     "segments": "{count} 段",
     "moreMembers": "＋{count} 位成員 · 展開",
-    "minRelations": "只顯示關聯 ≥"
+    "minRelations": "至少幾條關係"
   },
   "askAboutEntity": "{name}的相關資訊有哪些？",
   "relatedEntities": "相關實體",

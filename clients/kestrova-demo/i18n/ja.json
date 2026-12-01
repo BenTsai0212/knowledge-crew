@@ -100,10 +100,10 @@
   "graphFindPath": "経路を探す",
   "graphZoomIn": "拡大",
   "graphZoomOut": "縮小",
-  "graphLegendNote": "形と色の両方で区別",
   "graphCounts": "エンティティ {entities} 件 · 関係 {relations} 件",
   "graphJustExpanded": "展開したばかり",
-  "graphListMode": "リスト表示",
+  "graphListMode": "リストに切り替え",
+  "graphHint": "拠点・部署・人物・製品・プロジェクト・取引先をクリックすると、出てくる文書が見られます。",
   "graphKeyboard": {
     "roleDescription": "ナレッジグラフ",
     "label": "矢印キーで関係をたどり、Enter で移動",
@@ -142,7 +142,7 @@
     "other": "その他",
     "segments": "{count} 本",
     "moreMembers": "＋{count} 人のメンバー · 展開",
-    "minRelations": "関連が次の数以上のみ"
+    "minRelations": "関連の数（以上）"
   },
   "askAboutEntity": "{name}について分かっていることを教えてください。",
   "relatedEntities": "関連するエンティティ",

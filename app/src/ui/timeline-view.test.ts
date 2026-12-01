@@ -116,7 +116,7 @@ describe("時間軸的樣式（docs/design.md）", () => {
 
   it("桌機（#346）：時間軸的樣式都在 timeline-page--desktop 之下，手機與平板不受影響", () => {
     // 這些 class 只有桌機與手機（#358）的精簡卡片會輸出；與平板共用的 class 改樣式時一律加上 timeline-page--desktop
-    const desktopOnly = /timeline-page--desktop|\.timeline-(card__head|lang|note|mentions-line|toggle|filter__label|head|year)\b/;
+    const desktopOnly = /timeline-page--desktop|\.timeline-(card__head|card__more|note|mentions-line|toggle|head|year)\b/;
     const start = css.indexOf("桌機的時間軸（#346");
     expect(start).toBeGreaterThan(-1);
     // 從區塊說明之後的第一條規則到下一個區塊（.upload）；選擇器清單以「,換行」分隔（:is() 中的逗號不分）

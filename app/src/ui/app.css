@@ -2660,8 +2660,7 @@ main.qa > .source .source-text mark.entering {
     background: color-mix(in srgb, var(--type-color) 75%, var(--color-text));
   }
 
-  /* 桌機的圖譜（#336）：圖例、類型膠囊與相關實體的形狀一樣調亮；卡片摘錄中 mark 上的字用 markSoft（check:client 檢查的組合） */
-  .graph-legend .type-dot,
+  /* 桌機的圖譜（#336）：類型膠囊與相關實體的形狀一樣調亮；卡片摘錄中 mark 上的字用 markSoft（check:client 檢查的組合） */
   .entity-row .type-dot {
     background: color-mix(in srgb, var(--type-color) 75%, var(--color-text));
   }
@@ -2874,7 +2873,8 @@ button.secondary.graph-path-button {
   margin: 0;
 }
 
-/* 畫布上方的工具列（G-Scale）：左邊是層級路徑（已展開的路徑、麵包屑），右邊是類型膠囊、「只顯示關聯 ≥ N」、「清單模式」 */
+/* 畫布上方的工具列（G-Scale；knowledge-crew #222 照 03-graph.html）：左邊是類型膠囊，中間是層級路徑（已展開的路徑、麵包屑），
+   右邊是「至少幾條關係」與「改用清單」 */
 .graph-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -2922,9 +2922,22 @@ button.secondary.graph-path-button {
   margin-left: auto;
 }
 
-.graph-chips .legend {
+.graph-chips .legend,
+.graph-toolbar > .legend {
   gap: 6px;
   margin: 0;
+}
+
+.graph-toolbar .graph-min {
+  gap: 8px;
+  font-size: 13px;
+  color: var(--color-textMuted);
+}
+
+/* 圖下的一行說明（#222） */
+.graph-hint {
+  margin: 8px 0 0;
+  font-size: 13px;
 }
 
 .graph-page--desktop .graph-mode {
@@ -2979,10 +2992,11 @@ button.chip.graph-chip[aria-pressed="true"] {
   color: var(--color-textMuted);
 }
 
-.graph-min.graph-chip input[type="number"] {
-  height: 24px;
-  padding: 0 4px;
-  border-radius: var(--radius-small);
+.graph-toolbar .graph-min input[type="number"] {
+  width: 72px;
+  height: 36px;
+  padding: 0 8px;
+  border-radius: var(--radius-medium);
   font-family: var(--font-mono);
 }
 
@@ -3037,33 +3051,7 @@ button.chip.graph-chip[aria-pressed="true"] {
   background: var(--color-surface);
 }
 
-/* 畫布左下的圖例（類型的形狀＋名稱＋「形狀＋顏色雙重區分」）與右下的放大／縮小（各 44px） */
-.graph-legend {
-  position: absolute;
-  bottom: 20px;
-  left: 20px;
-  z-index: 1;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 16px;
-  max-width: calc(100% - 120px);
-  margin: 0;
-  padding: 10px 14px;
-  list-style: none;
-  border: 1px solid var(--color-border);
-  border-radius: 12px;
-  background: var(--color-surface);
-  font-size: 13px;
-  pointer-events: none;
-}
-
-.graph-legend li {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.graph-legend .type-dot,
+/* 畫布右下的放大／縮小（各 44px）；圖例拿掉了（#222），類型看工具列的膠囊 */
 .entity-row .type-dot {
   width: 12px;
   height: 12px;

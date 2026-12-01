@@ -455,11 +455,11 @@ export interface UiStrings {
   graphFindPath: string;
   graphZoomIn: string;
   graphZoomOut: string;
-  graphLegendNote: string;
   // 手機圖譜右下的看得到的實體與關係數（#357）
   graphCounts: string;
   graphJustExpanded: string;
   graphListMode: string;
+  graphHint: string;
   // 圖譜的鍵盤操作與報讀（#289，docs/design.md「圖譜的鍵盤操作與螢幕報讀器」）：外框的 aria-roledescription 與 aria-label、
   // 報讀的句型（enter 接 current；move 的 {relations} 是以 sentenceJoin 接起來的 relation 句子，同一方向的多種關係以 relationJoin 合併）
   graphKeyboard: {
