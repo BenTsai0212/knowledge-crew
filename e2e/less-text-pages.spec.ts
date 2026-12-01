@@ -131,6 +131,13 @@ for (const viewport of VIEWPORTS) {
       await expect(uploadButton(page)).toBeVisible();
       await expect(panel.locator(".upload-hint, .badge.warning")).toHaveCount(0);
       await expect(panel.getByText(s.demoUploadHint)).toHaveCount(0);
+      // 拖放區、貼上文字、欄位與「上傳」包在一張卡片裡，步驟在卡片上方（#225 審查）
+      const card = panel.locator(".ui-card.upload-card");
+      await expect(card).toHaveCount(1);
+      for (const part of [".drop-zone", "textarea", ".upload-fields", ".upload-submit"]) await expect(card.locator(part).first()).toBeVisible();
+      await expect(card.locator(".upload-steps, .upload-bar")).toHaveCount(0);
+      const steps = (await panel.locator(".upload-steps, .upload-bar").first().boundingBox())!;
+      expect((await card.boundingBox())!.y).toBeGreaterThanOrEqual(steps.y + steps.height);
       expect(await noHorizontalScroll(page)).toBe(true);
       await shot(page, testInfo, "upload");
     });

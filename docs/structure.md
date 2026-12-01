@@ -281,6 +281,7 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/home-today.ts`：首頁的 crew 區塊的資料整理（#96、#217，設計規格 v5 第 3 節）：`readHomeToday()`（待驗收沿用 `readWorkList()`，等你決定是 `readDecisions()`）、`homeSummary()`（頁首的一行）、`homeRowStatus()`、`guidelineNote()`、`workTarget()`／`decideTarget()`、`awaitingCount()`；測試在 `home-today.test.ts`
 - `ui/HomeToday.css`：首頁的「今天的工作」：分組、總結與主要按鈕（列與卡片沿用首頁的 `home__*`）
 - `ui/HomeToday.tsx`：首頁的接入點（#96、#217）：`useCrewToday()`（App 讀一次，首頁、側欄與子導覽共用）、`HomeTodaySummary`（頁首的一行）、`HomeCrewGrid`（兩欄：今天的工作前 5 件、等你決定、最近的變化 3 則；空的卡片不顯示）、`CrewHomeAsk`（兩欄下方的問知識庫，`askSection` 插槽）、`CrewTabCount`（側欄與手機導覽「AI 員工」的待驗收件數）
+- `ui/KitReviewHint.tsx`：待審的接入點（#222 PR 3）：給 `ReviewPage` 的 `footer`，清單下方一行「AI 員工的交件在「AI 員工 › 工作」驗收。」（看得到 AI 員工頁時才傳入）
 - `ui/labels.ts`：各畫面共用的名稱（`workTypeLabel()`：工作類型名稱，沒有翻譯時顯示 id）
 - `ui/ledger.ts`：「紀錄」的事件的資料整理（`readLedger()`：交辦、交件、驗收、層級決定與改回逐項看、守則的事件（#145：提出、記成、確認、修改後確認、不採用、收回，由守則與決定推得，每個事件帶當時的文字）、補記錯誤，依時間新到舊；交件與驗收的 `spot`（#210，由 `spotChecks()` 推得）；`filterLedger()`：依員工與事件篩選（審查方式改變、退回、守則、補記錯誤）；`ledgerEmployees()`：員工選單的選項；`ledgerTone()`：層級改變與退回（做錯了）的樣式；測試在 `ledger.test.ts`）
 - `ui/LedgerView.tsx`：「紀錄」的事件表（#210 照 v5 的 15-records.html）：日期、事件、員工、工作四欄（`ui-tbl`，手機每列一張），審查方式改變與補記錯誤是灰底列，抽查的交件與驗收有「抽查」徽章，人做的審查方式改變寫「・你」；工作名稱打開那一件（#202）；「更早的紀錄」；只讀
@@ -309,7 +310,6 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/SignInHero.css`、`ui/SignInHero.tsx`：登入頁左側的標語（#222）：一句標語、一行說明與三點怎麼運作；App 只在有 AI 員工的客戶顯示，沒有時登入頁只有卡片
 - `ui/SourceOrigin.css`：原文面板的「這條知識經過的把關」區塊（#147）與「這條守則的來歷」區塊（#149：已收回時淡色底與左側色條）
 - `ui/SourceOrigin.tsx`：原文的接入點：回流的文件在原文面板（`ui/SourcePanel.tsx`、`ui/SourceSheet.tsx` 的 `origin`）顯示「來歷」（#147；#222 少字版：「{員工} 整理・{日期} 通過・當時全部看（或只看標記處）」、補記錯誤時「{日期} 補記錯誤」），「看這次驗收」切到「工作與驗收」的那一件（`App.tsx` 經 `CrewPage` 的 `request`；測試在 `SourceOrigin.test.ts`）；守則的文件顯示「這條守則的來歷」（#149）
-- `ui/KitReviewHint.tsx`：待審的接入點（#222 PR 3）：給 `ReviewPage` 的 `footer`，清單下方一行「AI 員工的交件在「AI 員工 › 工作」驗收。」（看得到 AI 員工頁時才傳入）
 - `ui/TimelineMarks.tsx`：時間軸的接入點（#222）：`useTimelineMarks()` 給 `TimelinePage` 的 `decorate`（守則的文件在標題前加書籤、補記錯誤的回流文件加 `danger` 徽章；資料是 `readDocumentMarks()`）
 - `ui/today.ts`：首頁「等你決定」的資料整理（`readDecisions()`：建議改看重點、等確認的守則與開頭文字（#145、#217），只給能驗收的身分）與 `canReviewOf()`；測試在 `today.test.ts`
 - `ui/tour-steps.ts`：第一次來的導覽（#122）的步驟（5 步，#220）與目標區塊、看過的紀錄（`localStorage`，讀寫包在 try/catch，讀不到時當成沒看過）、對話框的位置、驗收與退回的步驟打開 demo 的 s14（#202）、回流那一步的工作（`readTourFlowback()`；測試在 `tour-steps.test.ts`）

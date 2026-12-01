@@ -407,121 +407,124 @@ export function UploadPage({
         </Notice>
       )}
       <UploadSteps steps={steps} language={language} compact={phone} />
-      <div
-        className={`drop-zone${dragOver ? " is-over" : ""}`}
-        onDragEnter={(e) => {
-          e.preventDefault();
-          setDragOver(true);
-        }}
-        onDragOver={(e) => e.preventDefault()}
-        // 移到拖放區內的子元素也會觸發 dragleave：只有離開整個拖放區才算離開
-        onDragLeave={(e) => {
-          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false);
-        }}
-        onDrop={(e) => {
-          e.preventDefault();
-          setDragOver(false);
-          const dropped = e.dataTransfer.files[0];
-          if (dropped !== undefined) chooseFile(dropped);
-        }}
-      >
-        {parseError !== null ? (
-          // 讀取失敗：在拖放區原地換成說明，附「清除檔案」（有選檔時）或「重新選檔」；不搖晃、不用大面積的紅色
-          <Notice
-            kind="error"
-            title={s.noticeParseTitle}
-            action={
-              file !== null ? { label: s.uploadClearFile, onClick: clearFile } : { label: s.uploadChooseAgain, onClick: () => fileInput.current?.click() }
-            }
-          >
-            {s.uploadErrors[parseError]}
-          </Notice>
-        ) : file === null ? (
-          <>
-            {icon("drop-zone__icon")}
-            <p className="drop-zone__title">{s.uploadDrop}</p>
-            <p className="muted">{fill(s.uploadDropHint, { size: `${Math.round(MAX_FILE_BYTES / (1024 * 1024))} MB` })}</p>
-          </>
-        ) : (
-          // 放下或選好檔案後，檔案卡片落定（settle）；換檔時重播
-          <div key={`${file.name}:${file.size}:${file.lastModified}`} className="upload-file">
-            {icon("upload-file__icon")}
-            <span className="upload-file__name">{file.name}</span>
-            <span className="muted">{formatBytes(file.size)}</span>
-            <button type="button" className="link" onClick={clearFile}>
-              {s.uploadClearFile}
-            </button>
-          </div>
+      {/* 表單包在一張卡片裡，步驟在卡片上方（05-upload.html，#225 審查） */}
+      <div className="ui-card upload-card">
+        <div
+          className={`drop-zone${dragOver ? " is-over" : ""}`}
+          onDragEnter={(e) => {
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragOver={(e) => e.preventDefault()}
+          // 移到拖放區內的子元素也會觸發 dragleave：只有離開整個拖放區才算離開
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setDragOver(false);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOver(false);
+            const dropped = e.dataTransfer.files[0];
+            if (dropped !== undefined) chooseFile(dropped);
+          }}
+        >
+          {parseError !== null ? (
+            // 讀取失敗：在拖放區原地換成說明，附「清除檔案」（有選檔時）或「重新選檔」；不搖晃、不用大面積的紅色
+            <Notice
+              kind="error"
+              title={s.noticeParseTitle}
+              action={
+                file !== null ? { label: s.uploadClearFile, onClick: clearFile } : { label: s.uploadChooseAgain, onClick: () => fileInput.current?.click() }
+              }
+            >
+              {s.uploadErrors[parseError]}
+            </Notice>
+          ) : file === null ? (
+            <>
+              {icon("drop-zone__icon")}
+              <p className="drop-zone__title">{s.uploadDrop}</p>
+              <p className="muted">{fill(s.uploadDropHint, { size: `${Math.round(MAX_FILE_BYTES / (1024 * 1024))} MB` })}</p>
+            </>
+          ) : (
+            // 放下或選好檔案後，檔案卡片落定（settle）；換檔時重播
+            <div key={`${file.name}:${file.size}:${file.lastModified}`} className="upload-file">
+              {icon("upload-file__icon")}
+              <span className="upload-file__name">{file.name}</span>
+              <span className="muted">{formatBytes(file.size)}</span>
+              <button type="button" className="link" onClick={clearFile}>
+                {s.uploadClearFile}
+              </button>
+            </div>
+          )}
+          <FilePicker
+            key={fileInputKey}
+            inputRef={fileInput}
+            accept=".txt,.md,.markdown,.pdf,.docx"
+            onChange={(e) => chooseFile(e.target.files?.[0] ?? null)}
+            button={s.uploadFile}
+          />
+        </div>
+        <label>
+          {s.uploadPaste}
+          <textarea rows={4} value={pasted} placeholder={s.uploadPastePlaceholder} disabled={file !== null} onChange={(e) => edit(setPasted)(e.target.value)} />
+        </label>
+        {sample !== null && (
+          <button type="button" className="secondary" onClick={() => fillSample(sample)}>
+            {sample.label}
+          </button>
         )}
-        <FilePicker
-          key={fileInputKey}
-          inputRef={fileInput}
-          accept=".txt,.md,.markdown,.pdf,.docx"
-          onChange={(e) => chooseFile(e.target.files?.[0] ?? null)}
-          button={s.uploadFile}
-        />
-      </div>
-      <label>
-        {s.uploadPaste}
-        <textarea rows={4} value={pasted} placeholder={s.uploadPastePlaceholder} disabled={file !== null} onChange={(e) => edit(setPasted)(e.target.value)} />
-      </label>
-      {sample !== null && (
-        <button type="button" className="secondary" onClick={() => fillSample(sample)}>
-          {sample.label}
-        </button>
-      )}
-      <div className="upload-fields">
-        <label>
-          {s.uploadDocTitle}
-          <input type="text" value={title} onChange={(e) => edit(setTitle)(e.target.value)} />
-        </label>
-        <label>
-          {s.uploadLanguage}
-          <select value={docLanguage} onChange={(e) => edit(setDocLanguage)(e.target.value)}>
-            {client.languages.map((code) => (
-              <option key={code} value={code}>
-                {languageName.of(code) ?? code}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {s.uploadVisibility}
-          <select value={visibility} onChange={(e) => edit(setVisibility)(e.target.value)}>
-            {levels.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.label[language]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <div className="upload-fields">
-        <label>
-          <span>
-            {s.uploadProject}
-            <span className="muted">{s.uploadOptional}</span>
-          </span>
-          <select value={project} onChange={(e) => edit(setProject)(e.target.value)}>
-            <option value="">{s.uploadNoProject}</option>
-            {projects.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label[language]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {s.uploadDate}
-          <input type="date" value={date} onChange={(e) => edit(setDate)(e.target.value)} />
-        </label>
-      </div>
-      {/* 「上傳」先讀取並切段，在確認視窗中確認後才寫入（流程不變）；誰看得到寫在確認視窗 */}
-      <div className="upload-submit">
-        <button type="button" disabled={parsing} onClick={() => void preview()}>
-          {parsing ? s.uploadParsing : s.uploadSubmit}
-        </button>
-        {onlineDemo.enabled && <span className="muted">{s.demoUploadHint}</span>}
+        <div className="upload-fields">
+          <label>
+            {s.uploadDocTitle}
+            <input type="text" value={title} onChange={(e) => edit(setTitle)(e.target.value)} />
+          </label>
+          <label>
+            {s.uploadLanguage}
+            <select value={docLanguage} onChange={(e) => edit(setDocLanguage)(e.target.value)}>
+              {client.languages.map((code) => (
+                <option key={code} value={code}>
+                  {languageName.of(code) ?? code}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {s.uploadVisibility}
+            <select value={visibility} onChange={(e) => edit(setVisibility)(e.target.value)}>
+              {levels.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label[language]}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="upload-fields">
+          <label>
+            <span>
+              {s.uploadProject}
+              <span className="muted">{s.uploadOptional}</span>
+            </span>
+            <select value={project} onChange={(e) => edit(setProject)(e.target.value)}>
+              <option value="">{s.uploadNoProject}</option>
+              {projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label[language]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            {s.uploadDate}
+            <input type="date" value={date} onChange={(e) => edit(setDate)(e.target.value)} />
+          </label>
+        </div>
+        {/* 「上傳」先讀取並切段，在確認視窗中確認後才寫入（流程不變）；誰看得到寫在確認視窗 */}
+        <div className="upload-submit">
+          <button type="button" disabled={parsing} onClick={() => void preview()}>
+            {parsing ? s.uploadParsing : s.uploadSubmit}
+          </button>
+          {onlineDemo.enabled && <span className="muted">{s.demoUploadHint}</span>}
+        </div>
       </div>
       {/* 這次工作階段上傳過的文件：萃取在背景繼續，與頁首步驟（目前這一份）分開，每份標明標題（#242 審查） */}
       {extractions.length > 0 && (
