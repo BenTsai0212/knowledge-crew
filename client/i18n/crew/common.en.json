@@ -37,5 +37,11 @@
   "dueToday": "Due today",
   "dueTomorrow": "Due tomorrow",
   "dueInDays": "Due in {days} days",
-  "priorityHigh": "High priority"
+  "priorityHigh": "High priority",
+  "signInTitle": "Hand work to AI employees.\nYou review it.",
+  "signInLead": "The more they get right, the less you check.",
+  "signInPointsLabel": "How it works",
+  "signInPoint1": "Employees flag what they’re unsure of",
+  "signInPoint2": "The system checks separately",
+  "signInPoint3": "You decide how closely to look"
 }

@@ -132,7 +132,7 @@ const entries = await readTimeline(db, "staff", { language: "zh-TW", entityId: "
 | `ui/graph-labels.ts` | 實體、類型、關係類型的顯示文字與相關實體；出處的語言（`sourcesForLanguage()`，見下方）；顯示名稱相同的實體（兩位林志明）加上第一個相關實體的名稱以便區分（`entityOptionLabel()`、`nodeLabels()`，見「限制」的同名實體） |
 
 - **節點與線**（#199；設計系統 v1 見 #240、[docs/design.md](design.md)「實體顏色」）：
-  - 節點是「形狀＋填色」：形狀依類型的 `icon` 與入口頁主視覺相同（`ui/entry-hero.ts` 的 `heroShape()`：人員圓形、部門圓角方形、專案小圓角方形，`graph-style.ts` 的 `NODE_SHAPES`），填色是實體類型的 `color`，深色模式以 `color-mix(in srgb, 類型色 75%, text)` 調亮（與主視覺相同），圖示是 `surface` 色（`knowledge-model.json` 的 `icon`，[client-config.md](client-config.md)「`entityTypes[]`」）。圖示在填色上的對比由 `check:client` 檢查（[client-config.md](client-config.md)「對比度」）。圖例是圖示＋類型名稱。
+  - 節點是「形狀＋填色」：形狀依類型的 `icon`（`ui/entity-shape.ts` 的 `entityShape()`：人員圓形、部門圓角方形、專案小圓角方形，`graph-style.ts` 的 `NODE_SHAPES`），填色是實體類型的 `color`，深色模式以 `color-mix(in srgb, 類型色 75%, text)` 調亮，圖示是 `surface` 色（`knowledge-model.json` 的 `icon`，[client-config.md](client-config.md)「`entityTypes[]`」）。圖示在填色上的對比由 `check:client` 檢查（[client-config.md](client-config.md)「對比度」）。圖例是圖示＋類型名稱。
   - 節點大小＝看得到的關聯數（`nodeSize()`：32px 起，每個關聯加 4px，最多 64px）；線粗＝看得到的出處數（`edgeWidth()`：1 個 1.75px，每多一個加 0.75px，最多 5 個）。
   - 選取的節點（#336，畫板 `Graph`）：外面一圈 4px `surface` 間隙（`border`，`border-position: outside`）＋3px `text` 外環（cytoscape 的 `outline`），名稱是 `text` 底、`surface` 字的反白標籤。展示模式維持 `background` 間隙＋2px 外環、名稱不反白。
   - 連線是 `border` 加深一階（`color-mix(in srgb, border 75%, text)`，不另設 token，#240 決定 2）；關係名稱是 `text` 色 11px、`surface` 底加 1px `border` 的小標籤（#336；展示模式維持 `fonts.mono`、沒有外框）。

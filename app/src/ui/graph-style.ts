@@ -1,5 +1,5 @@
 // cytoscape 的配色：從 CSS 變數（theme.json）讀出，淺色與深色切換時由 GraphView 重新套用。
-// 設計系統 v1（#240，docs/design.md「實體顏色」）：節點是「形狀＋填色」，形狀與入口頁主視覺相同（entry-hero.ts 的 heroShape()），
+// 設計系統 v1（#240，docs/design.md「實體顏色」）：節點是「形狀＋填色」，形狀依 entity-shape.ts 的 entityShape()，
 // 填色是實體類型色（Dark 調亮），圖示是 surface 色；找不到類型時用 graphFallback、圓形與通用圖示。節點大小＝關聯數，線粗＝出處數。
 // 逐步展開與找路徑時，聚焦集合以外的節點與線降低不透明度（dimmed，不隱藏）；關係名稱只在選取節點的相連關係（near）顯示。
 // 展示模式（#260）以 app.css 的 --present-* 放大標籤、選取實體以外的節點降到 28%（presentationRules()）。
@@ -8,7 +8,7 @@
 import type { StylesheetJson } from "cytoscape";
 import type { EntityType } from "../client/types";
 import { iconDataUri } from "./entity-icons";
-import { heroShape, type HeroShape } from "./entry-hero";
+import { entityShape, type EntityShape } from "./entity-shape";
 import { SECOND_OPACITY, SIDE_BUBBLE_OPACITY } from "./graph-zoom";
 
 // 節點名稱最寬 112px、最多兩行，超過以「…」截斷（#288，docs/design.md「英文版面」；截斷在 graph-labels.ts 的 clampLabel()）。
@@ -26,7 +26,7 @@ export const FOCUS_MIN_ZOOM = 1;
 // 讀取 CSS 變數，例如 (name) => getComputedStyle(document.documentElement).getPropertyValue(name)
 export type ReadVariable = (name: string) => string;
 
-// Dark 的實體色：以 color-mix(in srgb, 類型色 75%, text) 調亮，與入口頁主視覺（app.css 的 .hero__shape）相同，
+// Dark 的實體色：以 color-mix(in srgb, 類型色 75%, text) 調亮，
 // 近似 docs/design.md「實體顏色」的 OKLCH 公式；check-client.mjs 以同一個比例檢查圖示的對比
 export const DARK_ENTITY_MIX = 75;
 // 連線：border 加深一階（border 75% + text），不新增 token（#240 決定 2）
@@ -77,7 +77,7 @@ export function mix(a: string, percent: number, b: string): string {
 }
 
 // 主視覺的形狀換成 cytoscape 的形狀：部門的圓角較大、專案的圓角較小
-export const NODE_SHAPES: Record<HeroShape, { shape: "ellipse" | "round-rectangle"; "corner-radius"?: string }> = {
+export const NODE_SHAPES: Record<EntityShape, { shape: "ellipse" | "round-rectangle"; "corner-radius"?: string }> = {
   circle: { shape: "ellipse" },
   block: { shape: "round-rectangle", "corner-radius": "9px" },
   tile: { shape: "round-rectangle", "corner-radius": "4px" },
@@ -90,7 +90,7 @@ function typeRule(selector: string, color: string, icon: TypeStyle["icon"] | und
   const fill = dark ? mix(color, DARK_ENTITY_MIX, v("--color-text")) : color;
   return {
     selector,
-    style: { ...NODE_SHAPES[heroShape(icon)], "background-color": fill, "background-image": iconDataUri(icon ?? "generic", v("--color-surface")) },
+    style: { ...NODE_SHAPES[entityShape(icon)], "background-color": fill, "background-image": iconDataUri(icon ?? "generic", v("--color-surface")) },
   };
 }
 

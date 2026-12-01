@@ -257,7 +257,7 @@ describe("深色模式", () => {
 
   it("app.css 的深色規則都在 DARK_SELECTOR 內，不直接用 media query（切換時才能交叉淡換，#246）", () => {
     expect(cssText).not.toContain("prefers-color-scheme");
-    expect(cssText.split(`${DARK_SELECTOR} {`).length - 1).toBe(3);
+    expect(cssText.split(`${DARK_SELECTOR} {`).length - 1).toBe(2);
   });
 
   it("依系統設定標記 root；系統切換時把重新標記交給 change（交叉淡換），取消後不再通知", () => {

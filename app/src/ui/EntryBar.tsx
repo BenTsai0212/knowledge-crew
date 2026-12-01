@@ -1,5 +1,5 @@
-// 桌機登入頁的頂端列（#334，畫板 K-Login）：登入前沒有左側導覽，改成一條細列。
-// 左邊是 icon＋「Knowledge Kit」／客戶名稱與「虛構資料」「展示用權限」標籤，右邊是語言選單。畫板上的 MOTION、LIGHT／DARK 按鈕是設計稿用，不實作
+// 登入頁的頂端列（#334；少字版 knowledge-crew #222，00-signin.html）：登入前沒有左側導覽，改成一條細列（桌機與手機）。
+// 左邊是 icon＋「Knowledge Kit」／客戶名稱（手機不顯示）與「虛構資料」，右邊是語言選單（不顯示「語言」字樣，名稱在 aria-label）
 import { clientConfig } from "../client/load";
 import { strings } from "../client/i18n";
 import { ownName } from "./IdentitySheet";
@@ -26,17 +26,13 @@ export function EntryBar({ language, onLanguage }: Props) {
         <span className="entry-bar__client">{clientConfig.client.displayName[language]}</span>
       </h1>
       <span className="badge entry-bar__tag">{s.fictionalData}</span>
-      <span className="badge entry-bar__tag">{s.demoPermissions}</span>
-      <label className="entry-bar__language">
-        {s.language}
-        <select value={language} onChange={(e) => onLanguage(e.target.value)}>
-          {clientConfig.client.languages.map((code) => (
-            <option key={code} value={code}>
-              {ownName(code)}
-            </option>
-          ))}
-        </select>
-      </label>
+      <select className="entry-bar__language" aria-label={s.language} value={language} onChange={(e) => onLanguage(e.target.value)}>
+        {clientConfig.client.languages.map((code) => (
+          <option key={code} value={code}>
+            {ownName(code)}
+          </option>
+        ))}
+      </select>
     </header>
   );
 }
