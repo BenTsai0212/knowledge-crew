@@ -389,12 +389,13 @@ export function EvalPage({ language, accessCode, uploadedCount, provider, status
         {forms.map((f, i) => (
           <fieldset key={i} disabled={busy || (i === 1 && !useB)}>
             <legend>{fill(s.evalSetName, { name: SET_NAMES[i] })}</legend>
+            {/* 設定 B 的欄名不重複範圍（07-evals.html）；範圍寫在設定 A，驗證兩組相同 */}
             <label>
-              {s.evalTopK}
+              {i === 0 ? s.evalTopK : s.evalTopKShort}
               <input type="number" min={1} max={TOP_K_MAX} step={1} value={f.topK} onChange={(e) => setForm(i, "topK", e.target.value)} />
             </label>
             <label>
-              {s.evalMinScore}
+              {i === 0 ? s.evalMinScore : s.evalMinScoreShort}
               <input type="number" min={0} max={1} step={0.05} value={f.minScore} onChange={(e) => setForm(i, "minScore", e.target.value)} />
             </label>
           </fieldset>
@@ -429,13 +430,14 @@ export function EvalPage({ language, accessCode, uploadedCount, provider, status
       {phase === "estimating" ? s.evalPreparing : s.evalStart}
     </button>
   );
-  const downloadButton = (
-    <button type="button" className="secondary" disabled={run === null || phase === "running"} onClick={download}>
+  // 桌機與平板在頁首右側（07-evals.html，小按鈕）；手機在設定面板與最下方
+  const downloadButton = (className = "secondary") => (
+    <button type="button" className={className} disabled={run === null || phase === "running"} onClick={download}>
       {s.evalDownload}
     </button>
   );
-  const reportButton = (
-    <button type="button" className="secondary" disabled={run?.status !== "done" || phase === "running"} onClick={() => void downloadReport()}>
+  const reportButton = (className = "secondary") => (
+    <button type="button" className={className} disabled={run?.status !== "done" || phase === "running"} onClick={() => void downloadReport()}>
       {s.evalReport.download}
     </button>
   );
@@ -470,13 +472,14 @@ export function EvalPage({ language, accessCode, uploadedCount, provider, status
       {run.stopReason === "aborted" ? s.evalAborted : errorMessage(language, run.stopReason ?? "")}
     </Notice>
   );
-  // 尚未執行（#245）：下一步與設定區的「開始評測」相同（文字不同，避免同名的兩個按鈕）
+  // 尚未執行（#245）：桌機與平板只有說明（「開始評測」在設定卡片，07-evals.html）；
+  // 手機的設定收在底部面板，空狀態保留「開始評測」
   const emptyState = (
     <EmptyState
       icon="evals"
       title={s.evalEmptyTitle}
       reason={s.evalEmptyReason}
-      actions={[{ label: s.evalEmptyAction, onClick: () => void prepare(), disabled: busy || plan === null }]}
+      actions={phone ? [{ label: s.evalStart, onClick: () => void prepare(), disabled: busy || plan === null }] : []}
     />
   );
   const settled = animate && run.status === "done";
@@ -639,7 +642,7 @@ export function EvalPage({ language, accessCode, uploadedCount, provider, status
         {run !== null && (
           <div className="eval-report-footer">
             {reportOptions}
-            {reportButton}
+            {reportButton()}
           </div>
         )}
         {confirmDialog}
@@ -652,7 +655,7 @@ export function EvalPage({ language, accessCode, uploadedCount, provider, status
                   setSettingsOpen(false);
                   void prepare();
                 })}
-            {downloadButton}
+            {downloadButton()}
           </div>
         </BottomSheet>
         <BottomSheet
@@ -688,7 +691,17 @@ export function EvalPage({ language, accessCode, uploadedCount, provider, status
 
   return (
     <div className={desktop ? "eval-page eval-page--desktop" : "eval-page"}>
-      <PageHeader className="eval-header" title={s.tabEvals} lead={fill(s.evalBankSummary, BANK)} />
+      <PageHeader
+        className="eval-header"
+        title={s.tabEvals}
+        lead={fill(s.evalBankSummary, BANK)}
+        actions={
+          <>
+            {downloadButton("ui-btn ui-btn--sm")}
+            {reportButton("ui-btn ui-btn--sm")}
+          </>
+        }
+      />
 
       {/* 上半部（#244）：「評測設定」與「總覽」兩張卡片並排，窄螢幕上下堆疊 */}
       <div className="eval-overview">
@@ -696,12 +709,8 @@ export function EvalPage({ language, accessCode, uploadedCount, provider, status
           <h2>{s.evalSettings}</h2>
           {settingsFields}
           {settingsNotices}
-          {/* 按鈕列：開始評測（評測中換成停止）、下載 JSON、下載品質報告（用這次的結果產生）；還不能用時停用 */}
-          <div className="dialog-actions eval-actions">
-            {phase === "running" ? stopButton : startButton(() => void prepare())}
-            {downloadButton}
-            {reportButton}
-          </div>
+          {/* 開始評測（評測中換成停止）；下載 JSON 與下載品質報告（用這次的結果產生）在頁首，還不能用時停用 */}
+          <div className="dialog-actions eval-actions">{phase === "running" ? stopButton : startButton(() => void prepare())}</div>
           {!desktop && run?.status === "done" && <p className="muted">{s.evalDone}</p>}
           {reportOptions}
           {stoppedNotice}

@@ -1,6 +1,6 @@
 // 互動的邊角（#66）：上傳寫入中按 Esc、評測執行中離開頁籤、深色模式。/api/ask 一律是假的回應（support/fake-ask.ts）。
 import { expect, test } from "@playwright/test";
-import { EVALS_PATH, field, openApp, openTab, s, switchIdentity } from "./support/app";
+import { EVALS_PATH, field, openApp, openTab, s, switchIdentity, uploadButton } from "./support/app";
 import { NO_REVIEWER, NO_UPLOADER, reviewer, theme, uploader } from "./support/client";
 
 // #RRGGBB → getComputedStyle 的 rgb(r, g, b)
@@ -16,7 +16,7 @@ test("上傳寫入中按 Esc：寫入不中斷、只寫入一次；完成後 Esc
   await switchIdentity(page, uploader!.id);
   await openTab(page, s.tabUpload);
   await page.getByLabel(s.uploadFile).setInputFiles("e2e/fixtures/upload-note.md");
-  await page.getByRole("button", { name: s.uploadPreview }).click();
+  await uploadButton(page).click();
   const dialog = page.getByRole("dialog", { name: s.uploadConfirmTitle });
   await expect(dialog).toBeVisible();
 

@@ -20,5 +20,6 @@
   "guidelineDocEllipsis": "…",
   "originCorrected": "Missed error recorded {date}",
   "timelineGuideline": "Guideline",
-  "timelineCorrected": "Missed error recorded"
+  "timelineCorrected": "Missed error recorded",
+  "kitReviewHint": "Submissions from AI employees are reviewed in “AI crew › Work”."
 }

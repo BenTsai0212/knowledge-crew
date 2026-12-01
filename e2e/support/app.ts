@@ -143,6 +143,9 @@ export async function expandTimelineEntry(entry: Locator): Promise<void> {
   if ((await toggle.count()) > 0) await toggle.click();
 }
 
+// 上傳頁表單的「上傳」（knowledge-crew #222 起取代「預覽」：讀取並切段後打開確認視窗）；導覽的「上傳」與確認視窗的「上傳」同名，限定在表單的按鈕列
+export const uploadButton = (page: Page): Locator => page.locator(".upload-submit").getByRole("button", { name: s.uploadSubmit, exact: true });
+
 // 以目前的身分上傳 fixtures 的檔案（預設 upload-note.md），萃取在背景執行（目前的身分要能上傳）。
 // title：文件標題（沒有時用檔名）；visibility：可見等級的 id（沒有時用上傳頁的預設）
 export async function upload(page: Page, options: { file?: string; title?: string; visibility?: string } = {}): Promise<void> {
@@ -154,7 +157,7 @@ export async function upload(page: Page, options: { file?: string; title?: strin
     const level = access.visibilityLevels.find((l) => l.id === visibility)!;
     await field(page, s.uploadVisibility, "select").selectOption({ label: level.label[language] });
   }
-  await page.getByRole("button", { name: s.uploadPreview }).click();
+  await uploadButton(page).click();
 
   const dialog = page.getByRole("dialog", { name: s.uploadConfirmTitle });
   await expect(dialog).toBeVisible();

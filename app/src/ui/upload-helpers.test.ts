@@ -1,53 +1,53 @@
 import { describe, expect, it } from "vitest";
 import { flyPath, foundTerms, sentForReview, stepBar, underlineRanges, uploadSteps, passagesWordCount, type UploadProgress } from "./upload-helpers";
 
-// 頁首的五個步驟與檔案卡片的字數（#242）
+// 頁首的步驟與檔案卡片的字數（#242）
 const idle: UploadProgress = { hasInput: false, parsing: false, passages: null, written: false, batches: null };
 const batch = (status: string, entities = 0, relations = 0) => ({ status, entities, relations });
 const statuses = (p: UploadProgress) => uploadSteps(p).map((step) => step.status);
 
 describe("uploadSteps()", () => {
-  it("五個步驟依序是上傳、切段、模型萃取、人工審核、併入圖譜", () => {
-    expect(uploadSteps(idle).map((step) => step.name)).toEqual(["upload", "chunk", "extract", "review", "merge"]);
+  it("三個步驟依序是上傳、整理、審核（knowledge-crew #222）", () => {
+    expect(uploadSteps(idle).map((step) => step.name)).toEqual(["upload", "organize", "review"]);
   });
 
   it("還沒選檔：上傳進行中，其他未開始", () => {
-    expect(statuses(idle)).toEqual(["active", "todo", "todo", "todo", "todo"]);
+    expect(statuses(idle)).toEqual(["active", "todo", "todo"]);
   });
 
-  it("選檔後與讀取中：切段進行中", () => {
-    expect(statuses({ ...idle, hasInput: true })).toEqual(["done", "active", "todo", "todo", "todo"]);
-    expect(statuses({ ...idle, hasInput: true, parsing: true })).toEqual(["done", "active", "todo", "todo", "todo"]);
+  it("選檔後與讀取中：整理進行中", () => {
+    expect(statuses({ ...idle, hasInput: true })).toEqual(["done", "active", "todo"]);
+    expect(statuses({ ...idle, hasInput: true, parsing: true })).toEqual(["done", "active", "todo"]);
   });
 
-  it("預覽後：切段完成並顯示段落數，萃取等寫入後才開始", () => {
+  it("預覽後：整理進行中並顯示段落數", () => {
     const steps = uploadSteps({ ...idle, hasInput: true, passages: 7 });
-    expect(steps.map((step) => step.status)).toEqual(["done", "done", "todo", "todo", "todo"]);
+    expect(steps.map((step) => step.status)).toEqual(["done", "active", "todo"]);
     expect(steps[1].detail).toEqual({ kind: "passages", count: 7 });
   });
 
-  it("萃取中：顯示真實的批次（第 2 批執行中是 2／3）", () => {
+  it("萃取中：整理顯示真實的批次（第 2 批執行中是 2／3）", () => {
     const steps = uploadSteps({ ...idle, hasInput: true, passages: 7, written: true, batches: [batch("done", 2, 1), batch("running"), batch("waiting")] });
-    expect(steps.map((step) => step.status)).toEqual(["done", "done", "active", "todo", "todo"]);
-    expect(steps[2].detail).toEqual({ kind: "batch", done: 2, finished: 1, total: 3 });
+    expect(steps.map((step) => step.status)).toEqual(["done", "active", "todo"]);
+    expect(steps[1].detail).toEqual({ kind: "batch", done: 2, finished: 1, total: 3 });
   });
 
-  it("寫入後、萃取狀態還沒出現：萃取進行中，不顯示批次", () => {
+  it("寫入後、萃取狀態還沒出現：整理進行中，顯示段落數", () => {
     const steps = uploadSteps({ ...idle, hasInput: true, passages: 7, written: true });
-    expect(steps[2]).toEqual({ name: "extract", status: "active" });
+    expect(steps[1]).toEqual({ name: "organize", status: "active", detail: { kind: "passages", count: 7 } });
   });
 
-  it("有批次失敗：萃取停在進行中，批次是已完成的數量", () => {
+  it("有批次失敗：整理停在進行中，批次是已完成的數量", () => {
     const steps = uploadSteps({ ...idle, hasInput: true, passages: 7, written: true, batches: [batch("done", 1), batch("failed"), batch("waiting")] });
-    expect(steps.map((step) => step.status)).toEqual(["done", "done", "active", "todo", "todo"]);
-    expect(steps[2].detail).toEqual({ kind: "batch", done: 1, finished: 1, total: 3 });
+    expect(steps.map((step) => step.status)).toEqual(["done", "active", "todo"]);
+    expect(steps[1].detail).toEqual({ kind: "batch", done: 1, finished: 1, total: 3 });
   });
 
-  it("萃取完成：人工審核進行中並顯示送審筆數，併入圖譜保持未完成（#242 決定 3）", () => {
+  it("萃取完成：審核進行中並顯示送審筆數（#242 決定 3）", () => {
     const steps = uploadSteps({ ...idle, hasInput: true, passages: 7, written: true, batches: [batch("done", 2, 1), batch("done", 3, 0)] });
-    expect(steps.map((step) => step.status)).toEqual(["done", "done", "done", "active", "todo"]);
-    expect(steps[2].detail).toEqual({ kind: "batch", done: 2, finished: 2, total: 2 });
-    expect(steps[3].detail).toEqual({ kind: "sent", count: 6 });
+    expect(steps.map((step) => step.status)).toEqual(["done", "done", "active"]);
+    expect(steps[1].detail).toEqual({ kind: "batch", done: 2, finished: 2, total: 2 });
+    expect(steps[2].detail).toEqual({ kind: "sent", count: 6 });
   });
 });
 
@@ -126,25 +126,25 @@ describe("已送審的標記（#242 PR 3）", () => {
 describe("手機的進度列（#282）", () => {
   it("還沒選檔：沒有填滿，目前步驟是上傳", () => {
     const bar = stepBar(uploadSteps(idle));
-    expect(bar.fills).toEqual([0, 0, 0, 0, 0]);
+    expect(bar.fills).toEqual([0, 0, 0]);
     expect(bar.current.name).toBe("upload");
   });
 
-  it("已切段、還沒送出：前兩段填滿，目前步驟是最後一個完成的切段", () => {
+  it("已切段、還沒送出：上傳填滿，目前步驟是整理與段落數", () => {
     const bar = stepBar(uploadSteps({ ...idle, hasInput: true, passages: 7 }));
-    expect(bar.fills).toEqual([1, 1, 0, 0, 0]);
-    expect(bar.current).toMatchObject({ name: "chunk", detail: { kind: "passages", count: 7 } });
+    expect(bar.fills).toEqual([1, 0, 0]);
+    expect(bar.current).toMatchObject({ name: "organize", detail: { kind: "passages", count: 7 } });
   });
 
-  it("萃取中：萃取的一段依完成的批數填滿，目前步驟寫執行中的那一批", () => {
+  it("萃取中：整理的一段依完成的批數填滿，目前步驟寫執行中的那一批", () => {
     const bar = stepBar(uploadSteps({ ...idle, hasInput: true, passages: 7, written: true, batches: [batch("done", 2, 1), batch("running"), batch("waiting")] }));
-    expect(bar.fills).toEqual([1, 1, 1 / 3, 0, 0]);
-    expect(bar.current).toMatchObject({ name: "extract", detail: { kind: "batch", done: 2, total: 3 } });
+    expect(bar.fills).toEqual([1, 1 / 3, 0]);
+    expect(bar.current).toMatchObject({ name: "organize", detail: { kind: "batch", done: 2, total: 3 } });
   });
 
-  it("萃取完成：前三段填滿，目前步驟是人工審核與送審筆數", () => {
+  it("萃取完成：前兩段填滿，目前步驟是審核與送審筆數", () => {
     const bar = stepBar(uploadSteps({ ...idle, hasInput: true, passages: 7, written: true, batches: [batch("done", 2, 1), batch("done", 1)] }));
-    expect(bar.fills).toEqual([1, 1, 1, 0, 0]);
+    expect(bar.fills).toEqual([1, 1, 0]);
     expect(bar.current).toMatchObject({ name: "review", detail: { kind: "sent", count: 4 } });
   });
 });

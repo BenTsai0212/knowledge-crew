@@ -1,5 +1,5 @@
 // 桌機的評測台與品質報告（#347，畫板 docs/design/v1/boards/F-Evals.dc.html、J-Report.dc.html）：1440×900 時評測台有 h1、
-// 按鈕列三個按鈕（開始評測、下載 JSON、下載品質報告）；跑完評測後總覽是表格、點一列在下方展開，「下載品質報告」直接用這次的結果產生，
+// 設定卡片只有「開始評測」，「下載 JSON」「下載品質報告」在頁首右側（knowledge-crew #222，07-evals.html）；跑完評測後總覽是表格、點一列在下方展開，「下載品質報告」直接用這次的結果產生，
 // HTML 有兩個以上的頁面區塊（section.page）與每頁的頁碼。截圖附在報告（evals-1440px.png、quality-report.png）。
 // /api/ask 一律是假的回應（openApp）；語意模型的下載被擋下，選用語意向量的客戶以 keyword-hash 評測
 import { readFileSync } from "node:fs";
@@ -9,7 +9,8 @@ import { NO_REVIEWER, reviewer } from "./support/client";
 
 const screenshot = async (page: Page, testInfo: TestInfo, name: string) =>
   testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });
-const actions = (page: Page) => page.locator(".eval-actions button");
+// 0：開始評測（設定卡片）；1、2：下載 JSON、下載品質報告（頁首右側，knowledge-crew #222）
+const actions = (page: Page) => page.locator(".eval-actions button, .eval-header .ui-page-head__actions button");
 const pageLabel = (page: number, pages: number) => s.evalReport.page.replace("{page}", String(page)).replace("{pages}", String(pages));
 
 test.describe("1440×900", () => {
@@ -22,14 +23,14 @@ test.describe("1440×900", () => {
     await openTab(page, s.tabEvals);
   });
 
-  test("頁首 h1、按鈕列三個按鈕；評測前只能開始評測", async ({ page }) => {
+  test("頁首 h1、右側是兩個下載；設定卡片只有開始評測；評測前只能開始評測", async ({ page }) => {
     await expect(page.getByRole("heading", { level: 1, name: s.tabEvals })).toBeVisible();
     await expect(actions(page)).toHaveText([s.evalStart, s.evalDownload, s.evalReport.download]);
     await expect(actions(page).nth(0)).toBeEnabled();
     await expect(actions(page).nth(1)).toBeDisabled();
     await expect(actions(page).nth(2)).toBeDisabled();
-    // 三個按鈕在同一列
-    const tops = await actions(page).evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().top)));
+    // 兩個下載在頁首的同一列、h1 的右側（knowledge-crew #222：原本與開始評測同一列）
+    const tops = await actions(page).evaluateAll((els) => els.slice(1).map((el) => Math.round(el.getBoundingClientRect().top)));
     expect(new Set(tops).size).toBe(1);
   });
 

@@ -86,6 +86,7 @@ import { SignInHero } from "./crew/ui/SignInHero";
 import type { CrewTarget } from "./crew/ui/sections";
 import { SourceOrigin } from "./crew/ui/SourceOrigin";
 import { useTimelineMarks } from "./crew/ui/TimelineMarks";
+import { KitReviewHint } from "./crew/ui/KitReviewHint";
 import { CrewTour, CrewTourButton, useCrewTour } from "./crew/ui/Tour";
 import { CREW_ONLY_ACCESS_CODE, crewDefaultView, crewDirectEntryLabel, crewOnlyMode, crewRecordedNotes, crewSeed, crewStartIdentity, crewUploadDemo, entryPoints, focusWhenShown, hasCrewDemo, withCrew } from "./crew/ui/entry";
 import { endedExtractions, seenUploads, showsUploadDot } from "./ui/my-uploads";
@@ -972,6 +973,8 @@ export function App() {
               onViewInGraph={(id) => (setGraphFocus(id), setView("graph"))}
               desktop={desktop}
               phone={phone}
+              // knowledge-crew（#222）：看得到 AI 員工頁時，清單下方說明交件在「AI 員工 › 工作」驗收
+              footer={views(canReview).includes("crew") ? <KitReviewHint language={language} /> : undefined}
             />
           ) : view === "upload" ? (
             // 切換身分或語言時重建，清除表單、預覽與結果

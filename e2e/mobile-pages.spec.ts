@@ -2,7 +2,7 @@
 // 每一頁都檢查 375px 沒有橫向捲動、該頁新增的可點元件至少 44px（觸控目標）。橫向滑動的手感與 iOS 安全區由人在實機確認。
 // /api/ask 一律是假的回應（openApp）。
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { EVALS_PATH, field, gotoView, language, openApp, s, seams, switchIdentity } from "./support/app";
+import { EVALS_PATH, field, gotoView, language, openApp, s, seams, switchIdentity, uploadButton } from "./support/app";
 import {
   client,
   NO_NON_REVIEWER,
@@ -78,12 +78,12 @@ test.describe("時間軸", () => {
 test.describe("上傳", () => {
   test.skip(uploader === undefined, NO_UPLOADER);
 
-  test("五步縮成一條進度列，下方一行寫目前步驟；不在上傳頁時萃取結束，「上傳」分頁的小點亮起，回到上傳頁後消失", async ({ page }) => {
+  test("三步（上傳、整理、審核）縮成一條進度列，下方一行寫目前步驟；不在上傳頁時萃取結束，「上傳」分頁的小點亮起，回到上傳頁後消失", async ({ page }) => {
     await openApp(page);
     await switchIdentity(page, uploader!.id);
     expect(await gotoView(page, "upload")).toBe(true);
     const bar = page.locator(".upload-bar").first();
-    await expect(bar.locator(".upload-bar__segment")).toHaveCount(5);
+    await expect(bar.locator(".upload-bar__segment")).toHaveCount(3);
     await expect(page.locator(".upload-steps")).toHaveCount(0);
     await expect(bar.locator(".upload-bar__current")).toHaveText(s.uploadStepUpload);
     expect(await noHorizontalScroll(page)).toBe(true);
@@ -96,14 +96,14 @@ test.describe("上傳", () => {
       await route.fallback();
     });
     await page.getByLabel(s.uploadFile).setInputFiles("e2e/fixtures/upload-note.md");
-    await page.getByRole("button", { name: s.uploadPreview }).click();
+    await uploadButton(page).click();
     const dialog = page.getByRole("dialog", { name: s.uploadConfirmTitle });
     await dialog.getByRole("button", { name: s.uploadSubmit, exact: true }).click();
     await expect(dialog.getByText(s.uploadDone)).toBeVisible();
-    // 萃取中：上傳與切段的段填滿，目前步驟是模型萃取與批次
-    await expect(dialog.locator('.upload-bar__segment[data-step="chunk"]')).toHaveClass(/is-done/);
-    await expect(dialog.locator('.upload-bar__segment[data-step="extract"]')).toHaveClass(/is-active/);
-    await expect(dialog.locator(".upload-bar__current")).toContainText(s.uploadStepExtract);
+    // 萃取中：上傳的段填滿，目前步驟是整理與批次（knowledge-crew #222：切段與模型萃取併成整理）
+    await expect(dialog.locator('.upload-bar__segment[data-step="upload"]')).toHaveClass(/is-done/);
+    await expect(dialog.locator('.upload-bar__segment[data-step="organize"]')).toHaveClass(/is-active/);
+    await expect(dialog.locator(".upload-bar__current")).toContainText(s.uploadStepOrganize);
     expect(await noHorizontalScroll(page)).toBe(true);
     await dialog.getByRole("button", { name: s.uploadAnother }).click();
     await expect(dialog).toBeHidden();
@@ -162,7 +162,7 @@ test.describe("待審", () => {
     // 貼上內文含有實體名稱的文字
     await page.getByPlaceholder(s.uploadPastePlaceholder).fill(`${name} 負責檢查手機的待審頁。`);
     await field(page, s.uploadDocTitle, "input").fill("E2E mobile review note");
-    await page.getByRole("button", { name: s.uploadPreview }).click();
+    await uploadButton(page).click();
     const upload = page.getByRole("dialog", { name: s.uploadConfirmTitle });
     await upload.getByRole("button", { name: s.uploadSubmit, exact: true }).click();
     await expect(upload.getByText(s.uploadDone)).toBeVisible();
@@ -244,7 +244,7 @@ test.describe("評測台", () => {
     const settings = page.locator("dialog.eval-settings-sheet");
     await expect(settings).toBeVisible();
     await settings.getByLabel(s.evalUseSetB).check();
-    await settings.getByRole("group", { name: setName("B") }).getByLabel(s.evalTopK).fill("1");
+    await settings.getByRole("group", { name: setName("B") }).getByLabel(s.evalTopKShort, { exact: true }).fill("1");
     await expectTouchTargets(settings.locator(".eval-actions button"));
     await settings.getByRole("button", { name: s.evalStart, exact: true }).click();
     await expect(settings).toBeHidden();

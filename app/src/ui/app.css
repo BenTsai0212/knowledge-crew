@@ -4094,11 +4094,32 @@ main.page:has(> .timeline-page--desktop) {
   gap: 0.25rem;
 }
 
+/* 少字版（knowledge-crew #222 PR 3，05-upload.html）：標題、語言、可見等級同一列，專案與日期一列，窄時上下 */
+.upload-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+}
+
+/* 「上傳」與線上 demo 的小字；上方一條分隔線 */
+.upload-submit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  border-top: 1px solid var(--color-border);
+  padding-top: 1rem;
+}
+
+.upload-submit .muted {
+  font-size: 0.85rem;
+}
+
 /* 上傳頁（#242，docs/design.md「全互動對照表」的上傳列）：時間只用 --motion-*、--ease-*，減少動態效果時直接到位。
-   頁首五個步驟：完成的步驟下方是 primary 細條，進行中的步驟顯示真實數字 */
+   頁首三個步驟（knowledge-crew #222 起；原本五步）：完成的步驟下方是 primary 細條，進行中的步驟顯示真實數字 */
 .upload-steps {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.5rem;
   margin: 0;
   padding: 0;
@@ -4131,7 +4152,7 @@ main.page:has(> .timeline-page--desktop) {
   font-weight: 400;
 }
 
-/* 手機的進度列（#282）：五步各一段，--fill 是該段的填滿比例（進行中的萃取依完成的批數）；下方一行寫目前步驟與批數 */
+/* 手機的進度列（#282）：每步一段，--fill 是該段的填滿比例（進行中的萃取依完成的批數）；下方一行寫目前步驟與批數 */
 .upload-bar {
   display: grid;
   gap: 0.4rem;
@@ -4139,7 +4160,7 @@ main.page:has(> .timeline-page--desktop) {
 
 .upload-bar__segments {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.25rem;
   margin: 0;
   padding: 0;
@@ -5702,6 +5723,11 @@ main.page:has(> .eval-page--desktop) {
   align-items: stretch;
 }
 
+/* 還沒有結果：空狀態只佔內容的高度（07-evals.html，knowledge-crew #222） */
+.eval-page--desktop .eval-overview > .empty-state {
+  align-self: start;
+}
+
 .eval-page--desktop .card {
   display: flex;
   flex-direction: column;
@@ -5735,16 +5761,17 @@ main.page:has(> .eval-page--desktop) {
   font-weight: 700;
 }
 
+/* 欄名在上、輸入框在下（07-evals.html，knowledge-crew #222） */
 .eval-page--desktop .eval-sets label {
-  display: flex;
-  flex-wrap: nowrap;
-  justify-content: space-between;
-  gap: 8px;
-  font-size: 13px;
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--color-textMuted);
 }
 
 .eval-page--desktop .eval-sets input {
-  width: 64px;
+  width: 100%;
+  color: var(--color-text);
   height: 36px;
   padding: 0 8px;
   border-radius: 8px;
@@ -5768,6 +5795,8 @@ main.page:has(> .eval-page--desktop) {
 .eval-page--desktop .eval-actions {
   gap: 8px;
   margin: 0;
+  border-top: 1px solid var(--color-border);
+  padding-top: 16px;
 }
 
 .eval-page--desktop .eval-actions button {

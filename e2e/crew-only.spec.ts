@@ -5,7 +5,7 @@
 // 整個流程沒有任何 /api/* 請求。
 // 部署的是 assets-only（wrangler.crew-demo.jsonc），沒有 /api/*：這裡讓 /api/* 一被呼叫就失敗並記錄下來。
 import { expect, test, type Page } from "@playwright/test";
-import { blockModelDownload, chooseAccount, EVALS_PATH, field, gotoView, passSameName, presetQuestions, s, signInPanel, sourcePanel, switchIdentity, userCard, waitForReview } from "./support/app";
+import { blockModelDownload, chooseAccount, EVALS_PATH, field, gotoView, passSameName, presetQuestions, s, signInPanel, sourcePanel, switchIdentity, uploadButton, userCard, waitForReview } from "./support/app";
 import { access, language, readClientJson } from "./support/client";
 import { ct, crewContent, crewSections, gotoCrewSection, gotoWorksBoard, hasCrewDemo, homeAsk, homeReviewRow, homeToday, openCrew, reviewPanel, tourButton, tourDialog, walkTour } from "./support/crew";
 import { toFlowbackDocument } from "../app/src/crew/knowledge/flowback";
@@ -353,7 +353,7 @@ async function graphLabels(page: Page): Promise<string[]> {
 
 // 上傳頁：貼上的文字或範例文件 → 預覽 → 送出；回傳確認視窗
 async function submitUpload(page: Page) {
-  await page.getByRole("button", { name: s.uploadPreview }).click();
+  await uploadButton(page).click();
   const dialog = page.getByRole("dialog", { name: s.uploadConfirmTitle });
   await expect(dialog).toBeVisible();
   await dialog.getByRole("button", { name: s.uploadSubmit, exact: true }).click();

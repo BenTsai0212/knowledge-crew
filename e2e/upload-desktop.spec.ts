@@ -2,7 +2,7 @@
 // （「我的上傳 N」的 N 是還在處理中的上傳數），內容填滿寬度；送出後是四步進度卡；我的上傳每份一列，點一列在右側打開上傳詳情，
 // 「看原文」的實體以類型色底線標出。每一步檢查沒有橫向捲動，截圖附在測試報告（CI 的 E2E artifact）。萃取是假的回應（support/fake-ask.ts）
 import { expect, test, type Locator, type Page, type TestInfo } from "@playwright/test";
-import { field, gotoView, openApp, openTab, s, switchIdentity, switchLanguage, upload } from "./support/app";
+import { field, gotoView, openApp, openTab, s, switchIdentity, switchLanguage, upload, uploadButton } from "./support/app";
 import { client, knowledgeModel, NO_UPLOADER, uploader } from "./support/client";
 import { FAKE_ENTITY_NAME } from "./support/fake-ask";
 
@@ -49,15 +49,18 @@ test("頁首與分段切換、送出後的四步進度卡、我的上傳的列�
   const tabsBox = await box(tabs);
   expect(tabsBox.y).toBeGreaterThanOrEqual(headingBox.y + headingBox.height);
   expect((await box(main.locator(".drop-zone"))).width).toBeGreaterThan(960);
-  // 提示是 surfaceRaised 底的說明列
-  await expect(main.locator(".upload-hint")).toHaveCSS("background-color", await tokenColor(page, "surfaceRaised"));
+  // 少字版（knowledge-crew #222）：上方沒有提示條（線上 demo 才在「上傳」旁寫一行）；標題、語言、可見等級同一列
+  await expect(main.locator(".upload-hint")).toHaveCount(0);
+  const top = async (label: string, tag: "input" | "select") => (await box(field(page, label, tag))).y;
+  expect(await top(s.uploadLanguage, "select")).toBe(await top(s.uploadDocTitle, "input"));
+  expect(await top(s.uploadVisibility, "select")).toBe(await top(s.uploadDocTitle, "input"));
   expect(await noHorizontalScroll(page)).toBe(true);
   await screenshot(page, testInfo, "upload-new-1440.png");
 
   // 貼上含假萃取實體名稱的文字後送出
   await page.getByPlaceholder(s.uploadPastePlaceholder).fill(`${FAKE_ENTITY_NAME} 負責檢查桌機的上傳頁。`);
   await field(page, s.uploadDocTitle, "input").fill(title);
-  await page.getByRole("button", { name: s.uploadPreview }).click();
+  await uploadButton(page).click();
   const dialog = page.getByRole("dialog", { name: s.uploadConfirmTitle });
   await dialog.getByRole("button", { name: s.uploadSubmit, exact: true }).click();
 

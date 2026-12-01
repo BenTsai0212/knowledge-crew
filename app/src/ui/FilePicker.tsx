@@ -6,8 +6,8 @@ type Props = Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "className"> &
   // 按鈕前的說明文字（選填）；按鈕文字與說明一起成為 input 的名稱
   label?: ReactNode;
   button: ReactNode;
-  // 按鈕旁的狀態：已選的檔名，或尚未選檔的說明
-  status: ReactNode;
+  // 按鈕旁的狀態：已選的檔名，或尚未選檔的說明；不傳時不顯示（上傳頁的拖放區另外顯示已選的檔案）
+  status?: ReactNode;
   inputRef?: Ref<HTMLInputElement>;
 };
 
@@ -19,7 +19,7 @@ export function FilePicker({ label, button, status, inputRef, ...input }: Props)
         <input ref={inputRef} type="file" className="visually-hidden" {...input} />
         <span className="file-picker__button">{button}</span>
       </label>
-      <span className="file-picker__status">{status}</span>
+      {status !== undefined && <span className="file-picker__status">{status}</span>}
     </div>
   );
 }

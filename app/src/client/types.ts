@@ -351,6 +351,8 @@ export interface UiStrings {
   demoAccessCodeHint: string;
   demoQaNotice: string;
   demoUploadNotice: string;
+  // 線上 demo 的上傳按鈕旁的小字（knowledge-crew #222）；demoUploadNotice 在上傳確認視窗中
+  demoUploadHint: string;
   accessCodeSubmit: string;
   changeAccessCode: string;
   // 登入頁（#287）：帳號登入（展示）的標題、欄位與按鈕；帳號欄的選項是 {account}（展示帳號）與 {role}（角色名稱）；帳號登入後的「登出」
@@ -536,8 +538,6 @@ export interface UiStrings {
   uploadLead: string;
   uploadNotAllowed: string;
   uploadNotAllowedReason: string;
-  // 上傳內容只存在瀏覽器記憶體
-  uploadEphemeral: string;
   uploadFile: string;
   // 自訂的檔案選擇鈕（FilePicker.tsx）：按鈕文字與尚未選檔時的說明
   fileChoose: string;
@@ -548,9 +548,9 @@ export interface UiStrings {
   uploadLanguage: string;
   uploadVisibility: string;
   uploadProject: string;
+  uploadOptional: string;
   uploadNoProject: string;
   uploadDate: string;
-  uploadPreview: string;
   uploadParsing: string;
   uploadPassageCount: string;
   uploadSubmit: string;
@@ -559,20 +559,18 @@ export interface UiStrings {
   uploadGotoTimeline: string;
   uploadErrors: Record<UploadFailure, string>;
   uploadDrop: string;
-  // 上傳頁的拖放說明、檔案卡片與頁首的五個步驟（#242）
+  // 上傳頁的拖放說明、檔案卡片與頁首的步驟（#242；knowledge-crew #222 起三步）
   uploadDropHint: string;
   uploadPastedText: string;
   uploadFileStats: string;
   uploadStepsLabel: string;
   uploadStepUpload: string;
-  uploadStepChunk: string;
-  uploadStepExtract: string;
+  uploadStepOrganize: string;
   uploadStepReview: string;
-  uploadStepMerge: string;
   uploadStepPassages: string;
   uploadStepBatch: string;
   uploadStepSent: string;
-  // 手機進度列下方的目前步驟（#282）：步驟名稱與數字，例如「模型萃取 · 批次 2／3」
+  // 手機進度列下方的目前步驟（#282）：步驟名稱與數字，例如「整理 · 批次 2／3」
   uploadStepCurrent: string;
   // 手機「上傳」分頁小點的讀屏文字（#282）
   uploadTabDone: string;
@@ -837,7 +835,9 @@ export interface UiStrings {
   evalSettings: string;
   evalSetName: string;
   evalTopK: string;
+  evalTopKShort: string;
   evalMinScore: string;
+  evalMinScoreShort: string;
   evalUseSetB: string;
   evalModelGrading: string;
   evalInvalidSettings: string;
@@ -891,7 +891,6 @@ export interface UiStrings {
   evalCitedPassages: string;
   evalEmptyTitle: string;
   evalEmptyReason: string;
-  evalEmptyAction: string;
   // requires: "semantic" 的題目在 keyword-hash 時的結果欄
   evalRequiresSemantic: string;
   // 題目的 passageLanguage：{language} 是語言代碼

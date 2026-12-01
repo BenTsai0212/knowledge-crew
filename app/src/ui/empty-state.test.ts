@@ -14,7 +14,7 @@ const action = (label: string) => ({ label, onClick: () => {} });
 const NEW_KEYS = [
   "graphEmptyReason", "switchIdentity", "pathNotFoundReason", "pathChangeEnd",
   "timelineEmptyReason", "timelineFilterEmptyReason", "timelineShowAll", "uploadNotAllowedReason", "reviewEmptyReason",
-  "reviewEmptyAuto", "reviewEmptyAutoReason", "reviewUploadAnother", "reportsEmptyReason", "evalEmptyTitle", "evalEmptyReason", "evalEmptyAction",
+  "reviewEmptyAuto", "reviewEmptyAutoReason", "reviewUploadAnother", "reportsEmptyReason", "evalEmptyTitle", "evalEmptyReason",
 ] as const;
 
 // 與身分的可見範圍有關的標題與原因：不得暗示「有內容但你看不到」（#245 決定、docs/qa.md「不透露是否有看不到的文件」）
@@ -55,8 +55,8 @@ describe("空狀態", () => {
       for (const key of VISIBILITY_TEXTS) expect(s[key], key).not.toMatch(HIDDEN_HINT);
     });
 
-    it(`${language}：空狀態的按鈕與開始評測不同名（同名的按鈕會讓操作與 E2E 選不到）`, () => {
-      expect(s.evalEmptyAction.toLowerCase()).not.toContain(s.evalStart.toLowerCase());
+    it(`${language}：評測台的空狀態以按鈕的名稱指出「開始評測」（knowledge-crew #222：桌機的空狀態沒有按鈕）`, () => {
+      expect(s.evalEmptyReason).toContain(s.evalStart);
     });
   }
 });

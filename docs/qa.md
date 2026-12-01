@@ -347,7 +347,7 @@ Rules:
 
 - **邀請碼表單**預先填入公開試用碼，並說明所有訪客共用每日次數；訪客只要按送出。碼被拒（`invalid_access_code`，例如公開碼已更換）後回到表單時，輸入框保留被拒的碼並在下方說明原因，訪客改成新碼再送出（#246）。給潛在客戶與夥伴的邀請碼（`invited` 組）照常手動輸入。帳號登入（#287）不顯示邀請碼欄，以公開碼送出。
 - **隱藏評測台頁籤**：一次會呼叫大量問答（#100 決定 4）；網址帶 `?tools=evals` 也不顯示。問答、圖譜、時間軸、上傳與待審照常開放；上傳後的萃取與比對同樣受每個碼的 `DAILY_LIMIT` 與全站的 `GLOBAL_DAILY_LIMIT` 限制（[worker/README.md](../worker/README.md)）。
-- **提醒**：問答頁顯示 `demoQaNotice`（問題會傳給模型供應商）；上傳頁以 `demoUploadNotice`（內容會傳給模型供應商、文件只存在瀏覽器）取代 `uploadEphemeral`。「虛構資料」「展示用權限」的標示與一般 build 相同。
+- **提醒**：問答頁顯示 `demoQaNotice`（問題會傳給模型供應商）；上傳頁的「上傳」旁寫 `demoUploadHint`（「示範：重新整理後就會消失」），確認視窗在送出前顯示 `demoUploadNotice`（內容會傳給模型供應商、文件只存在瀏覽器；knowledge-crew #222 起，原本在表單上方）。「虛構資料」「展示用權限」的標示與一般 build 相同。
 - 開關屬於部署設定，不放進 `client/`：客戶的 fork 不繼承 demo 的限制。
 
 驗證：`online-demo.test.ts`（預設關閉、頁籤）；`e2e/demo.spec.ts` 以 demo 設定 build 後執行（[docs/testing.md](testing.md)「線上 demo」）。部署步驟與費用上限見 [docs/deploy.md](deploy.md)。

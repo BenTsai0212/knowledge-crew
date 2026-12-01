@@ -5,7 +5,7 @@
 // 違規數要是 0；失敗時列出每個違規的規則 id 與節點選擇器。每個視窗一個 test 依序走完（不每頁重開，避免每次重建 PGlite）。
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { blockModelDownload, gotoView, passSameName, s, signInPanel } from "./support/app";
+import { blockModelDownload, gotoView, passSameName, s, signInPanel, uploadButton } from "./support/app";
 import {
   assignmentTitle,
   ct,
@@ -235,7 +235,7 @@ async function walk(page: Page): Promise<void> {
   await expect(page.locator(upload)).toBeVisible();
   await scan(page, scans, "上傳", [upload]);
   await page.getByRole("button", { name: ct.common.sampleTry, exact: true }).click();
-  await page.getByRole("button", { name: s.uploadPreview }).click();
+  await uploadButton(page).click();
   const uploadDialog = page.getByRole("dialog", { name: s.uploadConfirmTitle });
   await uploadDialog.getByRole("button", { name: s.uploadSubmit, exact: true }).click();
   await expect(uploadDialog.getByText(s.uploadDone)).toBeVisible();
