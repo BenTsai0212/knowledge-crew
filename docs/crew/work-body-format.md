@@ -1,6 +1,6 @@
 # 交件全文的格式
 
-交件的全文（`client/crew/demo.json` 的 `works[].body`，資料庫的 `crew.works.body`）的結構，以及「要看的重點」在全文中的標記。依 #65 的 `## 決定`；解析函式是 `app/src/crew/work/body.ts` 的 `parseWorkBody()`。
+交件的全文（`client/crew/demo.json` 的 `works[].body`，資料庫的 `crew.works.body`）的結構，以及員工標記、請你確認的地方（資料的 `points`，以下稱重點）在全文中的標記。依 #65 的 `## 決定`；解析函式是 `app/src/crew/work/body.ts` 的 `parseWorkBody()`。
 
 - 全文仍是一段文字，**不改資料結構**：`works.body` 是 `text`，`work_points` 不變，migration 不動。
 - 每種語言各有一份完整的全文（`LocalizedText`），資料庫只存預設語言，畫面以 `demoText()` 換成目前語言。
@@ -38,7 +38,7 @@
 
 ## 重點的標記
 
-`N` 是 `points` 的順序（從 1 開始，等於 `work_points.ordinal` 與畫面上的重點編號）。
+`N` 是 `points` 的順序（從 1 開始，等於 `work_points.ordinal` 與畫面上「請你確認」的編號）。
 
 - **詞句**：在區塊內容中以 `〔N〕` 與 `〔/N〕` 包住，例如 `預計在〔1〕12 月第 2 週〔/1〕到貨`。標記可以跨行，但不可跨區塊。
 - **整個區塊**：在標頭行寫 `[point N]`，可以用在空白欄位（沒有文字可以包）。
@@ -91,7 +91,7 @@
 
 第 1 階段由 GitHub 讀回的 PR 轉成程式修改的交件（#112，#108 的 `## 決定` 第 5 點）；轉換函式是 `app/src/crew/github/pr.ts` 的 `prToWork()` 與 `parseManualTodos()`，輸入是 PR 描述與 GitHub「列出 PR 的檔案」回應的形狀（`github/types.ts` 的 `GitHubPrFile`）。
 
-**要看的重點**取自 PR 描述的 `## 人工待辦`（格式見 `.github/pull_request_template.md`）：
+**重點**（畫面上的「請你確認」）取自 PR 描述的 `## 人工待辦`（格式見 `.github/pull_request_template.md`）：
 
 - 每個核取方塊是一個重點，順序就是編號；勾選與否都算，另記在 `checked`。
 - 在 `合併前：`、`合併後：` 小標下的核取方塊，重點文字寫成 `合併前：<文字>`；核取方塊下縮排的下一行接在同一個重點後面。

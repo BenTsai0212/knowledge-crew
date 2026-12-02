@@ -239,34 +239,34 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `db/constraints.test.ts`：crew migration 的 CHECK 與 UNIQUE
 - `db/migrate.ts`：crew 的 migration 清單（版本加 `crew/` 前綴，由 `openDatabase()` 的 `migrations` 選項套用；測試在 `migrate.test.ts`）
 - `db/migrations/*.sql`：crew 的 migration（已合併的不可修改）
-- `db/store.ts`：crew 的資料存取，一律經 `withIdentity()`，可見範圍由 RLS 決定；`createReview()` 在「通過」時於同一個交易中把知識庫條目回流成 knowledge-kit 的文件與段落，`#owner` 欄位經待審與人做的核准成為部門實體（`writeFlowback()`，demo 的 seed 共用；#92，crew ADR 0004 的 2026-11-22 修訂）；守則確認時寫成文件（`writeGuidelineDocument()`，#149）；事後更正與逐條回饋（#161）
+- `db/store.ts`：crew 的資料存取，一律經 `withIdentity()`，可見範圍由 RLS 決定；`createReview()` 在「通過」時於同一個交易中把知識庫條目回流成 knowledge-kit 的文件與段落，`#owner` 欄位經待審與人做的核准成為部門實體（`writeFlowback()`，demo 的 seed 共用；#92，crew ADR 0004 的 2026-11-22 修訂）；守則採用時寫成文件（`writeGuidelineDocument()`，#149）；補記錯誤與逐條回饋（#161）
 - `demo/load.ts`：選定客戶的 `crew/demo.json`（沒有時是 `null`）
-- `demo/seed.ts`：`demo.json` 驗證後匯入資料庫（交給 `openDatabase()` 的 seed）；已通過的知識庫條目以 `writeFlowback()` 回流；守則、決定與交件依照的守則在驗收之後寫入（#142）；確認的守則以 `writeGuidelineDocument()` 寫成知識庫文件（#149）
+- `demo/seed.ts`：`demo.json` 驗證後匯入資料庫（交給 `openDatabase()` 的 seed）；已通過的知識庫條目以 `writeFlowback()` 回流；守則、決定與交件依照的守則在驗收之後寫入（#142）；採用的守則以 `writeGuidelineDocument()` 寫成知識庫文件（#149）
 - `demo/simulate.ts`：「模擬交件」：以目前身分寫入下一輪的工作
 - `demo/texts.ts`：`demoText()`：虛構資料的文字換成目前語言（含退回的意見與守則的文字）
 - `demo/types.ts`：`demo.json` 的結構
-- `demo/validate.ts`：`demo.json` 的驗證（含守則的來源、決定的順序與「交件時生效」，#142；更正、逐條回饋與「沒被標成重點」，#161）
+- `demo/validate.ts`：`demo.json` 的驗證（含守則的來源、決定的順序與「交件時生效」，#142；補記錯誤、逐條回饋與「錯在沒標記的地方」，#161）
 - `github/fixtures/`：測試用的假 GitHub 回應（形狀同 REST API，內容全部虛構；`lifecycle.json` 是完整的一輪，`build.ts` 組出其他情況）
 - `github/issue.ts`：交辦 → GitHub Issue 的轉換純函式（#111）：`assignmentToIssue()`（`{ title, body, labels }`，本文沿用 `.github/ISSUE_TEMPLATE/feature.md` 的標題，標籤不含 `agent:ready`）、`planFirstOption()`（高風險一律先提計畫、不能取消）、`dispatchSteps()`（建立 → 讀回比對 → 單獨加 `agent:ready`）、`assignmentIdOf()`；工作類型的對照表由呼叫的一方傳入
 - `github/post-check.ts`：平台寫進 GitHub 前的檢查純函式（#111）：email、個人路徑、禁用名稱（規則與 `tools/workflow/check-sensitive.mjs` 一致，清單由呼叫的一方傳入，沒有時拒絕），留言不得以 `## 決定`、`## 修正要求` 開頭；只回報欄位、行號與種類（測試在 `post-check.test.ts`，與 `tools/workflow/` 共用案例）
-- `github/pr.ts`：PR 描述 → 交件（#112）：`parseManualTodos()`（「人工待辦」→ 要看的重點，讀不到與沒有重點分開）、`prToWork()`（交件全文、重點與變更；格式見 `docs/crew/work-body-format.md`「PR 描述轉成的交件」；測試在 `pr.test.ts`）
+- `github/pr.ts`：PR 描述 → 交件（#112）：`parseManualTodos()`（「人工待辦」→ 請你確認的地方（`points`），讀不到與沒有標記分開）、`prToWork()`（交件全文、標記處與變更；格式見 `docs/crew/work-body-format.md`「PR 描述轉成的交件」；測試在 `pr.test.ts`）
 - `github/state.ts`：GitHub 的現況與時間軸 → 平台狀態、轉換序列與已知狀況（`deriveGithubState()`、`linkOf()`；格式見 `docs/crew/github-state.md`，測試在 `state.test.ts`，#110）
 - `github/types.ts`：平台與 GitHub 之間共用的型別（GitHub REST API 回應的形狀，只列用到的欄位，例如 `GitHubPrFile`、狀態讀回的 `GhIssue`、`GhTimelineEvent`；貼出前檢查的結果等）
 - `guidelines/status.ts`：守則的狀態（crew ADR 0007、#142）：`guidelineStatus()`、`currentText()`、`canDecide()`、`activeAt()`、`canBeGuideline()`，由人的決定推算（測試在 `status.test.ts`；資料表見 `docs/crew/data-model.md`）
 - `i18n.ts`：crew 介面文字唯一的讀取模組（`crewStrings()`；一個畫面一份翻譯檔，`CrewScreenKeys` 一行一個畫面）
 - `knowledge/flowback.ts`：知識庫條目的回流：`toFlowbackDocument()`（交件全文 → 文件標題、段落與 `#owner` 的部門名稱，不是一個知識庫條目時是 null）、`flowbackDocumentId()`、`flowbackOwnerPendingId()`（測試在 `flowback.test.ts`）
 - `knowledge/guideline-document.ts`：守則進知識庫（#149，crew ADR 0007 決定 7）：`toGuidelineDocument()`（確認的守則 → 文件標題與兩段：守則的文字、來歷）、`guidelineDocumentId()`（`crew-guideline-<守則 id>`）、`reasonLabel()`、`identityName()`（測試在 `guideline-document.test.ts`）
-- `knowledge/origin.ts`：回流文件的來源與當時的把關：`readFlowbackOrigin()`（文件 → AI 員工、通過時間、當時的審查層級、補記錯誤，#147、#222；測試在 `origin.test.ts`）、`readDocumentMarks()`（時間軸的守則文件與補記錯誤的回流文件，#222）、`readFlowbackPassage()`（工作 → 回流文件的第一段）；看不到回流紀錄時是 null（`app/tests/crew/flowback-access.test.ts`）；守則的文件：`readGuidelineOrigin()`（#149）
+- `knowledge/origin.ts`：回流文件的來源與來歷：`readFlowbackOrigin()`（文件 → AI 員工、通過時間、當時的審查方式、補記錯誤，#147、#222；測試在 `origin.test.ts`）、`readDocumentMarks()`（時間軸的守則文件與補記錯誤的回流文件，#222）、`readFlowbackPassage()`（工作 → 回流文件的第一段）；看不到回流紀錄時是 null（`app/tests/crew/flowback-access.test.ts`）；守則的文件：`readGuidelineOrigin()`（#149）
 - `qa/recorded.ts`：問答的示意版（crew-only，#207，crew ADR 0005 的 2026-11-29 修訂）：`findRecorded()`（問題文字 → 預設問題的預錄回答）、`recordedAnswer()`（以目前身分檢查被引用的段落，看不到時拒答；格式同 `ask()`，測試在 `recorded.test.ts` 與 `app/tests/crew/recorded-access.test.ts`）
 - `time.ts`：時間戳的顯示一律用展示公司的時區（`client/crew/settings.json` 的 `timeZone`，沒有這個檔時是 UTC；不合法的時區拋錯）：`shortDate()`、`shortDateTime()`、`formatInZone()`、`isSameDay()`；只有日期的欄位（到期日、demo 的 `today`）不經過這裡（#153，測試在 `time.test.ts`）
 - `trust/demo-params.ts`：第 0 階段 demo 的虛構示範參數（第 5 階段加上抽查的 `spotEvery`，#161）
-- `trust/rules.ts`：信任規則的純函式（不讀資料庫、不產生介面文字）；事後更正在更正的時間算一次做錯了、`lightPeriods()`、`recentDotEntries()`、`reviewFocus()` 的抽查（#161）
-- `trust/spot-check.ts`：抽查（crew ADR 0008 第 7～9 點，#161）：`spotChecks()`（看重點期間按交件順序每 N 件抽 1 件，不存）、`trustStats()`（抽查次數與結果、更正與「沒被標成重點」次數）
+- `trust/rules.ts`：審查方式規則的純函式（不讀資料庫、不產生介面文字）；補記錯誤在補記的時間算一次做錯了、`lightPeriods()`、`recentDotEntries()`、`reviewFocus()` 的抽查（#161）
+- `trust/spot-check.ts`：抽查（crew ADR 0008 第 7～9 點，#161）：`spotChecks()`（只看標記處期間按交件順序每 N 件抽 1 件，不存）、`trustStats()`（抽查次數與結果、補記錯誤與「錯在沒標記的地方」次數）
 - `trust/types.ts`：信任規則用的型別
 - `ui/assign.ts`：「交辦」的資料整理（`readAssign()`：最近交辦與表單的選項，員工平常的來源與工作類型由 `usualOf()` 推得；`initialChoice()`：預選的員工與來源；`resolveSource()`、`missingFields()`：自動帶入的來源與缺的必填欄位；`recentAssignments()`、`opensReview()`：最近 3 件與可點的列；`submitAssignment()`、`simulateAssignment()`：交辦與模擬交件）
 - `ui/AssignView.css`：「交辦」畫面的排版（表單與最近交辦各一張卡，最寬 760px；卡片、欄位、單選卡、揭露列、清單列用 `ui/ui.css` 的共用元件）
 - `ui/AssignView.tsx`：「交辦」畫面（#209，`docs/crew/design/v5/screens/12-assign.html`）：交辦表單（必填只有要做什麼、交給誰；到期日、優先、來源收在「選填」；缺欄位時的錯誤摘要）、最近交辦（3 件，「全部」到紀錄，待驗收與已通過的列點開驗收面板）與「模擬交件」（只呈現 `assign.ts` 的結果；表單與按鈕只給能驗收的身分）
-- `ui/components.tsx`：AI 員工畫面共用的元件（AI 標記、層級徽章、圓點 `DotMark`／`DotRow`／`dotsSummary()`（信任頁與員工卡共用；員工卡的摘要 `cardDotsSummary()`，#205）、結論 `VerdictLine`、系統檢查的標籤 `CheckTag`（#195，`ui-verdict`、`ui-check`）、收起的區塊、相對期限 `DueTag`／`ScheduleLine`（#193，`ui-due` 系列）；樣式在 `components.css`，測試在 `components.test.ts`）
+- `ui/components.tsx`：AI 員工畫面共用的元件（AI 標記、審查方式徽章、圓點 `DotMark`／`DotRow`／`dotsSummary()`（統計與員工卡共用；員工卡的摘要 `cardDotsSummary()`，#205）、結論 `VerdictLine`、系統檢查的標籤 `CheckTag`（#195，`ui-verdict`、`ui-check`）、收起的區塊、相對期限 `DueTag`／`ScheduleLine`（#193，`ui-due` 系列）；樣式在 `components.css`，測試在 `components.test.ts`）
 - `ui/CrewPage.css`：crew 頁的頁首與子導覽（每個畫面一個 CSS 檔，只用 theme 的 CSS 變數；手機是可橫向滑動的按鈕列，#103）
 - `ui/CrewPage.tsx`：crew 頁：頁首、子導覽四個位置（工作、員工、交辦、紀錄；#191，ADR 0009 第二節）；畫面在 `SCREENS` 一行登錄，沒有的位置顯示「準備中」；收到的位置經 `resolveCrewTarget()`（舊的 id 對應到新位置）；「工作」「員工」帶數字（`section-counts.ts`，只給能驗收的身分）
 - `ui/css.test.ts`：結構測試：`ui/*.css` 不寫死顏色、只用 theme.json 有的變數
@@ -276,14 +276,14 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/EmployeesView.css`：「員工」畫面的圖例與員工卡（#205 起兩欄、窄時一欄；職務圖示的方框；審查方式、圓點、一句目前狀態、守則與 primary 框）
 - `ui/EmployeesView.tsx`：「員工」畫面（#205，設計規格 v5 第 6 節）：圖例一行＋「?」；兩欄的員工卡（`employees.ts`）（審查方式兩格、最近 10 次、一句目前狀態＋「?」＋最多一個按鈕、守則、「紀錄」「交辦」）；有事等你決定的卡排前面並加 primary 框；從其他畫面點進來時捲到並聚焦該員工卡
 - `ui/entry.ts`：knowledge-kit 畫面的接入點：`withCrew()`（頁籤顯示的條件）、`crewSeed()`、`crewTabLabel()`；只展示 AI 員工的 build（crew ADR 0005）：`crewOnlyMode`、`crewDefaultView()`、`crewStartIdentity()`、`CREW_ONLY_ACCESS_CODE`、`crewDirectEntryLabel()`、問答示意版的 `crewRecordedNotes()`（#207）
-- `ui/guideline-text.ts`：守則的文字換成目前語言（`proposedText()`、`revisionText()`、`guidelineTexts()`：提出的文字與確認時修改的文字；員工卡與工作帳本共用，#145）
-- `ui/guidelines.test.ts`：守則的寫入（#145）：退回時記成守則、確認、修改後確認、不採用、收回、狀態已改變，寫入後以員工卡、首頁與工作帳本的資料整理讀回
+- `ui/guideline-text.ts`：守則的文字換成目前語言（`proposedText()`、`revisionText()`、`guidelineTexts()`：提出的文字與採用時改寫的文字；員工卡與紀錄共用，#145）
+- `ui/guidelines.test.ts`：守則的寫入（#145）：退回時記成守則、採用、改寫後採用、不採用、收回、狀態已改變，寫入後以員工卡、首頁與紀錄的資料整理讀回
 - `ui/home-today.ts`：首頁的 crew 區塊的資料整理（#96、#217，設計規格 v5 第 3 節）：`readHomeToday()`（待驗收沿用 `readWorkList()`，等你決定是 `readDecisions()`）、`homeSummary()`（頁首的一行）、`homeRowStatus()`、`guidelineNote()`、`workTarget()`／`decideTarget()`、`awaitingCount()`；測試在 `home-today.test.ts`
 - `ui/HomeToday.css`：首頁的「今天的工作」：分組、總結與主要按鈕（列與卡片沿用首頁的 `home__*`）
 - `ui/HomeToday.tsx`：首頁的接入點（#96、#217）：`useCrewToday()`（App 讀一次，首頁、側欄與子導覽共用）、`HomeTodaySummary`（頁首的一行）、`HomeCrewGrid`（兩欄：今天的工作前 5 件、等你決定、最近的變化 3 則；空的卡片不顯示）、`CrewHomeAsk`（兩欄下方的問知識庫，`askSection` 插槽）、`CrewTabCount`（側欄與手機導覽「AI 員工」的待驗收件數）
 - `ui/KitReviewHint.tsx`：待審的接入點（#222 PR 3）：給 `ReviewPage` 的 `footer`，清單下方一行「AI 員工的交件在「AI 員工 › 工作」驗收。」（看得到 AI 員工頁時才傳入）
 - `ui/labels.ts`：各畫面共用的名稱（`workTypeLabel()`：工作類型名稱，沒有翻譯時顯示 id）
-- `ui/ledger.ts`：「紀錄」的事件的資料整理（`readLedger()`：交辦、交件、驗收、層級決定與改回逐項看、守則的事件（#145：提出、記成、確認、修改後確認、不採用、收回，由守則與決定推得，每個事件帶當時的文字）、補記錯誤，依時間新到舊；交件與驗收的 `spot`（#210，由 `spotChecks()` 推得）；`filterLedger()`：依員工與事件篩選（審查方式改變、退回、守則、補記錯誤）；`ledgerEmployees()`：員工選單的選項；`ledgerTone()`：層級改變與退回（做錯了）的樣式；測試在 `ledger.test.ts`）
+- `ui/ledger.ts`：「紀錄」的事件的資料整理（`readLedger()`：交辦、交件、驗收、審查方式的改變、守則的事件（#145：提出、記成、採用、改寫後採用、不採用、收回，由守則與決定推得，每個事件帶當時的文字）、補記錯誤，依時間新到舊；交件與驗收的 `spot`（#210，由 `spotChecks()` 推得）；`filterLedger()`：依員工與事件篩選（審查方式改變、退回、守則、補記錯誤）；`ledgerEmployees()`：員工選單的選項；`ledgerTone()`：審查方式改變與退回（做錯了）的樣式；測試在 `ledger.test.ts`）
 - `ui/LedgerView.tsx`：「紀錄」的事件表（#210 照 v5 的 15-records.html）：日期、事件、員工、工作四欄（`ui-tbl`，手機每列一張），審查方式改變與補記錯誤是灰底列，抽查的交件與驗收有「抽查」徽章，人做的審查方式改變寫「・你」；工作名稱打開那一件（#202）；「更早的紀錄」；只讀
 - `ui/overview.ts`：看板的資料整理（#134、#202）：`readOverview()`（看得到的專案進度與工作，狀態與需注意的標記由 `work/status.ts` 推算）、`filterItems()`、`boardColumns()`（四欄的排序；待驗收與清單同序）、`cardStatus()`（卡片的一個狀態）；測試在 `overview.test.ts`
 - `ui/OverviewView.css`：看板的篩選列（含專案進度）與四欄（手機是依狀態切換的一欄）
@@ -292,36 +292,36 @@ knowledge-crew 的程式（ADR 0002「新程式的位置」、ADR 0004）；crew
 - `ui/RecentChanges.css`、`ui/RecentChanges.tsx`：外框的接入點（`NavProps` 的 `bell`）：「最近的變化」的鈴鐺（不顯示數字）與面板（桌機與平板在鈴鐺旁，手機是底部面板；打開時才讀取）；清單 `RecentChangeList` 與 `useRecentChanges()` 首頁共用（#217）
 - `ui/RecordsView.css`、`ui/RecordsView.tsx`：「紀錄」子頁（#191；#210 照 v5 的 15-records.html）：讀一次事件，工具列一行（「看統計｜看事件」、員工選單、事件選單（統計時不顯示），標籤只給輔助技術），下方是事件表（`LedgerView.tsx`）或統計表（`TrustReport.tsx`）；一開始的篩選來自 `ledgerFilter`（員工卡的「紀錄」等入口），統計表的數字切回事件並套用篩選
 - `ui/refs.ts`：工作來源與外部編號的顯示（`assignmentRef()`、`workRef()`：repo 類是 `<repo>#<Issue>`、`PR #<編號>`，其他類型是來源名稱與編號，沒有編號時只有來源名稱；文字在 `common` 的 `ref*`）
-- `ui/review.ts`：「工作與驗收」的資料整理（`readWorkList()`：待驗收，有問題的排在前面（`sortAwaiting()`）、列的狀態（`rowStatus()`），#202 起不列已驗收的；`readReviewPanel()`：依 `reviewFocus()` 的驗收面板與前幾輪，另有全文的解析結果、交件的種類、依照的守則與等確認的守則數（#147）；已驗收時的當時審查方式（`levelAt()`，#197）；`initialSelection()`；測試在 `review.test.ts`）
-- `ui/review/BodyView.tsx`：驗收面板 v3 的重點卡與交件本身：依區塊列出內容，左側欄放名稱與「已修改」，重點畫底線＋上標編號；不能標出重點時退回純文字（測試在 `BodyView.test.ts`）
+- `ui/review.ts`：「工作」的清單與驗收面板的資料整理（`readWorkList()`：待驗收，有問題的排在前面（`sortAwaiting()`）、列的狀態（`rowStatus()`），#202 起不列已驗收的；`readReviewPanel()`：依 `reviewFocus()` 的驗收面板與前幾輪，另有全文的解析結果、交件的種類、依照的守則與等確認的守則數（#147）；已驗收時的當時審查方式（`levelAt()`，#197）；`initialSelection()`；測試在 `review.test.ts`）
+- `ui/review/BodyView.tsx`：驗收面板的請你確認與交件本身：依區塊列出內容，左側欄放名稱與「已修改」，標記處畫底線＋上標編號；不能標出時退回純文字（測試在 `BodyView.test.ts`）
 - `ui/review/conclusion.ts`：驗收面板的文案規則（`deliverableOf()`：工作類型 → 交件的種類；`verdictOf()`：結論（#195）；`decisionQuestion()`：決定列的問句；`pointPlaces()`：重點在內容中的位置；測試在 `conclusion.test.ts`）
 - `ui/review/Correction.tsx`：已驗收的工作（#197，設計規格 v5 的 13d、13e）：「通過後發現錯誤？」按鈕與補記錯誤對話框（發現什麼錯、錯在沒標記的地方、記成守則、後果；寫入沿用事後更正，#164，crew ADR 0008），補記後的「經過」（退回、通過・當時的審查方式、補記錯誤，依時間排列）
 - `ui/review/Deliverables.tsx`：驗收面板 v3 的四種交件（回信、貼文、知識庫條目、程式修改）依原本的樣子呈現（測試在 `Deliverables.test.ts`）
 - `ui/review/feedback.ts`、`ui/review/FeedbackMarks.tsx`：驗收面板的逐條回饋（#168，crew ADR 0008 第 12～14 點）：選取的狀態與送出時的 `feedback`（`toggled()`、`feedbackInput()`、`storedMarks()`、組名的 `feedbackItem()`），重點與守則旁的切換按鈕（`aria-pressed`）與已驗收的唯讀標籤（測試在 `ui/review-feedback.test.ts`）
 - `ui/review/followed.ts`：驗收面板的「這次依照的守則」（#147）：`followedGuidelines()`（交件當時的文字、來歷的日期、之後已收回）與 `pendingGuidelineCount()`（等確認的守則數，只給能驗收的身分；測試在 `followed.test.ts`）
-- `ui/review/light.ts`：驗收面板的看重點（#102，規格 6.3）：「為什麼是看重點」的日期與次數（`lightReason()`，取自既有的驗收紀錄與層級決定）與收起的規則（`keptInLight()`、`splitFields()`：有重點與空白的欄位照樣顯示，其他欄位收起；測試在 `light.test.ts`）
-- `ui/review/marked.ts`：驗收面板 v3 的重點標記（`segments()`：依標記切片段；`canMark()`：能不能在內容中標出重點；測試在 `marked.test.ts`）
-- `ui/review/parts.tsx`：驗收面板 v3 的交件內容共用的小元件（上標的重點編號、依標記切開的內容、區塊的名稱欄與內容；四種交件與一般的寫法共用）
+- `ui/review/light.ts`：驗收面板的只看標記處（#102，規格 v3 第 6.3 節）：為什麼只看標記處的日期與次數（`lightReason()`，取自既有的驗收紀錄與審查方式的決定）與收起的規則（`keptInLight()`、`splitFields()`：有標記與空白的欄位照樣顯示，其他欄位收起；測試在 `light.test.ts`）
+- `ui/review/marked.ts`：驗收面板的標記處（`segments()`：依標記切片段；`canMark()`：能不能在內容中標出；測試在 `marked.test.ts`）
+- `ui/review/parts.tsx`：驗收面板的交件內容共用的小元件（上標的標記編號、依標記切開的內容、區塊的名稱欄與內容；四種交件與一般的寫法共用）
 - `ui/review/ReviewPanel.tsx`：驗收面板的少字版（#195，設計規格 v5）：標題列（標題＋審查方式徽章＋「?」；抽查是「抽查：這次全部看」徽章，只看標記處是「只看標記處｜這次全部看」兩格）、一行說明＋「詳細」、結論、「請你確認」（重點＋照守則，#147；逐條回饋，#168）與「系統檢查」兩區、交件本身、前幾輪、決定列（依交件種類的問句、三張退回原因卡、「做錯了」時的「沒被標成重點」、「記成 ○○ 的守則」，#145、#168；手機展開退回原因時捲進畫面，#103）；已驗收時顯示當時的狀態（#197）
 - `ui/ReviewView.css`：「工作」的清單與驗收面板（寬螢幕兩欄，900px 以下清單在上；719px 以下只顯示清單或面板其中之一，#202；手機的決定列固定在底部分頁列之上，#103）
-- `ui/ReviewView.tsx`：「工作與驗收」畫面：呈現 `review.ts` 的清單（標題列放 `WorksView` 的切換、底部連到「紀錄」），面板交給 `review/ReviewPanel.tsx`；桌機進入時選取第一筆，手機只顯示清單或面板（#202）；從其他地方切過來時選那一件（#92、#96）；已回流的在一行說明顯示「已收進知識庫」（#197）；「通過」「退回」只給能驗收的身分，寫入後重新讀取並通知 App 更新待驗收件數（#96）
-- `ui/section-counts.ts`：子導覽的數字（`sectionCounts()`：「工作」是待驗收件數，「員工」是等你決定的件數＝看重點的建議＋等確認的守則（#191），只給能驗收的身分；測試在 `section-counts.test.ts`，#103）
+- `ui/ReviewView.tsx`：「工作」的清單與驗收面板：呈現 `review.ts` 的清單（標題列放 `WorksView` 的切換、底部連到「紀錄」），面板交給 `review/ReviewPanel.tsx`；桌機進入時選取第一筆，手機只顯示清單或面板（#202）；從其他地方切過來時選那一件（#92、#96）；已回流的在一行說明顯示「已收進知識庫」（#197）；「通過」「退回」只給能驗收的身分，寫入後重新讀取並通知 App 更新待驗收件數（#96）
+- `ui/section-counts.ts`：子導覽的數字（`sectionCounts()`：「工作」是待驗收件數，「員工」是等你決定的件數＝改為只看標記處的建議＋等採用的守則（#191），只給能驗收的身分；測試在 `section-counts.test.ts`，#103）
 - `ui/sections.ts`：子導覽的位置與名稱的鍵（工作、員工、交辦、紀錄，#191）、預設位置（`DEFAULT_CREW_SECTION`：工作）、舊的 id（總覽、信任、工作帳本）對應到新位置的 `resolveCrewTarget()`、畫面元件的 props（`ledgerFilter`、`view`：看板或統計；測試在 `sections.test.ts`）
 - `ui/SignInHero.css`、`ui/SignInHero.tsx`：登入頁左側的標語（#222）：一句標語、一行說明與三點怎麼運作；App 只在有 AI 員工的客戶顯示，沒有時登入頁只有卡片
-- `ui/SourceOrigin.css`：原文面板的「這條知識經過的把關」區塊（#147）與「這條守則的來歷」區塊（#149：已收回時淡色底與左側色條）
-- `ui/SourceOrigin.tsx`：原文的接入點：回流的文件在原文面板（`ui/SourcePanel.tsx`、`ui/SourceSheet.tsx` 的 `origin`）顯示「來歷」（#147；#222 少字版：「{員工} 整理・{日期} 通過・當時全部看（或只看標記處）」、補記錯誤時「{日期} 補記錯誤」），「看這次驗收」切到「工作與驗收」的那一件（`App.tsx` 經 `CrewPage` 的 `request`；測試在 `SourceOrigin.test.ts`）；守則的文件顯示「這條守則的來歷」（#149）
+- `ui/SourceOrigin.css`：原文面板的「來歷」區塊（#147）與「這條守則的來歷」區塊（#149：已收回時淡色底與左側色條）
+- `ui/SourceOrigin.tsx`：原文的接入點：回流的文件在原文面板（`ui/SourcePanel.tsx`、`ui/SourceSheet.tsx` 的 `origin`）顯示「來歷」（#147；#222 少字版：「{員工} 整理・{日期} 通過・當時全部看（或只看標記處）」、補記錯誤時「{日期} 補記錯誤」），「看這次驗收」切到「工作」的那一件（`App.tsx` 經 `CrewPage` 的 `request`；測試在 `SourceOrigin.test.ts`）；守則的文件顯示「這條守則的來歷」（#149）
 - `ui/TimelineMarks.tsx`：時間軸的接入點（#222）：`useTimelineMarks()` 給 `TimelinePage` 的 `decorate`（守則的文件在標題前加書籤、補記錯誤的回流文件加 `danger` 徽章；資料是 `readDocumentMarks()`）
-- `ui/today.ts`：首頁「等你決定」的資料整理（`readDecisions()`：建議改看重點、等確認的守則與開頭文字（#145、#217），只給能驗收的身分）與 `canReviewOf()`；測試在 `today.test.ts`
+- `ui/today.ts`：首頁「等你決定」的資料整理（`readDecisions()`：建議改為只看標記處、等採用的守則與開頭文字（#145、#217），只給能驗收的身分）與 `canReviewOf()`；測試在 `today.test.ts`
 - `ui/tour-steps.ts`：第一次來的導覽（#122）的步驟（5 步，#220）與目標區塊、看過的紀錄（`localStorage`，讀寫包在 try/catch，讀不到時當成沒看過）、對話框的位置、驗收與退回的步驟打開 demo 的 s14（#202）、回流那一步的工作（`readTourFlowback()`；測試在 `tour-steps.test.ts`）
 - `ui/Tour.css`：第一次來的導覽的入口按鈕（#217）、導覽對話框與標出區塊的外框（只用 theme 的 CSS 變數）
 - `ui/Tour.tsx`：第一次來的導覽：首頁 `headerActions` 插槽的入口按鈕（`CrewTourButton`，不自動彈出，看過後不顯示，#217）與逐步切到首頁或 crew 頁、標出區塊的對話框（`CrewTour`，`App.tsx` 提供切換畫面；`Esc` 結束）
 - `ui/trust-report.ts`：「紀錄」的統計表（#121、#210）：`trustReport()` 以 `readTrust()` 的列與紀錄的事件整理每個「員工 × 工作類型」的驗收次數、第一次就通過、三種退回原因、目前審查方式、抽查、補記錯誤與錯在沒標記的地方（純函式；測試在 `trust-report.test.ts`）
-- `ui/trust.ts`：「員工」與總覽報表共用的資料整理（`readTrust()`：每個「員工 × 工作類型」的圓點（含抽查與事後更正）、層級、建議改看重點、最近一次改回與下一件是否抽查；`agreeRelax()`／`revokeRelax()` 寫入看重點的決定；測試在 `trust.test.ts`）；信任頁的時間軸與說明在 #205 拿掉
+- `ui/trust.ts`：「員工」與「紀錄」的統計共用的資料整理（`readTrust()`：每個「員工 × 工作類型」的圓點（含抽查與補記錯誤）、審查方式、建議改為只看標記處、最近一次改回與下一件是否抽查；`agreeRelax()`／`revokeRelax()` 寫入改為只看標記處與改回全部看的決定；測試在 `trust.test.ts`）；原本「信任」頁的時間軸與說明在 #205 拿掉
 - `ui/TrustReport.tsx`：「紀錄」的統計表（#121；#210 照 v5 只留 7 欄：員工、審查方式、驗收、一次就過、做錯了、抽查、補記錯誤）：做錯了、抽查、補記錯誤大於 0 時是連結，切回事件並篩選那位員工（＋退回／補記錯誤）；「一次就過」「補記錯誤」的定義在欄名旁的「?」
 - `ui/TrustView.tsx`：審查方式的寫入：`useTrust()`（同意建議與收回，員工卡的按鈕用）；時間軸與「建議的經過」（`TrustRowCard`）在 #205 照設計規格 v5 拿掉
 - `ui/WorksView.tsx`：「工作」子頁（#191）：「清單｜看板」切換（`ui-seg`、`aria-pressed`；清單時在清單卡的標題列，看板時在篩選列，切換後焦點留在按下的按鈕，#202）；清單是 `ReviewView.tsx`、看板是 `OverviewView.tsx`，點看板的工作切回清單並選取那件
 - `upload/recorded.ts`：上傳的示意版（crew-only，#207 PR 2，crew ADR 0005 的 2026-11-29 修訂）：`isSample()`（與上傳頁相同的切段）、`recordedTransport()`（取代 `apiTransport()`，回覆預錄的萃取與比對，照常經過驗證、去重與直接收錄；測試在 `recorded.test.ts` 與 `app/tests/crew/sample-upload.test.ts`）
-- `work/body.ts`：交件全文的結構與「要看的重點」標記：`parseWorkBody()`、`toPlainText()`（格式見 `docs/crew/work-body-format.md`；測試在 `body.test.ts`）
+- `work/body.ts`：交件全文的結構與標記處（請你確認的地方）：`parseWorkBody()`、`toPlainText()`（格式見 `docs/crew/work-body-format.md`；測試在 `body.test.ts`）
 - `work/due.ts`：交辦的到期狀態（#133）：`dueStatus()`（逾期／3 天內到期／還早／沒有到期日）、`relativeDue()`（相對期限：逾期 N 天／今天／明天／N 天後，#193）、`shownRelativeDue()`（已通過的不顯示）、`crewToday()`（demo 的 `today` 固定，沒有時用目前的日期；測試在 `due.test.ts`）
 - `work/status.ts`：工作狀態與需注意的標記（#134）：`workStatus()`（待交件／等驗收／修正中／已完成）、`stayDays()`、`attentionFlags()`（逾期、3 天內到期、停滯：停留超過 3 天）；測試在 `status.test.ts`
 
@@ -418,6 +418,7 @@ Playwright 的端對端測試（`*.spec.ts`）；設定在根目錄的 `playwrig
 - `check-clients.mjs`：客戶檢查（所有客戶）
 - `check-sensitive.mjs`：敏感資料檢查
 - `client-dir.mjs`：`KK_CLIENT` 對應的客戶資料夾（`vite.config.ts`、`vitest.config.ts`、`vitest.clients.config.ts` 與 `check-client.mjs` 共用）
+- `crew-doc-words.test.mjs`：`README.md` 與 `docs/crew/research/` 不寫回 crew ADR 0009 的舊用詞（逐項看、看重點等），相對連結都存在（knowledge-crew #226）
 - `doc-commands.test.mjs`：Markdown 的 shell 指令區塊不加 `#` 註解，說明寫在區塊外
 - `fixtures/invalid-client/`：故意寫錯的測試資料
 - `i18n-merge.mjs`：客戶翻譯檔缺少的鍵退回參考情境 `client/i18n/`（#406）；Vite 外掛（`vite.config.ts`、`vitest.clients.config.ts`）、`e2e/support/client.ts` 與 `check-client.mjs` 共用
@@ -449,7 +450,7 @@ Playwright 的端對端測試（`*.spec.ts`）；設定在根目錄的 `playwrig
 - `crew/data-model.md`：crew 的資料表（schema `crew`）與守則的三張表的約束與可見範圍（#142）
 - `crew/research/`：knowledge-crew 的研究主張與依據（RFC 0001 的 2026-11-25 修訂，#137）
 - `crew/research/literature.md`：文獻與產業整理（五個主題的研究與來源）
-- `crew/research/README.md`：研究主張：一次驗收的四種產出與狀態、回應的研究議題、信任規則的取捨與限制
+- `crew/research/README.md`：研究主張：一次驗收的四種產出與狀態、回應的研究議題、審查方式的規則與取捨、限制
 - `deploy.md`：線上 demo 的部署步驟、驗收清單、回退與費用上限（部署由人執行；ADR 0005）
 - `design/v1/boards/`：設計畫布「畫面流程圖」引用的畫板原始碼與接縫與討論版的畫板（#392）（`*.dc.html`，原樣保存、以 sha256 核對）；視覺以畫板為準，只供參考，不被 `app/` import、不進 build（#329）
 - `design/v1/boards/README.md`：畫板與頁面的對照、顏色名稱與 token 的對照、不實作的內容與已知衝突
