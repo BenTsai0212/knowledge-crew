@@ -142,16 +142,17 @@ for (const lang of client.languages) {
         const t = await start(page, lang, EVALS_PATH);
         await useLanguage(page, lang);
         await gotoView(page, "evals");
-        const actions = page.locator(".eval-actions button");
-        await actions.nth(0).click();
+        // 開始評測在設定卡片；下載品質報告在頁首右側（knowledge-crew #222 PR 3）
+        const report = page.locator(".eval-header .ui-page-head__actions button").nth(1);
+        await page.locator(".eval-actions button").click();
         await page.getByRole("dialog", { name: t.evalConfirmTitle }).getByRole("button", { name: t.evalConfirmStart, exact: true }).click();
-        await expect(actions.nth(2)).toBeEnabled({ timeout: 360_000 });
+        await expect(report).toBeEnabled({ timeout: 360_000 });
         await page.locator("tr.eval-row td.eval-number").first().click();
         await expect(page.locator("tr.eval-detail")).toHaveCount(1);
         await shoot(page, "evals", lang);
 
         const download = page.waitForEvent("download");
-        await actions.nth(2).click();
+        await report.click();
         await page.setContent(readFileSync((await (await download).path())!, "utf8"));
         await expect(page.locator("section.page").first()).toBeVisible();
         await shoot(page, "report", lang);
